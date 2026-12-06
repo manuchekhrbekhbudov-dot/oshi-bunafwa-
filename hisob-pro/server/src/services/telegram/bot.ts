@@ -3,6 +3,7 @@
  * ҳисоботи ҳаррӯза (21:00) ва огоҳии фаврии хароҷоти зиёд.
  */
 import crypto from 'node:crypto';
+import { config } from '../../config.js';
 import { prisma } from '../../lib/prisma.js';
 import { dec, money } from '../../lib/money.js';
 import type { Prisma } from '@prisma/client';
@@ -94,6 +95,7 @@ export async function setupWebhook(publicUrl: string) {
   });
   await tgCall('setMyCommands', {
     commands: [
+      { command: 'app', description: '📊 Кушодани HISOB PRO / Открыть' },
       { command: 'today', description: 'Ҳисоботи имрӯз / Отчёт за сегодня' },
       { command: 'month', description: 'Ҳисоботи моҳ / Отчёт за месяц' },
       { command: 'balance', description: 'Баланс' },
@@ -114,6 +116,10 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'advice', description: 'Маслиҳати моҳ / Совет' },
       { command: 'help', description: 'Кӯмак / Помощь' },
     ],
+  }).catch(() => undefined);
+  // Тугмаи «📊 HISOB PRO» дар назди майдони навиштан → сайт дар дохили Telegram (бе парол)
+  await tgCall('setChatMenuButton', {
+    menu_button: { type: 'web_app', text: 'HISOB PRO', web_app: { url: `${publicUrl.replace(/\/$/, '')}/today` } },
   }).catch(() => undefined);
   return true;
 }
@@ -1491,6 +1497,12 @@ export async function handleUpdate(update: TgUpdate) {
       await send(chatId, t.resetBotCode(code, RESET_CODE_TTL_MIN, logins));
       if (!u.phone) await send(chatId, t.askPhone, { reply_markup: phoneKeyboard(lang) });
       return;
+    }
+    case 'app':
+    case 'open': {
+      const url = `${(process.env.RENDER_EXTERNAL_URL || config.appUrl).replace(/\/$/, '')}/today`;
+      if (!/^https:\/\//.test(url)) return send(chatId, url);
+      return send(chatId, t.appOpen, { reply_markup: { inline_keyboard: [[{ text: t.appBtn, web_app: { url } }]] } });
     }
     case 'qadam':
     case 'steps': {

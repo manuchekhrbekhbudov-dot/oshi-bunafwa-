@@ -30,7 +30,8 @@ import {
   setSetting,
   getSetting,
 } from '../services/registration.js';
-import { botUsername, send } from '../services/telegram/transport.js';
+import { botUsername, send, telegramToken } from '../services/telegram/transport.js';
+import { verifyInitData } from '../services/telegram/webapp.js';
 import { T } from '../services/telegram/insights.js';
 
 const router = Router();
@@ -292,6 +293,28 @@ router.post(
       prisma.session.deleteMany({ where: { userId: rec.userId } }),
     ]);
     res.json({ ok: true });
+  }),
+);
+
+/**
+ * Telegram Mini App: сайт дар дохили Telegram → вуруд бе парол.
+ * Корбар бояд бо бот пайваст бошад (TelegramLink) ё бо Telegram сабти ном шуда бошад.
+ */
+router.post(
+  '/telegram-webapp',
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const { initData } = parse(z.object({ initData: z.string().min(10).max(4096) }), req.body);
+    const v = verifyInitData(initData, telegramToken());
+    if (!v) throw unauthorized('Маълумоти Telegram нодуруст ё кӯҳна аст');
+    const link = await prisma.telegramLink.findUnique({ where: { chatId: v.telegramId }, select: { userId: true } });
+    const userId = link?.userId ?? (await prisma.user.findUnique({ where: { telegramUserId: v.telegramId }, select: { id: true } }))?.id;
+    if (!userId) throw new HttpError(404, 'NOT_LINKED', 'Аввал ботро ба ҳисоби HISOB PRO пайваст кунед');
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: publicUser });
+    const s = await createSession(user.id, { userAgent: req.get('user-agent'), ip: req.ip });
+    // Telegram Desktop/Web сайтро дар iframe мекушояд → cookie бояд SameSite=None бошад
+    setSessionCookie(res, s.token, s.expiresAt, true);
+    res.json({ user: { ...user, isOwner: (await ownerId()) === user.id } });
   }),
 );
 

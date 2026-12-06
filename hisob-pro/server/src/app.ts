@@ -33,7 +33,20 @@ export function createApp() {
 
   const allowedOrigins = [config.appUrl, `http://localhost:${config.port}`];
 
-  app.use(helmet({ contentSecurityPolicy: config.isProd ? undefined : false }));
+  app.use(
+    helmet({
+      contentSecurityPolicy: config.isProd
+        ? {
+            directives: {
+              // Telegram Mini App: сайт дар дохили Telegram Web/Desktop (iframe) кушода мешавад
+              'frame-ancestors': ["'self'", 'https://web.telegram.org', 'https://*.telegram.org'],
+            },
+          }
+        : false,
+      // X-Frame-Options ҷои frame-ancestors-ро мегирифт ва Telegram-ро манъ мекард
+      xFrameOptions: false,
+    }),
+  );
   app.use(cors({ origin: allowedOrigins, credentials: true }));
   // Суратҳо (base64) калонтаранд — танҳо барои роути сурат ҳудуди 8 MB
   const jsonSmall = express.json({ limit: '200kb' });

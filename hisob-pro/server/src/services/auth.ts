@@ -33,11 +33,12 @@ export async function createSession(userId: string, meta: { userAgent?: string; 
   return { token, expiresAt };
 }
 
-export function setSessionCookie(res: Response, token: string, expiresAt: Date) {
+export function setSessionCookie(res: Response, token: string, expiresAt: Date, crossSite = false) {
   res.cookie(config.sessionCookie, token, {
     httpOnly: true,
     secure: config.isProd,
-    sameSite: 'lax',
+    // Mini App дар Telegram Desktop/Web (iframe): SameSite=None (танҳо бо https)
+    sameSite: crossSite && config.isProd ? 'none' : 'lax',
     path: '/',
     expires: expiresAt,
   });

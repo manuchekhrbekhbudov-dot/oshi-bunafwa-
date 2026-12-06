@@ -19,6 +19,27 @@ interface AuthCtx {
 const Ctx = createContext<AuthCtx | null>(null);
 const ME = ['me'];
 
+/**
+ * Telegram Mini App: Telegram маълумоти имзошударо дар #tgWebAppData медиҳад.
+ * Онро як бор нигоҳ медорем ва аз URL тоза мекунем (то дар таърих намонад).
+ */
+const TG_KEY = 'hisob-tg-init';
+function captureTelegramInit(): string | null {
+  try {
+    const hash = window.location.hash.slice(1);
+    const raw = new URLSearchParams(hash).get('tgWebAppData');
+    if (raw) {
+      sessionStorage.setItem(TG_KEY, raw);
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    return sessionStorage.getItem(TG_KEY);
+  } catch {
+    return null;
+  }
+}
+if (typeof window !== 'undefined') captureTelegramInit();
+const tgInitNow = () => { try { return sessionStorage.getItem(TG_KEY); } catch { return null; } };
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const { setLang, lang } = useI18n();
@@ -28,7 +49,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         return (await api.get<{ user: User }>('/auth/me')).user;
       } catch (e) {
-        if (e instanceof ApiError && e.status === 401) return null;
+        if (e instanceof ApiError && e.status === 401) {
+          // Дар дохили Telegram — вуруди худкор бе парол
+          const tgInit = tgInitNow();
+          if (tgInit) {
+            try {
+              return (await api.post<{ user: User }>('/auth/telegram-webapp', { initData: tgInit })).user;
+            } catch {
+              try { sessionStorage.removeItem(TG_KEY); } catch { /* ignore */ }
+            }
+          }
+          return null;
+        }
         throw e;
       }
     },
@@ -76,6 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
+    // баъди баромадан дар Telegram дубора худкор ворид нашавад
+    try { sessionStorage.removeItem(TG_KEY); } catch { /* ignore */ }
     qc.setQueryData(ME, null);
     resetData();
   };
