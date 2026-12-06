@@ -248,6 +248,24 @@ export const T = {
     debtSaved: (dir: 'LENT' | 'BORROWED', amount: string, who: string) =>
       `✅ Сабт шуд: ${dir === 'LENT' ? 'қарз додам' : 'қарз гирифтам'} — <b>${amount}</b>${who ? ` (${esc(who)})` : ''}.\nДар сайт: <b>Қарзҳо</b>.`,
     debtExpired: 'ℹ️ Ин сабт кӯҳна шуд. Аз нав нависед: <code>К:200:Алӣ</code>',
+    evIcon: { birthday: '🎂', wedding: '💍', other: '⭐' } as Record<string, string>,
+    evKind: { birthday: 'рӯзи таваллуди', wedding: 'тӯйи', other: '' } as Record<string, string>,
+    evBefore: (icon: string, kind: string, title: string, days: number, date: string, years: number | null, gift: string | null) =>
+      `${icon} <b>${days} рӯз баъд</b> — ${kind ? `${kind} ` : ''}<b>${esc(title)}</b> (${date})${years ? `, ${years}-солагӣ` : ''}.` +
+      (gift ? `\n\n🎁 Барои тӯҳфа <b>${gift}</b> ҷудо кунед.` : '\n\n🎁 Тӯҳфаро фаромӯш накунед!'),
+    evToday: (icon: string, kind: string, title: string, years: number | null) =>
+      `🎉 <b>Имрӯз ${kind ? `${kind} ` : ''}${esc(title)}!</b>${years ? ` (${years}-солагӣ)` : ''}\nТабрик гуфтанро фаромӯш накунед ${icon}`,
+    evGiftBtn: (amount: string) => `🎁 Тӯҳфа харидам — ${amount}`,
+    evGiftSaved: (title: string, amount: string) => `✅ Хароҷот сабт шуд: тӯҳфа барои «${esc(title)}» — ${amount}.`,
+    evTitle: '📅 <b>Рӯзҳои муҳим</b>',
+    evEmpty: '📅 Ҳоло рӯз илова нашудааст.\n\nДар сайт: <b>Нақшаҳо → Рӯзҳои муҳим</b> (таваллуд, тӯй).',
+    evLine: (icon: string, title: string, date: string, days: number) => `${icon} ${esc(title)} — ${date} (${days === 0 ? 'имрӯз' : `${days} рӯз баъд`})`,
+    waterAsk: (n: number, goal: number) => `💧 <b>Вақти об!</b> Як стакан об нӯшед.\nИмрӯз: ${n} аз ${goal} стакан`,
+    waterBtn: '✅ Нӯшидам',
+    waterSaved: (n: number, goal: number) => (n >= goal ? `🎉 <b>Офарин!</b> Имрӯз ${n} стакан об — мақсад иҷро шуд! 💧` : `👍 ${n} аз ${goal} стакан. Давом диҳед! 💧`),
+    sleepAsk: '🌙 <b>Вақти хоб!</b>\nТелефонро гузоред — хоби хуб барои саломатӣ ва кор муҳим аст 😴',
+    sleepBtn: '😴 Хуб, мехобам',
+    sleepOk: 'Шаб ба хайр! 🌙 Хоби ширин.',
     budgetWarn: (name: string, spent: string, amount: string, pct: number, left: string, perDay: string | null) =>
       `🟡 <b>Буҷети «${esc(name)}»: ${pct}% сарф шуд</b>\n${spent} аз ${amount}. Монд: <b>${left}</b>${perDay ? ` (≈ ${perDay} дар рӯз то охири моҳ)` : ''}.`,
     budgetOver: (name: string, spent: string, amount: string, pct: number) =>
@@ -443,6 +461,24 @@ export const T = {
     debtSaved: (dir: 'LENT' | 'BORROWED', amount: string, who: string) =>
       `✅ Записано: ${dir === 'LENT' ? 'дал в долг' : 'взял в долг'} — <b>${amount}</b>${who ? ` (${esc(who)})` : ''}.\nНа сайте: <b>Долги</b>.`,
     debtExpired: 'ℹ️ Эта запись устарела. Напишите снова: <code>К:200:Али</code>',
+    evIcon: { birthday: '🎂', wedding: '💍', other: '⭐' } as Record<string, string>,
+    evKind: { birthday: 'день рождения:', wedding: 'свадьба:', other: '' } as Record<string, string>,
+    evBefore: (icon: string, kind: string, title: string, days: number, date: string, years: number | null, gift: string | null) =>
+      `${icon} <b>Через ${days} дн.</b> — ${kind ? `${kind} ` : ''}<b>${esc(title)}</b> (${date})${years ? `, ${years} лет` : ''}.` +
+      (gift ? `\n\n🎁 Отложите на подарок <b>${gift}</b>.` : '\n\n🎁 Не забудьте о подарке!'),
+    evToday: (icon: string, kind: string, title: string, years: number | null) =>
+      `🎉 <b>Сегодня ${kind ? `${kind} ` : ''}${esc(title)}!</b>${years ? ` (${years} лет)` : ''}\nНе забудьте поздравить ${icon}`,
+    evGiftBtn: (amount: string) => `🎁 Купил подарок — ${amount}`,
+    evGiftSaved: (title: string, amount: string) => `✅ Расход записан: подарок для «${esc(title)}» — ${amount}.`,
+    evTitle: '📅 <b>Важные даты</b>',
+    evEmpty: '📅 Дат пока нет.\n\nНа сайте: <b>Планы → Важные даты</b> (дни рождения, свадьбы).',
+    evLine: (icon: string, title: string, date: string, days: number) => `${icon} ${esc(title)} — ${date} (${days === 0 ? 'сегодня' : `через ${days} дн.`})`,
+    waterAsk: (n: number, goal: number) => `💧 <b>Время воды!</b> Выпейте стакан воды.\nСегодня: ${n} из ${goal} стаканов`,
+    waterBtn: '✅ Выпил',
+    waterSaved: (n: number, goal: number) => (n >= goal ? `🎉 <b>Отлично!</b> Сегодня ${n} стаканов — цель выполнена! 💧` : `👍 ${n} из ${goal}. Так держать! 💧`),
+    sleepAsk: '🌙 <b>Время спать!</b>\nОтложите телефон — хороший сон важен для здоровья 😴',
+    sleepBtn: '😴 Хорошо, ложусь',
+    sleepOk: 'Спокойной ночи! 🌙',
     budgetWarn: (name: string, spent: string, amount: string, pct: number, left: string, perDay: string | null) =>
       `🟡 <b>Бюджет «${esc(name)}»: потрачено ${pct}%</b>\n${spent} из ${amount}. Осталось: <b>${left}</b>${perDay ? ` (≈ ${perDay} в день до конца месяца)` : ''}.`,
     budgetOver: (name: string, spent: string, amount: string, pct: number) =>
@@ -479,10 +515,10 @@ export const T = {
 
 const HELP_TG =
   '✍️ <b>Сабт бо як паём:</b>\n<code>50 хӯрок</code> — хароҷот\n<code>-20 такси</code> — хароҷот\n<code>+3000 маош</code> — даромад\n<code>Х:50:роҳкиро</code> — хароҷот, <code>Д:3000:маош</code> — даромад, <code>К:200:Алӣ</code> — қарз\nКатегория худкор муайян мешавад.\n📸 Сурат бо навиштаи <code>50 нон</code> — харид бо сурат.\n\n' +
-  '<b>Фармонҳо:</b>\n/today — ҳисоботи имрӯз\n/month — ҳисоботи ҳамин моҳ\n/balance — баланси ҳисобҳо\n/debts — қарзҳо\n/limit — меъёри хароҷоти рӯзона\n/daily — ҳисоботи 21:00 фаъол/хомӯш\n/routine — ҷадвали рӯз (хабар 5 дақиқа пеш аз баромадан)\n/code — коди барқарорсозии парол\n/goal — мақсадҳои пасандоз\n/budget — буҷети категорияҳо\n/dori — доруҳои имрӯз\n/advice — маслиҳат ва баҳои моҳ\n/stop — ҷудо кардани бот';
+  '<b>Фармонҳо:</b>\n/today — ҳисоботи имрӯз\n/month — ҳисоботи ҳамин моҳ\n/balance — баланси ҳисобҳо\n/debts — қарзҳо\n/limit — меъёри хароҷоти рӯзона\n/daily — ҳисоботи 21:00 фаъол/хомӯш\n/routine — ҷадвали рӯз (хабар 5 дақиқа пеш аз баромадан)\n/code — коди барқарорсозии парол\n/goal — мақсадҳои пасандоз\n/budget — буҷети категорияҳо\n/dori — доруҳои имрӯз\n/ruzho — рӯзҳои таваллуд ва тӯйҳо\n/ob — об (стакан +1)\n/advice — маслиҳат ва баҳои моҳ\n/stop — ҷудо кардани бот';
 const HELP_RU =
   '✍️ <b>Запись одним сообщением:</b>\n<code>50 еда</code> — расход\n<code>-20 такси</code> — расход\n<code>+3000 зарплата</code> — доход\nКатегория определяется автоматически.\n📸 Фото с подписью <code>50 хлеб</code> — покупка с фото.\n\n' +
-  '<b>Команды:</b>\n/today — отчёт за сегодня\n/month — отчёт за месяц\n/balance — баланс счетов\n/debts — долги\n/limit — дневная норма расходов\n/daily — вкл/выкл отчёт в 21:00\n/routine — распорядок дня (напоминание за 5 мин до ухода)\n/code — код восстановления пароля\n/goal — цели накоплений\n/budget — бюджет категорий\n/dori — лекарства на сегодня\n/advice — совет и оценка месяца\n/stop — отключить бота';
+  '<b>Команды:</b>\n/today — отчёт за сегодня\n/month — отчёт за месяц\n/balance — баланс счетов\n/debts — долги\n/limit — дневная норма расходов\n/daily — вкл/выкл отчёт в 21:00\n/routine — распорядок дня (напоминание за 5 мин до ухода)\n/code — код восстановления пароля\n/goal — цели накоплений\n/budget — бюджет категорий\n/dori — лекарства на сегодня\n/ruzho — дни рождения и свадьбы\n/ob — вода (+1 стакан)\n/advice — совет и оценка месяца\n/stop — отключить бота';
 T.tg.help = HELP_TG;
 T.ru.help = HELP_RU;
 

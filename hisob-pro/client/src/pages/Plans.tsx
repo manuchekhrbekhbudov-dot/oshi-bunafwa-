@@ -17,6 +17,7 @@ import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import type { Currency } from '../lib/types';
 import { AdviceCard, BudgetsCard } from '../components/BudgetAdvice';
+import { EventsCard } from '../components/Life';
 
 export interface Goal {
   id: string;
@@ -581,6 +582,7 @@ export default function PlansPage() {
         <GoalsCard />
         <BudgetsCard />
         <RecurringCard />
+        <EventsCard />
       </div>
     </div>
   );

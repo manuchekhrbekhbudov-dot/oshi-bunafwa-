@@ -32,6 +32,7 @@ import { goalStats, recurringReminderDue } from '../plans.js';
 import { contributeToGoal, payRecurring, skipRecurring } from '../planActions.js';
 import { budgetStatus, monthAdvice } from '../budgets.js';
 import { courseInfo, doseReminderDue, ensureTodayDoses, takeDose } from '../medicines.js';
+import { eventInfo, eventReminderDue, sleepDue, waterDue } from '../lifeEvents.js';
 import { normalizePhone } from '../registration.js';
 import {
   alertMessage,
@@ -104,6 +105,8 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'goal', description: 'Мақсадҳои пасандоз / Цели накоплений' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
       { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
+      { command: 'ruzho', description: 'Таваллуд ва тӯйҳо / Важные даты' },
+      { command: 'ob', description: 'Об +1 стакан / Вода' },
       { command: 'advice', description: 'Маслиҳати моҳ / Совет' },
       { command: 'help', description: 'Кӯмак / Помощь' },
     ],
@@ -657,6 +660,114 @@ async function medsMessage(userId: string, lang: Lang) {
   };
 }
 
+/* ------------------------------ Рӯзҳои муҳим ------------------------------ */
+
+const ddmmyyyy = (d: string) => d.split('-').reverse().join('.');
+
+/** 09:00: «🎂 3 рӯз баъд — рӯзи таваллуди Алӣ» ва «🎉 Имрӯз…» */
+export async function sendEventReminders(now = new Date()) {
+  if (!telegramEnabled()) return { sent: 0 };
+  const today = todayKey(now);
+  const hour = localHour(now);
+  const events = await prisma.event.findMany({
+    where: { user: { telegram: { isNot: null } } },
+    include: { user: { select: { language: true, baseCurrency: true, telegram: true } } },
+  });
+  let sent = 0;
+  for (const e of events) {
+    const link = e.user.telegram;
+    const due = link ? eventReminderDue(e, today, hour) : null;
+    if (!link || !due) continue;
+    const field = due.kind === 'day' ? 'lastDayKey' : 'lastBeforeKey';
+    const claimed = await prisma.event.updateMany({
+      where: { id: e.id, OR: [{ [field]: null }, { [field]: { not: due.occ } }] },
+      data: { [field]: due.occ },
+    });
+    if (claimed.count !== 1) continue;
+    const lang: Lang = e.user.language === 'ru' ? 'ru' : 'tg';
+    const t = T[lang];
+    const info = eventInfo(e, today);
+    const icon = t.evIcon[e.kind] ?? '⭐';
+    const gift = e.giftBudget ? fmt(e.giftBudget, e.user.baseCurrency) : null;
+    const text =
+      due.kind === 'day'
+        ? t.evToday(icon, t.evKind[e.kind] ?? '', e.title, info.years)
+        : t.evBefore(icon, t.evKind[e.kind] ?? '', e.title, due.daysUntil, ddmmyyyy(due.occ), info.years, gift);
+    await send(link.chatId, text, gift ? { reply_markup: { inline_keyboard: [[{ text: t.evGiftBtn(gift), callback_data: `ev:gift:${e.id}` }]] } } : {}).then(
+      () => sent++,
+      (err) => console.error('[telegram] event reminder', err),
+    );
+  }
+  return { sent };
+}
+
+async function eventsMessage(userId: string, lang: Lang) {
+  const t = T[lang];
+  const today = todayKey();
+  const list = (await prisma.event.findMany({ where: { userId } }))
+    .map((e) => ({ e, ...eventInfo(e, today) }))
+    .filter((x) => x.next !== null)
+    .sort((a, b) => (a.daysUntil ?? 0) - (b.daysUntil ?? 0));
+  if (!list.length) return t.evEmpty;
+  return [t.evTitle, '', ...list.slice(0, 15).map((x) => t.evLine(t.evIcon[x.e.kind] ?? '⭐', x.e.title, ddmmyyyy(x.next!), x.daysUntil!))].join('\n');
+}
+
+/* ------------------------------ Об ва хоб ------------------------------ */
+
+export async function addWater(userId: string, delta = 1, now = new Date()) {
+  const day = todayKey(now);
+  const log = await prisma.waterLog.upsert({
+    where: { userId_day: { userId, day } },
+    create: { userId, day, count: Math.max(0, delta) },
+    update: { count: { increment: delta } },
+  });
+  if (log.count < 0) return prisma.waterLog.update({ where: { id: log.id }, data: { count: 0 } });
+  return log;
+}
+
+/** Ҳар дақиқа: 💧 об (баробар тақсим дар рӯз) ва 🌙 вақти хоб */
+export async function sendHealthReminders(now = new Date()) {
+  if (!telegramEnabled()) return { sent: 0 };
+  const day = todayKey(now);
+  const list = await prisma.healthSettings.findMany({
+    where: { OR: [{ waterOn: true }, { sleepOn: true }], user: { telegram: { isNot: null } } },
+    include: { user: { select: { language: true, telegram: true } } },
+  });
+  let sent = 0;
+  for (const h of list) {
+    const link = h.user.telegram;
+    if (!link) continue;
+    const lang: Lang = h.user.language === 'ru' ? 'ru' : 'tg';
+    const t = T[lang];
+    if (h.waterOn) {
+      const count = (await prisma.waterLog.findUnique({ where: { userId_day: { userId: h.userId, day } } }))?.count ?? 0;
+      if (waterDue(h, count, now)) {
+        const claimed = await prisma.healthSettings.updateMany({ where: { id: h.id, lastWaterAt: h.lastWaterAt }, data: { lastWaterAt: now } });
+        if (claimed.count === 1) {
+          await send(link.chatId, t.waterAsk(count, h.waterGoal), { reply_markup: { inline_keyboard: [[{ text: t.waterBtn, callback_data: 'w:+' }]] } }).then(
+            () => sent++,
+            (e) => console.error('[telegram] water', e),
+          );
+        }
+      }
+    }
+    const sleepDay = sleepDue(h, now);
+    if (sleepDay) {
+      const claimed = await prisma.healthSettings.updateMany({
+        where: { id: h.id, OR: [{ lastSleepDay: null }, { lastSleepDay: { not: sleepDay } }] },
+        data: { lastSleepDay: sleepDay },
+      });
+      if (claimed.count === 1) {
+        await send(link.chatId, t.sleepAsk, { reply_markup: { inline_keyboard: [[{ text: t.sleepBtn, callback_data: 'sl:ok' }]] } }).then(
+          () => sent++,
+          (e) => console.error('[telegram] sleep', e),
+        );
+      }
+    }
+  }
+  return { sent };
+}
+
 /* ------------------------------ «Имрӯз хароҷот набуд» ------------------------------ */
 
 export const EMPTY_ASK_HOUR = 20;
@@ -729,6 +840,8 @@ export async function runScheduledJobs(now = new Date()) {
     routines: await safe('routines', () => sendRoutineReminders(now)),
     recurring: await safe('recurring', () => sendRecurringReminders(now)),
     medicines: await safe('medicines', () => sendMedicineReminders(now)),
+    events: await safe('events', () => sendEventReminders(now)),
+    health: await safe('health', () => sendHealthReminders(now)),
     emptyDay: await safe('emptyDay', () => sendEmptyDayAsks(now)),
     reminders: await safe('reminders', () => sendDebtReminders(now)),
     monthly: await safe('monthly', () => sendMonthlyReports(now)),
@@ -991,6 +1104,30 @@ export async function handleUpdate(update: TgUpdate) {
           else if (r.leftToday === 0) await send(chatId, t.medAllDone);
         }
       }
+    } else if (data.startsWith('ev:gift:')) {
+      const t = T[lang];
+      const ev = await prisma.event.findFirst({ where: { id: data.slice(8), userId: link.userId } });
+      if (!ev || !ev.giftBudget) return;
+      const cats = await prisma.category.findMany({ where: { userId: link.userId, kind: 'EXPENSE' } });
+      const cat = cats.find((c) => /тӯҳфа|туҳфа|подар/i.test(c.name)) ?? matchCategory('тӯҳфа', cats);
+      const ctx = await getUserContext(link.userId);
+      const accounts = await prisma.account.findMany({ where: { userId: link.userId, archived: false, currency: ctx.base }, orderBy: { createdAt: 'asc' } });
+      const acc = accounts.find((a) => a.type === 'CASH') ?? accounts[0];
+      if (!acc) return send(chatId, t.noAccount);
+      const tx = await prisma.transaction.create({
+        data: {
+          userId: link.userId, accountId: acc.id, type: 'EXPENSE', amount: ev.giftBudget, currency: acc.currency,
+          categoryId: cat?.id ?? null, occurredAt: new Date(), paymentMethod: acc.type === 'CASH' ? 'CASH' : acc.type === 'BANK' ? 'BANK' : 'CARD',
+          purpose: `🎁 ${ev.title}`, note: 'Telegram',
+        },
+      });
+      await send(chatId, t.evGiftSaved(ev.title, fmt(tx.amount, tx.currency)), { reply_markup: { inline_keyboard: [[{ text: t.undo, callback_data: `undo:${tx.id}` }]] } });
+    } else if (data === 'w:+') {
+      const log = await addWater(link.userId);
+      const h = await prisma.healthSettings.findUnique({ where: { userId: link.userId } });
+      await send(chatId, T[lang].waterSaved(log.count, h?.waterGoal ?? 8));
+    } else if (data === 'sl:ok') {
+      await send(chatId, T[lang].sleepOk);
     } else if (data === 'day:none') {
       await markNoSpend(link.userId);
       await send(chatId, T[lang].emptyDaySaved);
@@ -1215,6 +1352,15 @@ export async function handleUpdate(update: TgUpdate) {
       await send(chatId, t.resetBotCode(code, RESET_CODE_TTL_MIN, logins));
       if (!u.phone) await send(chatId, t.askPhone, { reply_markup: phoneKeyboard(lang) });
       return;
+    }
+    case 'ruzho':
+    case 'events':
+      return send(chatId, await eventsMessage(link.userId, lang));
+    case 'ob':
+    case 'water': {
+      const log = await addWater(link.userId);
+      const h = await prisma.healthSettings.findUnique({ where: { userId: link.userId } });
+      return send(chatId, t.waterSaved(log.count, h?.waterGoal ?? 8));
     }
     case 'dori':
     case 'doru':

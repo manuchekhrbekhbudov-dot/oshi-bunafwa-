@@ -16,6 +16,7 @@ import { Button } from '../components/ui/Button';
 import { Field, Input } from '../components/ui/Field';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
+import { HealthCard } from '../components/Life';
 
 export interface Medicine {
   id: string;
@@ -353,6 +354,7 @@ export default function MedsPage() {
         actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => setForm({ open: true, initial: null })}>{t('medNew')}</Button>}
       />
       <TelegramHint />
+      <HealthCard />
       <Card>
         <CardHeader
           title={t('medToday')}

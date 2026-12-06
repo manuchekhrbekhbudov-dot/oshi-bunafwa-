@@ -3,7 +3,7 @@ import { config } from './config.js';
 import { prisma } from './lib/prisma.js';
 import { updateAutoRates } from './services/rates.js';
 import { copyFromOldDatabase } from './services/dbCopy.js';
-import { runScheduledJobs, sendMedicineReminders, sendRoutineReminders, setupWebhook, telegramEnabled } from './services/telegram/bot.js';
+import { runScheduledJobs, sendHealthReminders, sendMedicineReminders, sendRoutineReminders, setupWebhook, telegramEnabled } from './services/telegram/bot.js';
 
 // Гузариш ба базаи нав: агар OLD_DATABASE_URL бошад ва базаи нав холӣ — ҳама маълумот нусха мешавад
 if (process.env.OLD_DATABASE_URL?.trim() && process.env.OLD_DATABASE_URL.trim() !== process.env.DATABASE_URL?.trim()) {
@@ -33,6 +33,8 @@ if (telegramEnabled()) {
     sendRoutineReminders().catch((e) => console.error('[telegram] routines', e));
     // Доруҳо: хабар ва такрори ҳар 5 дақиқа
     sendMedicineReminders().catch((e) => console.error('[telegram] medicines', e));
+    // Об ва хоб
+    sendHealthReminders().catch((e) => console.error('[telegram] health', e));
   }, 60_000).unref();
 }
 

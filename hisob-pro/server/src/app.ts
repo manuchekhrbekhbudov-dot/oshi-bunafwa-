@@ -22,6 +22,7 @@ import goalRoutes from './routes/goals.js';
 import recurringRoutes from './routes/recurring.js';
 import budgetRoutes, { adviceRouter } from './routes/budgets.js';
 import medicineRoutes, { dayMarkRouter } from './routes/medicines.js';
+import { eventsRouter, healthRouter } from './routes/life.js';
 
 export function createApp() {
   const app = express();
@@ -64,6 +65,8 @@ export function createApp() {
   api.use('/advice', requireAuth, adviceRouter);
   api.use('/medicines', requireAuth, medicineRoutes);
   api.use('/day-marks', requireAuth, dayMarkRouter);
+  api.use('/events', requireAuth, eventsRouter);
+  api.use('/health-settings', requireAuth, healthRouter);
   api.use('/telegram', telegramRoutes); // webhook ва tick — ҷамъиятӣ; танзимот — бо requireAuth
   api.use(notFoundHandler);
   app.use('/api', api);
