@@ -31,6 +31,7 @@ import { issueResetCode, RESET_CODE_TTL_MIN } from '../passwordReset.js';
 import { goalStats, recurringReminderDue } from '../plans.js';
 import { contributeToGoal, payRecurring, skipRecurring } from '../planActions.js';
 import { budgetStatus, monthAdvice } from '../budgets.js';
+import { courseInfo, doseReminderDue, ensureTodayDoses, takeDose } from '../medicines.js';
 import { normalizePhone } from '../registration.js';
 import {
   alertMessage,
@@ -49,6 +50,7 @@ import {
   isOverLimit,
   matchCategory,
   parseQuickEntry,
+  parseLetterEntry,
   monthMessage,
   parseUserAmount,
   T,
@@ -101,6 +103,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'code', description: 'Коди пароли нав / Код для пароля' },
       { command: 'goal', description: 'Мақсадҳои пасандоз / Цели накоплений' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
+      { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
       { command: 'advice', description: 'Маслиҳати моҳ / Совет' },
       { command: 'help', description: 'Кӯмак / Помощь' },
     ],
@@ -262,7 +265,9 @@ export async function sendDailySummaries(now = new Date()) {
     const lang = await userLang(link.userId);
     try {
       const d = await computeDay(link.userId, day);
-      await send(link.chatId, dailyMessage(d, lang));
+      const mark = await prisma.dayMark.findUnique({ where: { userId_day: { userId: link.userId, day } } });
+      const noSpend = mark?.noSpend && d.summary.expenseCount === 0;
+      await send(link.chatId, dailyMessage(d, lang) + (noSpend ? `\n\n${T[lang].noSpendLine}` : ''));
       sent++;
     } catch (e) {
       // Агар фиристода нашуд — бори дигар кӯшиш карда шавад
@@ -586,6 +591,131 @@ async function goalCommand(userId: string, lang: Lang, args: string[]) {
   return t.goalAdded(goal.title, fmt(value, goal.currency), fmt(r.stats.saved, goal.currency), fmt(goal.target, goal.currency), r.stats.progress);
 }
 
+/* ------------------------------ Доруҳо ------------------------------ */
+
+const medButtons = (lang: Lang, doseId: string) => ({
+  inline_keyboard: [[
+    { text: T[lang].medYesBtn, callback_data: `med:y:${doseId}` },
+    { text: T[lang].medNoBtn, callback_data: `med:n:${doseId}` },
+  ]],
+});
+
+/** Ҳар дақиқа: вақти дору расид → хабар; то «✅ Хӯрдам» ҳар 5 дақиқа такрор (то 3 соат) */
+export async function sendMedicineReminders(now = new Date()) {
+  if (!telegramEnabled()) return { sent: 0 };
+  await ensureTodayDoses(null, now);
+  const today = todayKey(now);
+  const doses = await prisma.medicineDose.findMany({
+    where: { day: today, status: 'pending', user: { telegram: { isNot: null } } },
+    include: { medicine: true, user: { select: { language: true, telegram: true } } },
+  });
+  let sent = 0;
+  for (const d of doses) {
+    const link = d.user.telegram;
+    if (!link || !d.medicine.active) continue;
+    const action = doseReminderDue(d, now);
+    if (!action) continue;
+    const lang: Lang = d.user.language === 'ru' ? 'ru' : 'tg';
+    if (action === 'giveup') {
+      const r = await prisma.medicineDose.updateMany({ where: { id: d.id, status: 'pending' }, data: { status: 'missed' } });
+      if (r.count) await send(link.chatId, T[lang].medGiveUp(d.medicine.name, d.time)).catch(() => undefined);
+      continue;
+    }
+    // Идемпотент: танҳо як даъват ин ёдраскуниро мефиристад
+    const claimed = await prisma.medicineDose.updateMany({
+      where: { id: d.id, status: 'pending', lastRemindAt: d.lastRemindAt },
+      data: { lastRemindAt: now, remindCount: { increment: 1 } },
+    });
+    if (claimed.count !== 1) continue;
+    try {
+      const m = d.medicine;
+      await send(link.chatId, T[lang].medDue(m.name, m.dose, d.time, m.purpose, m.mandatory, d.remindCount + 1), {
+        reply_markup: medButtons(lang, d.id),
+      });
+      sent++;
+    } catch (e) {
+      console.error('[telegram] medicine reminder failed', e);
+    }
+  }
+  return { sent };
+}
+
+async function medsMessage(userId: string, lang: Lang) {
+  const t = T[lang];
+  const today = await ensureTodayDoses(userId);
+  const doses = await prisma.medicineDose.findMany({ where: { userId, day: today }, include: { medicine: true }, orderBy: { time: 'asc' } });
+  if (!doses.length) return { text: t.medsEmpty, markup: undefined };
+  const icon = (st: string) => (st === 'taken' ? '✅' : st === 'missed' ? '❗' : '⏳');
+  const lines = doses.map((d) => `${icon(d.status)} ${d.time} — ${esc(d.medicine.name)}${d.medicine.dose ? ` (${esc(d.medicine.dose)})` : ''}`);
+  const nowMin = Number(formatInTimeZone(new Date(), TZ, 'H')) * 60 + Number(formatInTimeZone(new Date(), TZ, 'm'));
+  const due = doses.filter((d) => d.status === 'pending' && Number(d.time.slice(0, 2)) * 60 + Number(d.time.slice(3)) <= nowMin);
+  return {
+    text: [t.medsTitle, '', ...lines].join('\n'),
+    markup: due.length
+      ? { inline_keyboard: due.map((d) => [{ text: `${t.medYesBtn}: ${d.medicine.name} (${d.time})`.slice(0, 60), callback_data: `med:y:${d.id}` }]) }
+      : undefined,
+  };
+}
+
+/* ------------------------------ «Имрӯз хароҷот набуд» ------------------------------ */
+
+export const EMPTY_ASK_HOUR = 20;
+
+/** 20:00: агар имрӯз ягон хароҷот/даромад сабт нашуда бошад — мепурсад */
+export async function sendEmptyDayAsks(now = new Date()) {
+  if (!telegramEnabled() || localHour(now) < EMPTY_ASK_HOUR) return { sent: 0 };
+  const day = todayKey(now);
+  const links = await prisma.telegramLink.findMany({
+    where: { step: 'done', notifyDaily: true, OR: [{ lastEmptyAskDay: null }, { lastEmptyAskDay: { not: day } }] },
+  });
+  let sent = 0;
+  for (const link of links) {
+    const [count, mark] = await Promise.all([
+      prisma.transaction.count({
+        where: { userId: link.userId, type: { in: ['INCOME', 'EXPENSE'] }, occurredAt: { gte: startOfDayTz(day), lt: endOfDayExclusiveTz(day) } },
+      }),
+      prisma.dayMark.findUnique({ where: { userId_day: { userId: link.userId, day } } }),
+    ]);
+    const claimed = await prisma.telegramLink.updateMany({
+      where: { id: link.id, OR: [{ lastEmptyAskDay: null }, { lastEmptyAskDay: { not: day } }] },
+      data: { lastEmptyAskDay: day },
+    });
+    if (claimed.count !== 1 || count > 0 || mark) continue;
+    const lang = await userLang(link.userId);
+    await send(link.chatId, T[lang].emptyDayAsk, {
+      reply_markup: { inline_keyboard: [[{ text: T[lang].emptyDayYes, callback_data: 'day:none' }], [{ text: T[lang].emptyDayLater, callback_data: 'day:later' }]] },
+    }).then(() => sent++, (e) => console.error('[telegram] empty-day ask', e));
+  }
+  return { sent };
+}
+
+export async function markNoSpend(userId: string, day = todayKey()) {
+  await prisma.dayMark.upsert({ where: { userId_day: { userId, day } }, create: { userId, day, noSpend: true }, update: { noSpend: true } });
+}
+
+/** Қарз аз Telegram («К:200:Алӣ» → тугма): бо ҳисоби пешфарз ва амалиёти ҳаракати пул */
+async function createDebtFromBot(userId: string, direction: 'LENT' | 'BORROWED', amount: string, who: string) {
+  const ctx = await getUserContext(userId);
+  const accounts = await prisma.account.findMany({ where: { userId, archived: false }, orderBy: { createdAt: 'asc' } });
+  const account = accounts.find((a) => a.type === 'CASH' && a.currency === ctx.base) ?? accounts.find((a) => a.currency === ctx.base) ?? accounts[0];
+  const now = new Date();
+  return prisma.debt.create({
+    data: {
+      userId,
+      direction,
+      counterparty: who || '—',
+      amount,
+      currency: account?.currency ?? ctx.base,
+      accountId: account?.id ?? null,
+      issuedAt: now,
+      note: 'Telegram',
+      ...(account
+        ? { transactions: { create: { userId, accountId: account.id, type: direction === 'LENT' ? 'DEBT_LENT' : 'DEBT_BORROWED', amount, currency: account.currency, occurredAt: now, note: who || 'Telegram' } } }
+        : {}),
+    },
+  });
+}
+
 export async function runScheduledJobs(now = new Date()) {
   const safe = async <R>(name: string, fn: () => Promise<R>) => {
     try {
@@ -598,6 +728,8 @@ export async function runScheduledJobs(now = new Date()) {
   return {
     routines: await safe('routines', () => sendRoutineReminders(now)),
     recurring: await safe('recurring', () => sendRecurringReminders(now)),
+    medicines: await safe('medicines', () => sendMedicineReminders(now)),
+    emptyDay: await safe('emptyDay', () => sendEmptyDayAsks(now)),
     reminders: await safe('reminders', () => sendDebtReminders(now)),
     monthly: await safe('monthly', () => sendMonthlyReports(now)),
     daily: await safe('daily', () => sendDailySummaries(now)),
@@ -844,6 +976,39 @@ export async function handleUpdate(update: TgUpdate) {
         const code = (e as { code?: string }).code;
         await send(chatId, code === 'ALREADY_PAID' ? t.recurringAlready : `❌ ${(e as Error).message}`);
       }
+    } else if (data.startsWith('med:')) {
+      const [, ans, doseId] = data.split(':');
+      const t = T[lang];
+      if (ans === 'n') {
+        await send(chatId, t.medNo);
+      } else {
+        const r = await takeDose(link.userId, doseId);
+        if (!r) return;
+        if (r.already) await send(chatId, t.medAlready);
+        else {
+          await send(chatId, t.medTaken(r.medicine.name, r.stats.dayIndex, r.medicine.courseDays, r.stats.adherence));
+          if (r.courseDone) await send(chatId, t.medCourseDone(r.medicine.name));
+          else if (r.leftToday === 0) await send(chatId, t.medAllDone);
+        }
+      }
+    } else if (data === 'day:none') {
+      await markNoSpend(link.userId);
+      await send(chatId, T[lang].emptyDaySaved);
+    } else if (data === 'day:later') {
+      await send(chatId, T[lang].emptyDayWrite);
+    } else if (data === 'dbt:LENT' || data === 'dbt:BORROWED') {
+      const t = T[lang];
+      let pending: { kind?: string; amount?: string; text?: string; at?: number } = {};
+      try {
+        pending = JSON.parse(link.pendingAction ?? '{}');
+      } catch {
+        /* холӣ */
+      }
+      if (pending.kind !== 'debt' || !pending.amount || Date.now() - (pending.at ?? 0) > 30 * 60_000) return send(chatId, t.debtExpired);
+      await prisma.telegramLink.update({ where: { id: link.id }, data: { pendingAction: null } });
+      const dir = data.slice(4) as 'LENT' | 'BORROWED';
+      const debt = await createDebtFromBot(link.userId, dir, pending.amount, pending.text ?? '');
+      await send(chatId, t.debtSaved(dir, fmt(debt.amount, debt.currency), pending.text ?? ''));
     } else if (data.startsWith('rt:none:')) {
       await prisma.telegramLink.update({ where: { id: link.id }, data: { pendingRoutineId: null, pendingRoutineAt: null } });
       await send(chatId, T[lang].routineNoneOk);
@@ -968,6 +1133,22 @@ export async function handleUpdate(update: TgUpdate) {
     return send(chatId, t.askSource, { reply_markup: sourceKeyboard(lang) });
   }
 
+  // «Х:50:роҳкиро», «Д:3000:маош», «К:200:Алӣ» — формати ҳарфӣ
+  if (!cmd) {
+    const le = parseLetterEntry(text);
+    if (le && le.type !== 'DEBT') return quickAdd(chatId, link.userId, lang, { type: le.type, amount: le.amount, text: le.text });
+    if (le && le.type === 'DEBT') {
+      await prisma.telegramLink.update({
+        where: { id: link.id },
+        data: { pendingAction: JSON.stringify({ kind: 'debt', amount: le.amount, text: le.text, at: Date.now() }) },
+      });
+      const ctx = await getUserContext(link.userId);
+      return send(chatId, t.debtAsk(fmt(le.amount, ctx.base), le.text), {
+        reply_markup: { inline_keyboard: [[{ text: t.debtLentBtn, callback_data: 'dbt:LENT' }], [{ text: t.debtBorrowedBtn, callback_data: 'dbt:BORROWED' }]] },
+      });
+    }
+  }
+
   // "50 хӯрок", "+3000 маош" — сабти зуд
   if (!cmd) {
     const entry = parseQuickEntry(text);
@@ -1034,6 +1215,12 @@ export async function handleUpdate(update: TgUpdate) {
       await send(chatId, t.resetBotCode(code, RESET_CODE_TTL_MIN, logins));
       if (!u.phone) await send(chatId, t.askPhone, { reply_markup: phoneKeyboard(lang) });
       return;
+    }
+    case 'dori':
+    case 'doru':
+    case 'meds': {
+      const m = await medsMessage(link.userId, lang);
+      return send(chatId, m.text, m.markup ? { reply_markup: m.markup } : {});
     }
     case 'budget':
     case 'budgets': {

@@ -217,6 +217,37 @@ export const T = {
     recurringPaid: (title: string, amount: string, account: string) => `✅ «${esc(title)}» — ${amount} сабт шуд (${esc(account)}).`,
     recurringSkipped: (title: string) => `⏭ «${esc(title)}» ин моҳ гузаронида шуд.`,
     recurringAlready: 'ℹ️ Ин моҳ аллакай сабт шудааст.',
+    medDue: (name: string, dose: string | null, time: string, purpose: string | null, mandatory: boolean, n: number) =>
+      (n <= 1 ? `💊 <b>Вақти дору!</b>` : `⏰ <b>Ёдраскунии ${n}:</b> дору ҳанӯз хӯрда нашуд!`) +
+      `\n\n«<b>${esc(name)}</b>»${dose ? ` — ${esc(dose)}` : ''} (${time})` +
+      (purpose ? `\nБарои: ${esc(purpose)}` : '') +
+      (mandatory ? '\n⚠️ Ин дору ҳатмист — фаромӯш накунед!' : '') +
+      '\n\nХӯрдед?',
+    medYesBtn: '✅ Ҳа, хӯрдам',
+    medNoBtn: '❌ Не ҳанӯз',
+    medTaken: (name: string, day: number, total: number | null, adherence: number | null) =>
+      `👏 <b>Офарин!</b> «${esc(name)}» хӯрда шуд.` +
+      (total ? `\n📅 Рӯзи ${day} аз ${total}` : '') +
+      (adherence !== null ? `\n🎯 Ба вақт: ${adherence}%` : ''),
+    medAllDone: '✅ Имрӯз ҳамаи доруҳо хӯрда шуданд. Саломат бошед! 💚',
+    medCourseDone: (name: string) => `🎉 Курси «${esc(name)}» тамом шуд! Саломат бошед! 💚`,
+    medNo: `Хуб. ${5} дақиқа баъд боз мепурсам 🙂`,
+    medGiveUp: (name: string, time: string) => `❗ «${esc(name)}» (${time}) хӯрда нашуд. Агар хӯрда бошед — дар сайт «Хӯрдам»-ро пахш кунед.`,
+    medAlready: '✅ Ин дору аллакай хӯрда шудааст.',
+    medsTitle: '💊 <b>Доруҳои имрӯз</b>',
+    medsEmpty: '💊 Имрӯз дору нест.\n\nИлова: сайт → <b>Доруҳо → Доруи нав</b>.',
+    emptyDayAsk: '📭 Имрӯз ягон хароҷот ё даромад сабт нашуд.\n\nХароҷот набуд?',
+    emptyDayYes: '✅ Имрӯз хароҷот набуд',
+    emptyDayLater: '✍️ Ҳозир менависам',
+    emptyDaySaved: '👍 Сабт шуд: имрӯз хароҷот набуд.',
+    emptyDayWrite: '✍️ Нависед, масалан: <code>Х:50:роҳкиро</code> ё <code>50 нон</code>',
+    noSpendLine: '📭 Имрӯз хароҷот набуд.',
+    debtAsk: (amount: string, who: string) => `🤝 Қарз: <b>${amount}</b>${who ? ` — ${esc(who)}` : ''}\n\nКадомаш?`,
+    debtLentBtn: '➡️ Ман қарз додам',
+    debtBorrowedBtn: '⬅️ Ман қарз гирифтам',
+    debtSaved: (dir: 'LENT' | 'BORROWED', amount: string, who: string) =>
+      `✅ Сабт шуд: ${dir === 'LENT' ? 'қарз додам' : 'қарз гирифтам'} — <b>${amount}</b>${who ? ` (${esc(who)})` : ''}.\nДар сайт: <b>Қарзҳо</b>.`,
+    debtExpired: 'ℹ️ Ин сабт кӯҳна шуд. Аз нав нависед: <code>К:200:Алӣ</code>',
     budgetWarn: (name: string, spent: string, amount: string, pct: number, left: string, perDay: string | null) =>
       `🟡 <b>Буҷети «${esc(name)}»: ${pct}% сарф шуд</b>\n${spent} аз ${amount}. Монд: <b>${left}</b>${perDay ? ` (≈ ${perDay} дар рӯз то охири моҳ)` : ''}.`,
     budgetOver: (name: string, spent: string, amount: string, pct: number) =>
@@ -381,6 +412,37 @@ export const T = {
     recurringPaid: (title: string, amount: string, account: string) => `✅ «${esc(title)}» — ${amount} записано (${esc(account)}).`,
     recurringSkipped: (title: string) => `⏭ «${esc(title)}» пропущено в этом месяце.`,
     recurringAlready: 'ℹ️ В этом месяце уже записано.',
+    medDue: (name: string, dose: string | null, time: string, purpose: string | null, mandatory: boolean, n: number) =>
+      (n <= 1 ? `💊 <b>Время лекарства!</b>` : `⏰ <b>Напоминание ${n}:</b> лекарство ещё не принято!`) +
+      `\n\n«<b>${esc(name)}</b>»${dose ? ` — ${esc(dose)}` : ''} (${time})` +
+      (purpose ? `\nОт: ${esc(purpose)}` : '') +
+      (mandatory ? '\n⚠️ Обязательное лекарство — не забудьте!' : '') +
+      '\n\nПриняли?',
+    medYesBtn: '✅ Да, принял',
+    medNoBtn: '❌ Ещё нет',
+    medTaken: (name: string, day: number, total: number | null, adherence: number | null) =>
+      `👏 <b>Отлично!</b> «${esc(name)}» принято.` +
+      (total ? `\n📅 День ${day} из ${total}` : '') +
+      (adherence !== null ? `\n🎯 Вовремя: ${adherence}%` : ''),
+    medAllDone: '✅ Сегодня все лекарства приняты. Будьте здоровы! 💚',
+    medCourseDone: (name: string) => `🎉 Курс «${esc(name)}» завершён! Будьте здоровы! 💚`,
+    medNo: `Хорошо. Напомню через ${5} минут 🙂`,
+    medGiveUp: (name: string, time: string) => `❗ «${esc(name)}» (${time}) не принято. Если приняли — нажмите «Принял» на сайте.`,
+    medAlready: '✅ Это лекарство уже принято.',
+    medsTitle: '💊 <b>Лекарства на сегодня</b>',
+    medsEmpty: '💊 На сегодня лекарств нет.\n\nДобавить: сайт → <b>Лекарства → Новое</b>.',
+    emptyDayAsk: '📭 Сегодня не записано ни одного расхода или дохода.\n\nРасходов не было?',
+    emptyDayYes: '✅ Сегодня расходов не было',
+    emptyDayLater: '✍️ Сейчас запишу',
+    emptyDaySaved: '👍 Записано: сегодня расходов не было.',
+    emptyDayWrite: '✍️ Напишите, например: <code>Р:50:такси</code> или <code>50 хлеб</code>',
+    noSpendLine: '📭 Сегодня расходов не было.',
+    debtAsk: (amount: string, who: string) => `🤝 Долг: <b>${amount}</b>${who ? ` — ${esc(who)}` : ''}\n\nКакой?`,
+    debtLentBtn: '➡️ Я дал в долг',
+    debtBorrowedBtn: '⬅️ Я взял в долг',
+    debtSaved: (dir: 'LENT' | 'BORROWED', amount: string, who: string) =>
+      `✅ Записано: ${dir === 'LENT' ? 'дал в долг' : 'взял в долг'} — <b>${amount}</b>${who ? ` (${esc(who)})` : ''}.\nНа сайте: <b>Долги</b>.`,
+    debtExpired: 'ℹ️ Эта запись устарела. Напишите снова: <code>К:200:Али</code>',
     budgetWarn: (name: string, spent: string, amount: string, pct: number, left: string, perDay: string | null) =>
       `🟡 <b>Бюджет «${esc(name)}»: потрачено ${pct}%</b>\n${spent} из ${amount}. Осталось: <b>${left}</b>${perDay ? ` (≈ ${perDay} в день до конца месяца)` : ''}.`,
     budgetOver: (name: string, spent: string, amount: string, pct: number) =>
@@ -416,11 +478,11 @@ export const T = {
 };
 
 const HELP_TG =
-  '✍️ <b>Сабт бо як паём:</b>\n<code>50 хӯрок</code> — хароҷот\n<code>-20 такси</code> — хароҷот\n<code>+3000 маош</code> — даромад\nКатегория худкор муайян мешавад.\n📸 Сурат бо навиштаи <code>50 нон</code> — харид бо сурат.\n\n' +
-  '<b>Фармонҳо:</b>\n/today — ҳисоботи имрӯз\n/month — ҳисоботи ҳамин моҳ\n/balance — баланси ҳисобҳо\n/debts — қарзҳо\n/limit — меъёри хароҷоти рӯзона\n/daily — ҳисоботи 21:00 фаъол/хомӯш\n/routine — ҷадвали рӯз (хабар 5 дақиқа пеш аз баромадан)\n/code — коди барқарорсозии парол\n/goal — мақсадҳои пасандоз\n/budget — буҷети категорияҳо\n/advice — маслиҳат ва баҳои моҳ\n/stop — ҷудо кардани бот';
+  '✍️ <b>Сабт бо як паём:</b>\n<code>50 хӯрок</code> — хароҷот\n<code>-20 такси</code> — хароҷот\n<code>+3000 маош</code> — даромад\n<code>Х:50:роҳкиро</code> — хароҷот, <code>Д:3000:маош</code> — даромад, <code>К:200:Алӣ</code> — қарз\nКатегория худкор муайян мешавад.\n📸 Сурат бо навиштаи <code>50 нон</code> — харид бо сурат.\n\n' +
+  '<b>Фармонҳо:</b>\n/today — ҳисоботи имрӯз\n/month — ҳисоботи ҳамин моҳ\n/balance — баланси ҳисобҳо\n/debts — қарзҳо\n/limit — меъёри хароҷоти рӯзона\n/daily — ҳисоботи 21:00 фаъол/хомӯш\n/routine — ҷадвали рӯз (хабар 5 дақиқа пеш аз баромадан)\n/code — коди барқарорсозии парол\n/goal — мақсадҳои пасандоз\n/budget — буҷети категорияҳо\n/dori — доруҳои имрӯз\n/advice — маслиҳат ва баҳои моҳ\n/stop — ҷудо кардани бот';
 const HELP_RU =
   '✍️ <b>Запись одним сообщением:</b>\n<code>50 еда</code> — расход\n<code>-20 такси</code> — расход\n<code>+3000 зарплата</code> — доход\nКатегория определяется автоматически.\n📸 Фото с подписью <code>50 хлеб</code> — покупка с фото.\n\n' +
-  '<b>Команды:</b>\n/today — отчёт за сегодня\n/month — отчёт за месяц\n/balance — баланс счетов\n/debts — долги\n/limit — дневная норма расходов\n/daily — вкл/выкл отчёт в 21:00\n/routine — распорядок дня (напоминание за 5 мин до ухода)\n/code — код восстановления пароля\n/goal — цели накоплений\n/budget — бюджет категорий\n/advice — совет и оценка месяца\n/stop — отключить бота';
+  '<b>Команды:</b>\n/today — отчёт за сегодня\n/month — отчёт за месяц\n/balance — баланс счетов\n/debts — долги\n/limit — дневная норма расходов\n/daily — вкл/выкл отчёт в 21:00\n/routine — распорядок дня (напоминание за 5 мин до ухода)\n/code — код восстановления пароля\n/goal — цели накоплений\n/budget — бюджет категорий\n/dori — лекарства на сегодня\n/advice — совет и оценка месяца\n/stop — отключить бота';
 T.tg.help = HELP_TG;
 T.ru.help = HELP_RU;
 
@@ -526,6 +588,20 @@ export interface QuickEntry {
  * "50 хӯрок" → хароҷот, "-20 такси" → хароҷот, "+3000 маош" → даромад.
  * Бе аломат — хароҷот (аксари сабтҳо хароҷотанд).
  */
+/**
+ * Формати ҳарфӣ: «Х:50см:барои роҳкиро» — хароҷот, «Д:3000:маош» — даромад, «К:200:Алӣ» — қарз.
+ * (бо русӣ: «Р:50:такси» — расход). Ҷудокунанда: «:», «;» ё «-»; «см/смн/сомонӣ» ихтиёрӣ.
+ */
+export function parseLetterEntry(input: string): { type: 'INCOME' | 'EXPENSE' | 'DEBT'; amount: string; text: string } | null {
+  const m = /^\s*([ХхXxДдDdКкKkРр])\s*[:;-]\s*(\d[\d ]{0,15}(?:[.,]\d{1,2})?)(?![\d.,])\s*(?:смн|сомонӣ|сомони|см|tjs|с\.)?\.?\s*(?:[:;-]\s*(.*)|\s+(.*))?$/i.exec(input);
+  if (!m) return null;
+  const amount = parseUserAmount(m[2]);
+  if (!amount) return null;
+  const letter = m[1].toLowerCase();
+  const type = 'хxр'.includes(letter) ? 'EXPENSE' : 'дd'.includes(letter) ? 'INCOME' : 'DEBT';
+  return { type, amount, text: (m[3] ?? m[4] ?? '').trim().replace(/^барои\s+/i, '').slice(0, 200) };
+}
+
 export function parseQuickEntry(input: string): QuickEntry | null {
   // Пас аз маблағ бояд фосила, асъор ё охири матн бошад — "1.234" ҳеҷ гоҳ ҳамчун 1.23 қабул намешавад
   const m = /^\s*([+-])?\s*(\d[\d ]{0,15}(?:[.,]\d{1,2})?)(?![\d.,])\s*(?:смн|сомонӣ|сомони|tjs|с\.)?(?:\s+(.*)|$)/i.exec(input);

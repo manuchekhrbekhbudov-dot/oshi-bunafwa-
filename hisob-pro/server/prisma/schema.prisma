@@ -89,6 +89,9 @@ model User {
   goalContributions GoalContribution[]
   recurring     RecurringPayment[]
   budgets       Budget[]
+  medicines     Medicine[]
+  medicineDoses MedicineDose[]
+  dayMarks      DayMark[]
 }
 
 model Session {
@@ -290,6 +293,9 @@ model TelegramLink {
   // Пас аз ёдраскунии ҷадвал: ҷавоби танҳо бо рақам ("25") ба ҳамин ҷой/категория сабт мешавад
   pendingRoutineId String?
   pendingRoutineAt DateTime?
+  // Амали нотамом (масалан «К:200:Алӣ» → самти қарз пурсида мешавад), JSON
+  pendingAction  String?
+  lastEmptyAskDay String? // 'yyyy-MM-dd' — «имрӯз хароҷот набуд?» пурсида шуд
   linkedAt      DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
@@ -446,4 +452,57 @@ model Budget {
   updatedAt  DateTime @updatedAt
 
   @@index([userId])
+}
+
+/// Дору: ном, миқдор, соатҳо, чанд рӯз, барои чӣ ва оё ҳатмист.
+/// Бот дар вақташ хабар медиҳад ва ҳар 5 дақиқа такрор мекунад, то «✅ Хӯрдам» пахш шавад.
+model Medicine {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  dose       String?  // «1 таблетка», «10 мл»
+  times      String   // '08:00,20:00' (Asia/Dushanbe)
+  startDay   String   // 'yyyy-MM-dd'
+  courseDays Int?     // чанд рӯз (null — доимӣ)
+  purpose    String?  // барои чӣ
+  mandatory  Boolean  @default(true) // 100% ҳатмӣ
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  doses MedicineDose[]
+
+  @@index([userId])
+}
+
+/// Як вояи дору дар рӯз ва соати муайян
+model MedicineDose {
+  id           String    @id @default(cuid())
+  medicineId   String
+  medicine     Medicine  @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          String    // 'yyyy-MM-dd'
+  time         String    // 'HH:mm'
+  status       String    @default("pending") // pending | taken | missed
+  remindCount  Int       @default(0)
+  lastRemindAt DateTime?
+  takenAt      DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([medicineId, day, time])
+  @@index([userId, day])
+}
+
+/// Қайди рӯз: «имрӯз хароҷот набуд»
+model DayMark {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       String   // 'yyyy-MM-dd'
+  noSpend   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, day])
 }

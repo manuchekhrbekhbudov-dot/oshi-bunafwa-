@@ -1,4 +1,7 @@
-import { RoutinesPrompt } from '../components/Routines';
+import { RoutinesPrompt, useRoutines } from '../components/Routines';
+import { MedsDailyPrompt } from './Meds';
+import { useQuery as useQ, useQueryClient as useQC } from '@tanstack/react-query';
+import { api as apiC } from '../lib/api';
 import { PlansWidget } from './Plans';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -131,6 +134,8 @@ export default function DashboardPage() {
 
       <InstallBanner />
       <RoutinesPrompt />
+      <DailyMedsPrompt />
+      {d && d.todaySummary.incomeCount + d.todaySummary.expenseCount === 0 && <EmptyDayCard onAdd={() => quick('EXPENSE')} />}
       <PlansWidget />
       <MissingRatesNote currencies={missing} />
 
@@ -271,6 +276,43 @@ export default function DashboardPage() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** Саволи доруҳо — баъд аз саволи «пулро дар куҷо сарф мекунед» (то ду равзана якбора набароянд) */
+function DailyMedsPrompt() {
+  const r = useRoutines();
+  const routinesPromptPending = !r.data || (!r.data.asked && r.data.routines.length === 0);
+  return <MedsDailyPrompt blocked={routinesPromptPending} />;
+}
+
+/** «📭 Имрӯз ҳанӯз чизе сабт нашуд» → «Имрӯз хароҷот набуд» */
+function EmptyDayCard({ onAdd }: { onAdd: () => void }) {
+  const { t } = useI18n();
+  const qc = useQC();
+  const q = useQ({ queryKey: ['daymark'], queryFn: () => apiC.get<{ day: string; noSpend: boolean }>('/day-marks/today') });
+  const set = async (noSpend: boolean) => {
+    await apiC.post('/day-marks/today', { noSpend });
+    await qc.invalidateQueries({ queryKey: ['daymark'] });
+  };
+  if (!q.data) return null;
+  if (q.data.noSpend) {
+    return (
+      <div className="card flex items-center justify-between gap-3 p-4" data-testid="empty-day">
+        <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">{t('emptyTodayDone')}</p>
+        <button onClick={() => set(false)} className="text-xs font-semibold text-slate-500 hover:underline">{t('emptyTodayUndo')}</button>
+      </div>
+    );
+  }
+  return (
+    <div className="card p-4" data-testid="empty-day">
+      <p className="font-bold">📭 {t('emptyTodayTitle')}</p>
+      <p className="mt-1 text-xs text-slate-500">{t('emptyTodayText')}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button onClick={() => set(true)} className="rounded-xl bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-600 transition hover:bg-emerald-500/20 dark:text-emerald-400">✅ {t('emptyTodayBtn')}</button>
+        <button onClick={onAdd} className="rounded-xl bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400">➕ {t('quickExpense')}</button>
+      </div>
     </div>
   );
 }

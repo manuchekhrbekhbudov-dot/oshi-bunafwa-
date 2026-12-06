@@ -21,25 +21,25 @@ describe('ҷадвали рӯз (ҳисобкунии соф)', () => {
   });
 
   it('хабар: аз 5 дақиқа пеш аз баромадан то худи соати баромадан', () => {
-    expect(routineDue(R, at('2026-12-02T16:00')).leave).toBe(false); // даромадан — хабар нест
-    expect(routineDue(R, at('2026-12-02T17:54')).leave).toBe(false);
-    expect(routineDue(R, at('2026-12-02T17:55')).leave).toBe(true);
-    expect(routineDue(R, at('2026-12-02T18:00')).leave).toBe(true);
-    expect(routineDue(R, at('2026-12-02T18:01')).leave).toBe(false);
+    expect(routineDue(R, at('2027-12-01T16:00')).leave).toBe(false); // даромадан — хабар нест
+    expect(routineDue(R, at('2027-12-01T17:54')).leave).toBe(false);
+    expect(routineDue(R, at('2027-12-01T17:55')).leave).toBe(true);
+    expect(routineDue(R, at('2027-12-01T18:00')).leave).toBe(true);
+    expect(routineDue(R, at('2027-12-01T18:01')).leave).toBe(false);
     // ҳамон рӯз бори дуюм — не
-    expect(routineDue({ ...R, lastLeaveDay: '2026-12-02' }, at('2026-12-02T17:57')).leave).toBe(false);
+    expect(routineDue({ ...R, lastLeaveDay: '2027-12-01' }, at('2027-12-01T17:57')).leave).toBe(false);
   });
 
   it('рӯзҳои ҳафта ва хомӯш', () => {
-    // 2026-12-02 — чоршанбе (3)
-    expect(routineDue({ ...R, days: '12' }, at('2026-12-02T17:58')).leave).toBe(false);
-    expect(routineDue({ ...R, days: '3' }, at('2026-12-02T17:58')).leave).toBe(true);
-    expect(routineDue({ ...R, active: false }, at('2026-12-02T17:58')).leave).toBe(false);
+    // 2027-12-01 — чоршанбе (3)
+    expect(routineDue({ ...R, days: '12' }, at('2027-12-01T17:58')).leave).toBe(false);
+    expect(routineDue({ ...R, days: '3' }, at('2027-12-01T17:58')).leave).toBe(true);
+    expect(routineDue({ ...R, active: false }, at('2027-12-01T17:58')).leave).toBe(false);
   });
 
   it('ҷойи нав пас аз вақташ — хабари кӯҳна намеравад', () => {
-    expect(initialMarks(R, at('2026-12-02T10:00'))).toEqual({ lastLeaveDay: null });
-    expect(initialMarks(R, at('2026-12-02T17:56'))).toEqual({ lastLeaveDay: '2026-12-02' });
+    expect(initialMarks(R, at('2027-12-01T10:00'))).toEqual({ lastLeaveDay: null });
+    expect(initialMarks(R, at('2027-12-01T17:56'))).toEqual({ lastLeaveDay: '2027-12-01' });
   });
 });
 
@@ -117,14 +117,14 @@ describe.skipIf(!hasDb)('ҷадвали рӯз: API ва Telegram (integration)'
 
   it('5 дақиқа пеш аз баромадан хабар меояд — танҳо як бор', async () => {
     sent.length = 0;
-    expect((await bot.sendRoutineReminders(at('2026-12-02T16:00'))).sent).toBe(0); // соати даромадан — хабар нест
-    expect((await bot.sendRoutineReminders(at('2026-12-02T17:50'))).sent).toBe(0);
-    expect((await bot.sendRoutineReminders(at('2026-12-02T17:55'))).sent).toBe(1);
+    expect((await bot.sendRoutineReminders(at('2027-12-01T16:00'))).sent).toBe(0); // соати даромадан — хабар нест
+    expect((await bot.sendRoutineReminders(at('2027-12-01T17:50'))).sent).toBe(0);
+    expect((await bot.sendRoutineReminders(at('2027-12-01T17:55'))).sent).toBe(1);
     expect(last()).toContain('5 дақиқа баъд');
     expect(last()).toContain('аз «Иловагӣ» мебароед (18:00)');
     expect(last()).toContain('пардохти хароҷотро сабт кунед');
     expect(JSON.stringify(sent[0].markup)).toContain('rt:none:');
-    expect((await bot.sendRoutineReminders(at('2026-12-02T17:58'))).sent).toBe(0);
+    expect((await bot.sendRoutineReminders(at('2027-12-01T17:58'))).sent).toBe(0);
   });
 
   it('ҷавоби танҳо бо рақам ба ҳамон ҷой ва категория сабт мешавад', async () => {
@@ -138,7 +138,7 @@ describe.skipIf(!hasDb)('ҷадвали рӯз: API ва Telegram (integration)'
 
   it('«Хароҷот набуд» — ҳеҷ чиз сабт намешавад; рӯзи дигар хабар аз нав', async () => {
     const before = await prisma.transaction.count({ where: { userId } });
-    expect((await bot.sendRoutineReminders(at('2026-12-03T17:56'))).sent).toBe(1);
+    expect((await bot.sendRoutineReminders(at('2027-12-02T17:56'))).sent).toBe(1);
     const id = (await prisma.routine.findFirstOrThrow({ where: { userId } })).id;
     await hook({ callback_query: { id: 'n', data: `rt:none:${id}`, message: { chat: { id: CHAT, type: 'private' } } } });
     expect(last()).toContain('хароҷот нест');

@@ -244,7 +244,7 @@ describe.skipIf(!hasDb)('API (integration, PostgreSQL)', () => {
     it('қарз додан балансро кам мекунад, вале хароҷот нест', async () => {
       const bal0 = (await A.get('/api/accounts')).body.accounts.find((a: { id: string }) => a.id === cash).balance;
       const d = await A.post('/api/debts')
-        .send({ direction: 'LENT', counterparty: 'Карим', amount: '1000', currency: 'TJS', accountId: cash, issuedAt: `${day}T10:00`, dueDate: '2026-12-01' })
+        .send({ direction: 'LENT', counterparty: 'Карим', amount: '1000', currency: 'TJS', accountId: cash, issuedAt: `${day}T10:00`, dueDate: '2027-12-01' })
         .expect(201);
       debtId = d.body.debt.id;
       expect(d.body.debt.status).toBe('ACTIVE');

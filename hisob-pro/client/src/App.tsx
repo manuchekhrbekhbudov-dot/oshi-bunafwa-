@@ -39,6 +39,7 @@ const KindPage = lazy(() => import('./pages/KindPage'));
 const History = lazy(() => import('./pages/History'));
 const Accounts = lazy(() => import('./pages/Accounts'));
 const Plans = lazy(() => import('./pages/Plans'));
+const Meds = lazy(() => import('./pages/Meds'));
 const Debts = lazy(() => import('./pages/Debts'));
 const Reports = lazy(() => import('./pages/Reports'));
 const Settings = lazy(() => import('./pages/Settings'));
@@ -76,6 +77,7 @@ export default function App() {
           <Route path="accounts" element={<Accounts />} />
           <Route path="debts" element={<Debts />} />
           <Route path="plans" element={<Plans />} />
+          <Route path="meds" element={<Meds />} />
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
