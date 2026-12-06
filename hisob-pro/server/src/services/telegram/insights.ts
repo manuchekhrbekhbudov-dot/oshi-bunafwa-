@@ -266,6 +266,32 @@ export const T = {
     sleepAsk: '🌙 <b>Вақти хоб!</b>\nТелефонро гузоред — хоби хуб барои саломатӣ ва кор муҳим аст 😴',
     sleepBtn: '😴 Хуб, мехобам',
     sleepOk: 'Шаб ба хайр! 🌙 Хоби ширин.',
+    habitAsk: (icon: string, title: string, streak: number) =>
+      `${icon} <b>${esc(title)}</b> — имрӯз кардед?${streak ? `\n🔥 Силсила: ${streak} рӯз — қатъ накунед!` : ''}`,
+    habitYes: '✅ Кардам',
+    habitNo: '❌ Имрӯз не',
+    habitDone: (icon: string, title: string, streak: number) =>
+      `${icon} <b>Офарин!</b> «${esc(title)}» иҷро шуд.\n🔥 Силсила: <b>${streak} рӯз</b>` +
+      (streak === 7 ? '\n🏆 Як ҳафта пай дар пай!' : streak === 30 ? '\n🏆 Як моҳ пай дар пай! Қаҳрамон!' : streak === 100 ? '\n👑 100 рӯз!' : ''),
+    habitSkip: 'Хуб. Пагоҳ аз нав! 💪',
+    habitsTitle: '🔥 <b>Одатҳои имрӯз</b>',
+    habitsEmpty: '🔥 Ҳоло одат нест.\n\nДар сайт: <b>Саломатӣ → Одатҳо</b> (варзиш, китоб, забономӯзӣ…).',
+    shopTitle: '🛒 <b>Рӯйхати харид</b>',
+    shopEmpty: '🛒 Рӯйхат холӣ аст.\n\nИлова: <code>/list нон, шир, тухм</code>',
+    shopAdded: (names: string[]) => `🛒 Ба рӯйхат илова шуд: ${names.map((n) => `<b>${esc(n)}</b>`).join(', ')}`,
+    shopHint: '\nХаридед? Тугмаро пахш кунед ва нархро нависед — хароҷот худкор сабт мешавад.',
+    shopAskPrice: (name: string) => `💰 «${esc(name)}» чанд пул шуд? Танҳо рақам нависед, масалан <code>12</code>`,
+    shopBought: (name: string, amount: string) => `✅ «${esc(name)}» харида шуд — ${amount} (хароҷот сабт шуд).`,
+    shopAllDone: '🎉 Ҳамаи рӯйхат харида шуд!',
+    healthWeekTitle: (from: string, to: string) => `🩺 <b>Ҳисоботи саломатии ҳафта</b> (${from}–${to})`,
+    healthMeds: (a: number, b: number, pct: number) => `💊 Доруҳо: ${a} аз ${b} (${pct}%)`,
+    healthWater: (avg: number, goal: number, days: number) => `💧 Об: ба ҳисоби миёна ${avg} стакан дар рӯз (мақсад ${goal}) — ${days} рӯз иҷро шуд`,
+    healthSleep: (n: number) => `😴 Хоби ба вақт: ${n} шаб аз 7`,
+    healthHabits: (pct: number) => `🔥 Одатҳо: ${pct}% иҷро шуд`,
+    healthTipMeds: '👉 Доруҳоро фаромӯш накунед — ёдраскунии ботро нодида нагиред.',
+    healthTipWater: '👉 Бештар об нӯшед — стаканро дар назди худ нигоҳ доред.',
+    healthTipSleep: '👉 Барвақттар хобед — хоби хуб саломатӣ аст.',
+    healthGreat: '🌟 Ҳафтаи хеле хуб! Ҳамин тавр давом диҳед.',
     budgetWarn: (name: string, spent: string, amount: string, pct: number, left: string, perDay: string | null) =>
       `🟡 <b>Буҷети «${esc(name)}»: ${pct}% сарф шуд</b>\n${spent} аз ${amount}. Монд: <b>${left}</b>${perDay ? ` (≈ ${perDay} дар рӯз то охири моҳ)` : ''}.`,
     budgetOver: (name: string, spent: string, amount: string, pct: number) =>
@@ -479,6 +505,32 @@ export const T = {
     sleepAsk: '🌙 <b>Время спать!</b>\nОтложите телефон — хороший сон важен для здоровья 😴',
     sleepBtn: '😴 Хорошо, ложусь',
     sleepOk: 'Спокойной ночи! 🌙',
+    habitAsk: (icon: string, title: string, streak: number) =>
+      `${icon} <b>${esc(title)}</b> — сделали сегодня?${streak ? `\n🔥 Серия: ${streak} дн. — не прерывайте!` : ''}`,
+    habitYes: '✅ Сделал',
+    habitNo: '❌ Сегодня нет',
+    habitDone: (icon: string, title: string, streak: number) =>
+      `${icon} <b>Отлично!</b> «${esc(title)}» выполнено.\n🔥 Серия: <b>${streak} дн.</b>` +
+      (streak === 7 ? '\n🏆 Неделя подряд!' : streak === 30 ? '\n🏆 Месяц подряд! Герой!' : streak === 100 ? '\n👑 100 дней!' : ''),
+    habitSkip: 'Хорошо. Завтра снова! 💪',
+    habitsTitle: '🔥 <b>Привычки на сегодня</b>',
+    habitsEmpty: '🔥 Привычек пока нет.\n\nНа сайте: <b>Здоровье → Привычки</b> (спорт, книга, языки…).',
+    shopTitle: '🛒 <b>Список покупок</b>',
+    shopEmpty: '🛒 Список пуст.\n\nДобавить: <code>/list хлеб, молоко, яйца</code>',
+    shopAdded: (names: string[]) => `🛒 Добавлено в список: ${names.map((n) => `<b>${esc(n)}</b>`).join(', ')}`,
+    shopHint: '\nКупили? Нажмите кнопку и напишите цену — расход запишется сам.',
+    shopAskPrice: (name: string) => `💰 Сколько стоило «${esc(name)}»? Напишите число, например <code>12</code>`,
+    shopBought: (name: string, amount: string) => `✅ «${esc(name)}» куплено — ${amount} (расход записан).`,
+    shopAllDone: '🎉 Весь список куплен!',
+    healthWeekTitle: (from: string, to: string) => `🩺 <b>Здоровье за неделю</b> (${from}–${to})`,
+    healthMeds: (a: number, b: number, pct: number) => `💊 Лекарства: ${a} из ${b} (${pct}%)`,
+    healthWater: (avg: number, goal: number, days: number) => `💧 Вода: в среднем ${avg} стаканов в день (цель ${goal}) — выполнено ${days} дн.`,
+    healthSleep: (n: number) => `😴 Сон вовремя: ${n} ночей из 7`,
+    healthHabits: (pct: number) => `🔥 Привычки: выполнено ${pct}%`,
+    healthTipMeds: '👉 Не забывайте лекарства — не игнорируйте напоминания бота.',
+    healthTipWater: '👉 Пейте больше воды — держите стакан рядом.',
+    healthTipSleep: '👉 Ложитесь пораньше — хороший сон это здоровье.',
+    healthGreat: '🌟 Отличная неделя! Так держать.',
     budgetWarn: (name: string, spent: string, amount: string, pct: number, left: string, perDay: string | null) =>
       `🟡 <b>Бюджет «${esc(name)}»: потрачено ${pct}%</b>\n${spent} из ${amount}. Осталось: <b>${left}</b>${perDay ? ` (≈ ${perDay} в день до конца месяца)` : ''}.`,
     budgetOver: (name: string, spent: string, amount: string, pct: number) =>
@@ -515,10 +567,10 @@ export const T = {
 
 const HELP_TG =
   '✍️ <b>Сабт бо як паём:</b>\n<code>50 хӯрок</code> — хароҷот\n<code>-20 такси</code> — хароҷот\n<code>+3000 маош</code> — даромад\n<code>Х:50:роҳкиро</code> — хароҷот, <code>Д:3000:маош</code> — даромад, <code>К:200:Алӣ</code> — қарз\nКатегория худкор муайян мешавад.\n📸 Сурат бо навиштаи <code>50 нон</code> — харид бо сурат.\n\n' +
-  '<b>Фармонҳо:</b>\n/today — ҳисоботи имрӯз\n/month — ҳисоботи ҳамин моҳ\n/balance — баланси ҳисобҳо\n/debts — қарзҳо\n/limit — меъёри хароҷоти рӯзона\n/daily — ҳисоботи 21:00 фаъол/хомӯш\n/routine — ҷадвали рӯз (хабар 5 дақиқа пеш аз баромадан)\n/code — коди барқарорсозии парол\n/goal — мақсадҳои пасандоз\n/budget — буҷети категорияҳо\n/dori — доруҳои имрӯз\n/ruzho — рӯзҳои таваллуд ва тӯйҳо\n/ob — об (стакан +1)\n/advice — маслиҳат ва баҳои моҳ\n/stop — ҷудо кардани бот';
+  '<b>Фармонҳо:</b>\n/today — ҳисоботи имрӯз\n/month — ҳисоботи ҳамин моҳ\n/balance — баланси ҳисобҳо\n/debts — қарзҳо\n/limit — меъёри хароҷоти рӯзона\n/daily — ҳисоботи 21:00 фаъол/хомӯш\n/routine — ҷадвали рӯз (хабар 5 дақиқа пеш аз баромадан)\n/code — коди барқарорсозии парол\n/goal — мақсадҳои пасандоз\n/budget — буҷети категорияҳо\n/dori — доруҳои имрӯз\n/ruzho — рӯзҳои таваллуд ва тӯйҳо\n/ob — об (стакан +1)\n/odat — одатҳои имрӯз\n/list нон, шир — рӯйхати харид\n/advice — маслиҳат ва баҳои моҳ\n/stop — ҷудо кардани бот';
 const HELP_RU =
   '✍️ <b>Запись одним сообщением:</b>\n<code>50 еда</code> — расход\n<code>-20 такси</code> — расход\n<code>+3000 зарплата</code> — доход\nКатегория определяется автоматически.\n📸 Фото с подписью <code>50 хлеб</code> — покупка с фото.\n\n' +
-  '<b>Команды:</b>\n/today — отчёт за сегодня\n/month — отчёт за месяц\n/balance — баланс счетов\n/debts — долги\n/limit — дневная норма расходов\n/daily — вкл/выкл отчёт в 21:00\n/routine — распорядок дня (напоминание за 5 мин до ухода)\n/code — код восстановления пароля\n/goal — цели накоплений\n/budget — бюджет категорий\n/dori — лекарства на сегодня\n/ruzho — дни рождения и свадьбы\n/ob — вода (+1 стакан)\n/advice — совет и оценка месяца\n/stop — отключить бота';
+  '<b>Команды:</b>\n/today — отчёт за сегодня\n/month — отчёт за месяц\n/balance — баланс счетов\n/debts — долги\n/limit — дневная норма расходов\n/daily — вкл/выкл отчёт в 21:00\n/routine — распорядок дня (напоминание за 5 мин до ухода)\n/code — код восстановления пароля\n/goal — цели накоплений\n/budget — бюджет категорий\n/dori — лекарства на сегодня\n/ruzho — дни рождения и свадьбы\n/ob — вода (+1 стакан)\n/odat — привычки на сегодня\n/list хлеб, молоко — список покупок\n/advice — совет и оценка месяца\n/stop — отключить бота';
 T.tg.help = HELP_TG;
 T.ru.help = HELP_RU;
 

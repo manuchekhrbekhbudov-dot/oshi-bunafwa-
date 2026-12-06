@@ -18,6 +18,7 @@ import { useToast } from '../components/ui/Toast';
 import type { Currency } from '../lib/types';
 import { AdviceCard, BudgetsCard } from '../components/BudgetAdvice';
 import { EventsCard } from '../components/Life';
+import { ShopCard } from '../components/Wellbeing';
 
 export interface Goal {
   id: string;
@@ -578,6 +579,7 @@ export default function PlansPage() {
     <div className="space-y-6">
       <PageHeader title={t('plansTitle')} subtitle={t('plansSubtitle')} />
       <AdviceCard />
+      <ShopCard />
       <div className="grid gap-6 xl:grid-cols-2">
         <GoalsCard />
         <BudgetsCard />

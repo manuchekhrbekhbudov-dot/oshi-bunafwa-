@@ -1,0 +1,144 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import type { Express } from 'express';
+import { fromZonedTime } from 'date-fns-tz';
+import { habitReminderDue, habitStreak, splitItems } from '../src/services/wellbeing.js';
+
+const hasDb = !!process.env.TEST_DATABASE_URL;
+process.env.TELEGRAM_BOT_TOKEN = 'test-token:wellbeing';
+const at = (local: string) => fromZonedTime(local, 'Asia/Dushanbe');
+
+describe('одатҳо ва харид (соф)', () => {
+  it('силсила', () => {
+    const done = new Set(['2027-01-08', '2027-01-09', '2027-01-10']);
+    expect(habitStreak(done, '1234567', '2027-01-10')).toBe(3);
+    expect(habitStreak(done, '1234567', '2027-01-11')).toBe(3); // имрӯз ҳанӯз не — аз дирӯз
+    expect(habitStreak(done, '1234567', '2027-01-12')).toBe(0); // дирӯз фавт шуд
+    // танҳо душанбе–ҷумъа: шанбе/якшанбе силсиларо намешиканад (2027-01-09 — шанбе, 01-10 — якшанбе)
+    expect(habitStreak(new Set(['2027-01-07', '2027-01-08', '2027-01-11']), '12345', '2027-01-11')).toBe(3);
+  });
+
+  it('пурсидан дар вақташ', () => {
+    const h = { active: true, time: '07:00', days: '1234567', lastRemindDay: null };
+    expect(habitReminderDue(h, false, at('2027-01-11T06:59'))).toBeNull();
+    expect(habitReminderDue(h, false, at('2027-01-11T07:00'))).toBe('2027-01-11');
+    expect(habitReminderDue(h, true, at('2027-01-11T07:00'))).toBeNull();
+    expect(habitReminderDue({ ...h, lastRemindDay: '2027-01-11' }, false, at('2027-01-11T07:30'))).toBeNull();
+    expect(habitReminderDue(h, false, at('2027-01-11T09:01'))).toBeNull();
+  });
+
+  it('рӯйхат аз матн', () => {
+    expect(splitItems('нон, шир 2 л; тухм\n- себ')).toEqual(['нон', 'шир 2 л', 'тухм', 'себ']);
+    expect(splitItems(' , ;')).toEqual([]);
+  });
+});
+
+describe.skipIf(!hasDb)('одатҳо, харид ва ҳисоботи саломатӣ (integration)', () => {
+  let app: Express;
+  let prisma: (typeof import('../src/lib/prisma.js'))['prisma'];
+  let bot: typeof import('../src/services/telegram/bot.js');
+  let A: ReturnType<typeof request.agent>;
+  let B: ReturnType<typeof request.agent>;
+  let userId = '';
+  const CHAT = 991444;
+  const sent: { text: string; markup: unknown }[] = [];
+  const hook = (u: object) => request(app).post('/api/telegram/webhook').set('x-telegram-bot-api-secret-token', bot.webhookSecret()).send(u).expect(200);
+  const say = (text: string) => hook({ message: { text, chat: { id: CHAT, type: 'private' }, from: { id: CHAT } } });
+  const press = (data: string) => hook({ callback_query: { id: 'p', data, message: { chat: { id: CHAT, type: 'private' } } } });
+  const last = () => sent[sent.length - 1]?.text ?? '';
+
+  beforeAll(async () => {
+    ({ prisma } = await import('../src/lib/prisma.js'));
+    bot = await import('../src/services/telegram/bot.js');
+    bot.setTelegramSender(async (method, body) => {
+      if (method === 'getMe') return { username: 'hisob_test_bot' };
+      if (method === 'sendMessage') sent.push({ text: String(body.text), markup: body.reply_markup });
+      return true;
+    });
+    const { createApp } = await import('../src/app.js');
+    await prisma.$executeRawUnsafe('TRUNCATE "User", "Session", "Account", "Category", "Transaction", "TelegramLink", "TelegramLinkCode", "Habit", "ShopItem", "SleepLog", "WaterLog", "Medicine" CASCADE');
+    app = createApp();
+    A = request.agent(app);
+    B = request.agent(app);
+    userId = (await A.post('/api/auth/register').send({ name: 'Алӣ', email: 'well@test.tj', password: 'parol1234' }).expect(201)).body.user.id;
+    await B.post('/api/auth/register').send({ name: 'Вали', email: 'well2@test.tj', password: 'parol1234' });
+    const code = (await A.post('/api/telegram/link').expect(200)).body.url.split('start=')[1];
+    await say(`/start ${code}`);
+    await press('income:skip');
+  });
+  afterAll(() => bot?.setTelegramSender(null));
+
+  it('одат: сайт ва бот, силсила', async () => {
+    await A.post('/api/habits').send({ title: '', time: '07:00' }).expect(400);
+    const h = (await A.post('/api/habits').send({ title: 'Варзиш', icon: '🏃', time: '07:00' }).expect(201)).body.habit;
+    expect(h).toMatchObject({ title: 'Варзиш', doneToday: false, streak: 0 });
+    expect(h.last7).toHaveLength(7);
+    await B.post(`/api/habits/${h.id}/done`).send({}).expect(404);
+    // дирӯз ва парерӯз иҷро шуда буд
+    const { todayKey, shiftDay } = await import('../src/lib/dates.js');
+    const today = todayKey();
+    await prisma.habitLog.createMany({ data: [1, 2].map((n) => ({ habitId: h.id, userId, day: shiftDay(today, -n) })) });
+    const r = (await A.post(`/api/habits/${h.id}/done`).send({ done: true }).expect(200)).body.habit;
+    expect(r).toMatchObject({ doneToday: true, streak: 3 });
+    expect((await A.post(`/api/habits/${h.id}/done`).send({ done: false }).expect(200)).body.habit).toMatchObject({ doneToday: false, streak: 2 });
+    // бот
+    sent.length = 0;
+    expect((await bot.sendHabitReminders(at('2027-03-01T07:00'))).sent).toBe(1);
+    expect(last()).toContain('Варзиш</b> — имрӯз кардед?');
+    expect((await bot.sendHabitReminders(at('2027-03-01T07:30'))).sent).toBe(0);
+    await press(`hb:y:${h.id}`);
+    expect(last()).toContain('Офарин');
+    expect(last()).toContain('Силсила: <b>3 рӯз</b>');
+    await say('/odat');
+    expect(last()).toContain('✅ 🏃 Варзиш');
+  });
+
+  it('рӯйхати харид: сайт ва бот → хароҷот', async () => {
+    let s = (await A.post('/api/shop').send({ text: 'нон, шир' }).expect(201)).body;
+    expect(s.open.map((i: { name: string }) => i.name)).toEqual(['нон', 'шир']);
+    await A.post('/api/shop').send({ text: ' , ' }).expect(400);
+    await B.post(`/api/shop/${s.open[0].id}/buy`).send({ price: '5' }).expect(404);
+    s = (await A.post(`/api/shop/${s.open[0].id}/buy`).send({ price: '5' }).expect(200)).body;
+    expect(s.open).toHaveLength(1);
+    expect(s.bought[0]).toMatchObject({ name: 'нон', price: '5.00' });
+    const tx = await prisma.transaction.findFirstOrThrow({ where: { userId, purpose: '🛒 нон' } });
+    expect(tx.amount.toString()).toBe('5');
+    // бот: /list тухм → тугма → нарх
+    await say('/list тухм, себ');
+    expect(sent.some((m) => m.text.includes('илова шуд: <b>тухм</b>, <b>себ</b>'))).toBe(true);
+    const id = JSON.stringify(sent.at(-1)!.markup).match(/sh:([a-z0-9]+)/)![1];
+    await press(`sh:${id}`);
+    expect(last()).toContain('чанд пул шуд?');
+    await say('12 смн');
+    expect(sent.some((m) => m.text.includes('харида шуд — 12.00 смн'))).toBe(true);
+    expect(await prisma.shopItem.count({ where: { userId, done: false } })).toBe(2);
+    await A.post('/api/shop/clear').expect(200);
+    expect(await prisma.shopItem.count({ where: { userId, done: true } })).toBe(0);
+  });
+
+  it('ҳисоботи саломатии ҳафта', async () => {
+    const { todayKey, shiftDay, weekStart } = await import('../src/lib/dates.js');
+    const today = todayKey();
+    await A.put('/api/health-settings').send({ waterOn: true, waterGoal: 8 }).expect(200);
+    await prisma.waterLog.createMany({ data: [0, 1, 2].map((n) => ({ userId, day: shiftDay(today, -n), count: 8 })) });
+    await prisma.sleepLog.create({ data: { userId, day: today } });
+    const r = (await A.get('/api/health-report').expect(200)).body;
+    expect(r.days).toHaveLength(7);
+    expect(r.totals).toMatchObject({ waterDays: 3, sleepNights: 1 });
+    expect(r.hasData).toBe(true);
+    // бот: якшанбе 21:00 — танҳо як бор дар ҳафта; рӯзҳои дигари ҳафта — не
+    sent.length = 0;
+    expect((await bot.sendHealthWeekly(at('2027-02-03T21:05'))).sent).toBe(0); // чоршанбе
+    expect((await bot.sendHealthWeekly(at('2027-02-07T21:05'))).sent).toBe(1); // якшанбе (одат ҳаст)
+    expect(last()).toContain('🔥 Одатҳо');
+    expect((await bot.sendHealthWeekly(at('2027-02-07T22:00'))).sent).toBe(0);
+    // ҳафтаи ҷорӣ: маълумот ҳаст
+    const sunday = shiftDay(weekStart(today), 6);
+    await prisma.telegramLink.updateMany({ data: { lastHealthWeekKey: null } });
+    await bot.sendHealthWeekly(at(`${sunday}T21:05`));
+    if (sunday >= today) {
+      expect(last()).toContain('Ҳисоботи саломатии ҳафта');
+      expect(last()).toContain('💧 Об');
+    }
+  });
+});

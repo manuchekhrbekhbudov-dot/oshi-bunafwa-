@@ -33,6 +33,7 @@ import { contributeToGoal, payRecurring, skipRecurring } from '../planActions.js
 import { budgetStatus, monthAdvice } from '../budgets.js';
 import { courseInfo, doseReminderDue, ensureTodayDoses, takeDose } from '../medicines.js';
 import { eventInfo, eventReminderDue, sleepDue, waterDue } from '../lifeEvents.js';
+import { addShopItems, buyShopItem, habitReminderDue, habitsToday, healthWeek, markHabit } from '../wellbeing.js';
 import { normalizePhone } from '../registration.js';
 import {
   alertMessage,
@@ -107,6 +108,8 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
       { command: 'ruzho', description: 'Таваллуд ва тӯйҳо / Важные даты' },
       { command: 'ob', description: 'Об +1 стакан / Вода' },
+      { command: 'odat', description: 'Одатҳо / Привычки' },
+      { command: 'list', description: 'Рӯйхати харид / Покупки' },
       { command: 'advice', description: 'Маслиҳати моҳ / Совет' },
       { command: 'help', description: 'Кӯмак / Помощь' },
     ],
@@ -768,6 +771,99 @@ export async function sendHealthReminders(now = new Date()) {
   return { sent };
 }
 
+/* ------------------------------ Одатҳо, харид, ҳисоботи саломатӣ ------------------------------ */
+
+const habitButtons = (lang: Lang, id: string) => ({
+  inline_keyboard: [[{ text: T[lang].habitYes, callback_data: `hb:y:${id}` }, { text: T[lang].habitNo, callback_data: `hb:n:${id}` }]],
+});
+
+/** Ҳар дақиқа: дар вақти одат «кардед?» (як бор дар рӯз) */
+export async function sendHabitReminders(now = new Date()) {
+  if (!telegramEnabled()) return { sent: 0 };
+  const day = todayKey(now);
+  const habits = await prisma.habit.findMany({
+    where: { active: true, time: { not: null }, user: { telegram: { isNot: null } } },
+    include: { user: { select: { language: true, telegram: true } } },
+  });
+  let sent = 0;
+  for (const h of habits) {
+    const link = h.user.telegram;
+    if (!link) continue;
+    const doneToday = !!(await prisma.habitLog.findUnique({ where: { habitId_day: { habitId: h.id, day } } }));
+    const due = habitReminderDue(h, doneToday, now);
+    if (!due) continue;
+    const claimed = await prisma.habit.updateMany({ where: { id: h.id, OR: [{ lastRemindDay: null }, { lastRemindDay: { not: due } }] }, data: { lastRemindDay: due } });
+    if (claimed.count !== 1) continue;
+    const lang: Lang = h.user.language === 'ru' ? 'ru' : 'tg';
+    const info = (await habitsToday(h.userId, day)).find((x) => x.id === h.id);
+    await send(link.chatId, T[lang].habitAsk(h.icon, h.title, info?.streak ?? 0), { reply_markup: habitButtons(lang, h.id) }).then(
+      () => sent++,
+      (e) => console.error('[telegram] habit', e),
+    );
+  }
+  return { sent };
+}
+
+async function habitsMessage(userId: string, lang: Lang) {
+  const t = T[lang];
+  const list = (await habitsToday(userId)).filter((h) => h.active);
+  if (!list.length) return { text: t.habitsEmpty, markup: undefined };
+  const lines = list.map((h) => `${h.doneToday ? '✅' : '⬜'} ${h.icon} ${esc(h.title)}${h.streak ? ` — 🔥 ${h.streak}` : ''}`);
+  const open = list.filter((h) => !h.doneToday);
+  return {
+    text: [t.habitsTitle, '', ...lines].join('\n'),
+    markup: open.length ? { inline_keyboard: open.slice(0, 10).map((h) => [{ text: `${t.habitYes}: ${h.icon} ${h.title}`.slice(0, 60), callback_data: `hb:y:${h.id}` }]) } : undefined,
+  };
+}
+
+async function shopMessage(userId: string, lang: Lang) {
+  const t = T[lang];
+  const items = await prisma.shopItem.findMany({ where: { userId, done: false }, orderBy: { createdAt: 'asc' }, take: 30 });
+  if (!items.length) return { text: t.shopEmpty, markup: undefined };
+  return {
+    text: [t.shopTitle, '', ...items.map((i) => `⬜ ${esc(i.name)}`), t.shopHint].join('\n'),
+    markup: { inline_keyboard: items.slice(0, 20).map((i) => [{ text: `🛒 ${i.name}`.slice(0, 60), callback_data: `sh:${i.id}` }]) },
+  };
+}
+
+/** Якшанбе (≥21:00) ё душанбе: ҳисоботи саломатии ҳафта — агар маълумот бошад */
+export async function sendHealthWeekly(now = new Date()) {
+  if (!telegramEnabled()) return { sent: 0 };
+  const today = todayKey(now);
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+  let from: string;
+  if (dow === 0 && localHour(now) >= DAILY_HOUR) from = weekStart(today);
+  else if (dow === 1) from = weekStart(shiftDay(today, -1));
+  else return { sent: 0, waiting: true };
+  const to = shiftDay(from, 6);
+  const links = await prisma.telegramLink.findMany({ where: { step: 'done', OR: [{ lastHealthWeekKey: null }, { lastHealthWeekKey: { not: from } }] } });
+  let sent = 0;
+  for (const link of links) {
+    const claimed = await prisma.telegramLink.updateMany({
+      where: { id: link.id, OR: [{ lastHealthWeekKey: null }, { lastHealthWeekKey: { not: from } }] },
+      data: { lastHealthWeekKey: from },
+    });
+    if (claimed.count !== 1) continue;
+    const w = await healthWeek(link.userId, to);
+    if (!w.hasData) continue;
+    const lang = await userLang(link.userId);
+    const t = T[lang];
+    const x = w.totals;
+    const lines = [t.healthWeekTitle(ddmmyyyy(from).slice(0, 5), ddmmyyyy(to).slice(0, 5)), ''];
+    if (x.medsPct !== null) lines.push(t.healthMeds(x.medsTaken, x.medsTotal, x.medsPct));
+    if (x.waterAvg > 0) lines.push(t.healthWater(x.waterAvg, w.waterGoal, x.waterDays));
+    if (x.sleepNights > 0) lines.push(t.healthSleep(x.sleepNights));
+    if (x.habitsPct !== null) lines.push(t.healthHabits(x.habitsPct));
+    const tips: string[] = [];
+    if (x.medsPct !== null && x.medsPct < 80) tips.push(t.healthTipMeds);
+    if (x.waterAvg > 0 && x.waterAvg < w.waterGoal * 0.75) tips.push(t.healthTipWater);
+    if (x.sleepNights > 0 && x.sleepNights < 5) tips.push(t.healthTipSleep);
+    lines.push('', ...(tips.length ? tips : [t.healthGreat]));
+    await send(link.chatId, lines.join('\n')).then(() => sent++, (e) => console.error('[telegram] health weekly', e));
+  }
+  return { sent };
+}
+
 /* ------------------------------ «Имрӯз хароҷот набуд» ------------------------------ */
 
 export const EMPTY_ASK_HOUR = 20;
@@ -842,6 +938,8 @@ export async function runScheduledJobs(now = new Date()) {
     medicines: await safe('medicines', () => sendMedicineReminders(now)),
     events: await safe('events', () => sendEventReminders(now)),
     health: await safe('health', () => sendHealthReminders(now)),
+    habits: await safe('habits', () => sendHabitReminders(now)),
+    healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
     emptyDay: await safe('emptyDay', () => sendEmptyDayAsks(now)),
     reminders: await safe('reminders', () => sendDebtReminders(now)),
     monthly: await safe('monthly', () => sendMonthlyReports(now)),
@@ -1127,7 +1225,20 @@ export async function handleUpdate(update: TgUpdate) {
       const h = await prisma.healthSettings.findUnique({ where: { userId: link.userId } });
       await send(chatId, T[lang].waterSaved(log.count, h?.waterGoal ?? 8));
     } else if (data === 'sl:ok') {
+      // пас аз нисфи шаб — ба ҳисоби шаби гузашта
+      const day = localHour(new Date()) < 6 ? shiftDay(todayKey(), -1) : todayKey();
+      await prisma.sleepLog.upsert({ where: { userId_day: { userId: link.userId, day } }, create: { userId: link.userId, day }, update: {} });
       await send(chatId, T[lang].sleepOk);
+    } else if (data.startsWith('hb:')) {
+      const [, ans, id] = data.split(':');
+      if (ans === 'n') return send(chatId, T[lang].habitSkip);
+      const h = await markHabit(link.userId, id, true);
+      if (h) await send(chatId, T[lang].habitDone(h.icon, h.title, h.streak));
+    } else if (data.startsWith('sh:')) {
+      const item = await prisma.shopItem.findFirst({ where: { id: data.slice(3), userId: link.userId, done: false } });
+      if (!item) return;
+      await prisma.telegramLink.update({ where: { id: link.id }, data: { pendingAction: JSON.stringify({ kind: 'shop', id: item.id, at: Date.now() }) } });
+      await send(chatId, T[lang].shopAskPrice(item.name));
     } else if (data === 'day:none') {
       await markNoSpend(link.userId);
       await send(chatId, T[lang].emptyDaySaved);
@@ -1270,6 +1381,32 @@ export async function handleUpdate(update: TgUpdate) {
     return send(chatId, t.askSource, { reply_markup: sourceKeyboard(lang) });
   }
 
+  // Нархи маҳсулоти рӯйхати харид (баъд аз пахши тугмаи 🛒)
+  if (!cmd && link.pendingAction) {
+    let pa: { kind?: string; id?: string; at?: number } = {};
+    try {
+      pa = JSON.parse(link.pendingAction);
+    } catch {
+      /* холӣ */
+    }
+    const price = pa.kind === 'shop' && Date.now() - (pa.at ?? 0) < 30 * 60_000 ? parseUserAmount(text.replace(/\s*(смн|сомонӣ|сомони|см)\.?$/i, '')) : null;
+    if (pa.kind === 'shop' && pa.id && price) {
+      await prisma.telegramLink.update({ where: { id: link.id }, data: { pendingAction: null } });
+      const r = await buyShopItem(link.userId, pa.id, price);
+      if (r?.tx) {
+        await send(chatId, t.shopBought(r.item.name, fmt(r.tx.amount, r.tx.currency)), { reply_markup: { inline_keyboard: [[{ text: t.undo, callback_data: `undo:${r.tx.id}` }]] } });
+        await checkSpendingAlert(link.userId).catch(() => undefined);
+        const left = await prisma.shopItem.count({ where: { userId: link.userId, done: false } });
+        if (!left) await send(chatId, t.shopAllDone);
+        else {
+          const m = await shopMessage(link.userId, lang);
+          await send(chatId, m.text, m.markup ? { reply_markup: m.markup } : {});
+        }
+      }
+      return;
+    }
+  }
+
   // «Х:50:роҳкиро», «Д:3000:маош», «К:200:Алӣ» — формати ҳарфӣ
   if (!cmd) {
     const le = parseLetterEntry(text);
@@ -1352,6 +1489,21 @@ export async function handleUpdate(update: TgUpdate) {
       await send(chatId, t.resetBotCode(code, RESET_CODE_TTL_MIN, logins));
       if (!u.phone) await send(chatId, t.askPhone, { reply_markup: phoneKeyboard(lang) });
       return;
+    }
+    case 'odat':
+    case 'habits': {
+      const m = await habitsMessage(link.userId, lang);
+      return send(chatId, m.text, m.markup ? { reply_markup: m.markup } : {});
+    }
+    case 'list':
+    case 'xarid':
+    case 'shop': {
+      if (args.length) {
+        const added = await addShopItems(link.userId, args.join(' '));
+        if (added.length) await send(chatId, t.shopAdded(added));
+      }
+      const m = await shopMessage(link.userId, lang);
+      return send(chatId, m.text, m.markup ? { reply_markup: m.markup } : {});
     }
     case 'ruzho':
     case 'events':

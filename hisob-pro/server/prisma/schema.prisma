@@ -95,6 +95,10 @@ model User {
   events        Event[]
   health        HealthSettings?
   waterLogs     WaterLog[]
+  habits        Habit[]
+  habitLogs     HabitLog[]
+  shopItems     ShopItem[]
+  sleepLogs     SleepLog[]
 }
 
 model Session {
@@ -299,6 +303,7 @@ model TelegramLink {
   // Амали нотамом (масалан «К:200:Алӣ» → самти қарз пурсида мешавад), JSON
   pendingAction  String?
   lastEmptyAskDay String? // 'yyyy-MM-dd' — «имрӯз хароҷот набуд?» пурсида шуд
+  lastHealthWeekKey String? // ҳисоботи саломатии ҳафта — душанбеи ҳафта
   linkedAt      DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
@@ -552,6 +557,64 @@ model WaterLog {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   day    String // 'yyyy-MM-dd'
   count  Int    @default(0)
+
+  @@unique([userId, day])
+}
+
+/// Одати ҳаррӯза: варзиш, китоб, забономӯзӣ… Бот дар вақташ мепурсад «кардед?»
+model Habit {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  icon      String   @default("⭐")
+  time      String?  // 'HH:mm' — вақти пурсидан (ихтиёрӣ)
+  days      String   @default("1234567")
+  active    Boolean  @default(true)
+  lastRemindDay String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs HabitLog[]
+
+  @@index([userId])
+}
+
+model HabitLog {
+  id      String  @id @default(cuid())
+  habitId String
+  habit   Habit   @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day     String  // 'yyyy-MM-dd'
+  done    Boolean @default(true)
+
+  @@unique([habitId, day])
+  @@index([userId, day])
+}
+
+/// Рӯйхати харид: «Харидам» + нарх → хароҷот
+model ShopItem {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  done      Boolean   @default(false)
+  price     Decimal?  @db.Decimal(18, 2)
+  txId      String?
+  boughtAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, done])
+}
+
+/// «😴 Хуб, мехобам» — барои ҳисоботи саломатӣ
+model SleepLog {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String
+  at     DateTime @default(now())
 
   @@unique([userId, day])
 }
