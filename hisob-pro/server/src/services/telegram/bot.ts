@@ -32,6 +32,7 @@ import { issueResetCode, RESET_CODE_TTL_MIN } from '../passwordReset.js';
 import { goalStats, recurringReminderDue } from '../plans.js';
 import { contributeToGoal, payRecurring, skipRecurring } from '../planActions.js';
 import { budgetStatus, monthAdvice } from '../budgets.js';
+import { spendPlan } from '../spendPlan.js';
 import { courseInfo, doseReminderDue, ensureTodayDoses, takeDose } from '../medicines.js';
 import { eventInfo, eventReminderDue, sleepDue, waterDue } from '../lifeEvents.js';
 import { addShopItems, buyShopItem, habitReminderDue, habitsToday, healthWeek, markHabit } from '../wellbeing.js';
@@ -106,6 +107,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'routine', description: 'Ҷадвали рӯз / Распорядок дня' },
       { command: 'code', description: 'Коди пароли нав / Код для пароля' },
       { command: 'goal', description: 'Мақсадҳои пасандоз / Цели накоплений' },
+      { command: 'pul', description: 'Имрӯз чанд сарф кунам? / Сколько можно потратить' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
       { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
       { command: 'ruzho', description: 'Таваллуд ва тӯйҳо / Важные даты' },
@@ -172,7 +174,9 @@ export async function computeDay(userId: string, day: string) {
   const prev30 = summarize(within(from30, shiftDay(day, -1)), view);
   const avgDaily30 = money(dec(prev30.expense).div(30));
   const link = await prisma.telegramLink.findUnique({ where: { userId } });
-  const limit = effectiveDailyLimit({
+  // Агар рӯзи маош муайян бошад (ва меъёри дастӣ набошад) — меъёр «то маош»
+  const plan = link?.dailyLimit && dec(link.dailyLimit).gt(0) ? null : await spendPlan(userId);
+  const limit: ReturnType<typeof effectiveDailyLimit> = plan?.enabled ? { value: plan.daily, basis: 'payday' } : effectiveDailyLimit({
     dailyLimit: link?.dailyLimit,
     monthlyIncome: link?.monthlyIncome,
     avgDaily30: prev30.expenseCount >= 5 ? avgDaily30 : null, // миёна танҳо бо маълумоти кофӣ
@@ -942,6 +946,38 @@ export async function sendAchievementChecks(now = new Date()) {
   return { checked: links.length, unlocked };
 }
 
+/** 💵 Паёми «Имрӯз чанд сарф кунам?» */
+export function planMessage(p: Awaited<ReturnType<typeof spendPlan>>, lang: Lang) {
+  const ru = lang === 'ru';
+  if (!p.enabled)
+    return ru
+      ? '💵 Укажите день зарплаты на сайте: <b>Главная → «Сколько можно потратить сегодня?»</b> — и я каждый день буду считать, сколько можно тратить.'
+      : '💵 Рӯзи маошро дар сайт муайян кунед: <b>Асосӣ → «Имрӯз чанд сарф кунам?»</b> — ва ман ҳар рӯз ҳисоб мекунам, ки чанд сарф кардан мумкин аст.';
+  const f = (v: string) => fmt(v, p.base);
+  const [y, m, d] = p.nextPayday.split('-');
+  const icon = p.state === 'over' ? '🔴' : p.state === 'warn' ? '🟡' : '🟢';
+  const lines = ru
+    ? [
+        `💵 <b>Сегодня можно потратить: ${f(p.daily)}</b>`,
+        `${icon} Потрачено: ${f(p.spentToday)} · ${Number(p.leftToday) >= 0 ? `осталось ${f(p.leftToday)}` : `перерасход ${f(String(-Number(p.leftToday)))}`}`,
+        '',
+        `📅 До зарплаты (${d}.${m}.${y}): <b>${p.daysLeft}</b> дн.`,
+        `💰 Свободно: ${f(p.available)}`,
+      ]
+    : [
+        `💵 <b>Имрӯз сарф кардан мумкин: ${f(p.daily)}</b>`,
+        `${icon} Сарф шуд: ${f(p.spentToday)} · ${Number(p.leftToday) >= 0 ? `монд ${f(p.leftToday)}` : `зиёдатӣ ${f(String(-Number(p.leftToday)))}`}`,
+        '',
+        `📅 То маош (${d}.${m}.${y}): <b>${p.daysLeft}</b> рӯз`,
+        `💰 Озод: ${f(p.available)}`,
+      ];
+  if (p.upcoming.length) {
+    lines.push(ru ? `🔁 Учтены платежи: ${f(p.upcomingTotal)}` : `🔁 Пардохтҳои доимӣ ҳисоб шуданд: ${f(p.upcomingTotal)}`);
+  }
+  if (Number(p.reserve) > 0) lines.push(ru ? `🔒 Неприкосновенно: ${f(p.reserve)}` : `🔒 Захира: ${f(p.reserve)}`);
+  return lines.join('\n');
+}
+
 export async function runScheduledJobs(now = new Date()) {
   const safe = async <R>(name: string, fn: () => Promise<R>) => {
     try {
@@ -1563,6 +1599,10 @@ export async function handleUpdate(update: TgUpdate) {
     case 'meds': {
       const m = await medsMessage(link.userId, lang);
       return send(chatId, m.text, m.markup ? { reply_markup: m.markup } : {});
+    }
+    case 'pul':
+    case 'spend': {
+      return send(chatId, planMessage(await spendPlan(link.userId), lang));
     }
     case 'budget':
     case 'budgets': {

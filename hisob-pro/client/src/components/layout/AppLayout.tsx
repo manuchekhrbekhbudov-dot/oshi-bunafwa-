@@ -18,7 +18,7 @@ import {
   Smartphone,
   Sun,
   Wallet,
-  X, Target, Pill, Trophy } from 'lucide-react';
+  X, Target, Pill, Trophy, CalendarDays } from 'lucide-react';
 import { useInstall } from '../../lib/pwa';
 import { Logo } from './Logo';
 import { useI18n } from '../../i18n';
@@ -46,6 +46,7 @@ const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof L
     section: 'nav_analytics',
     items: [
       { to: '/history', key: 'nav_history', icon: History },
+      { to: '/calendar', key: 'nav_calendar', icon: CalendarDays },
       { to: '/reports', key: 'nav_reports', icon: BarChart3 },
       { to: '/settings', key: 'nav_settings', icon: Settings },
     ],

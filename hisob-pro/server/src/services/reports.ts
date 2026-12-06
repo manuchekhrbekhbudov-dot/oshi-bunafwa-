@@ -24,6 +24,8 @@ import {
   type ViewOptions,
 } from './calc.js';
 import { serializeAccount, serializeTx, txInclude } from './serialize.js';
+import { bucketKey } from './calc.js';
+const bucketKeyDay = (d: Date) => bucketKey(d, 'day');
 
 /** Ҳисоботи ҳаррӯза: Натиҷаи рӯз = Даромади рӯз − Хароҷоти рӯз */
 export async function dailyReport(userId: string, day: string, currency?: CurrencyCode | null) {
@@ -163,5 +165,38 @@ export async function dashboard(userId: string, now = new Date()) {
     },
     monthExpenseByCategory: categoryBreakdown(monthRows, 'EXPENSE', view),
     recent: recent.map(serializeTx),
+  };
+}
+
+/** 📅 Тақвими моҳ: даромад ва хароҷоти ҳар рӯз (дар асъори асосӣ) */
+export async function calendarMonth(userId: string, month: string) {
+  const ctx = await getUserContext(userId);
+  const view: ViewOptions = { base: ctx.base, rates: ctx.rates };
+  const first = `${month}-01`;
+  const last = shiftDay(`${shiftMonth(month, 1)}-01`, -1);
+  const rows = await loadLedgerRows(userId, startOfDayTz(first), endOfDayExclusiveTz(last));
+  const keys = daysBetween(first, last);
+  const series = buildSeries(rows, keys, 'day', view);
+  const counts = new Map<string, number>();
+  for (const r of rows) {
+    if (r.type !== 'EXPENSE' && r.type !== 'INCOME') continue;
+    const k = bucketKeyDay(r.occurredAt);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  const summary = summarize(rows, view);
+  const expenses = series.map((p) => Number(p.expense));
+  const spendDays = expenses.filter((v) => v > 0);
+  const today = todayKey();
+  const pastDays = keys.filter((k) => k <= today);
+  return {
+    month,
+    base: ctx.base,
+    today,
+    days: series.map((p) => ({ day: p.key, income: p.income, expense: p.expense, count: counts.get(p.key) ?? 0 })),
+    summary,
+    maxExpense: String(Math.max(0, ...expenses)),
+    avgExpense: pastDays.length ? (Number(summary.expense) / pastDays.length).toFixed(2) : '0.00',
+    noSpendDays: pastDays.filter((k) => Number(series.find((p) => p.key === k)!.expense) === 0).length,
+    spendDays: spendDays.length,
   };
 }

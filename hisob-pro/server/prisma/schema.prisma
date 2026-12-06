@@ -102,6 +102,8 @@ model User {
   stepLogs      StepLog[]
   achievements  Achievement[]
   stepsKeyHash  String?   @unique // калиди шахсӣ барои «Команды» (iPhone) — танҳо hash
+  payday        Int?      // рӯзи маош (1–31) — барои «Имрӯз чанд сарф кунам?»
+  spendReserve  Decimal   @default(0) @db.Decimal(18, 2) // маблағе, ки дастнохӯрда мемонад
 }
 
 model Session {

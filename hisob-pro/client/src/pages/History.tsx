@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Download, FileSpreadsheet, FileText, Search, SlidersHorizontal, X } from 'lucide-react';
+import { CalendarDays, Download, FileSpreadsheet, FileText, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { useAccounts, useCategories, useFinanceMutation, useTransactions } from '../hooks/queries';
 import { Card, EmptyState, ErrorState, PageHeader, Pagination, Skeleton } from '../components/ui/misc';
@@ -61,6 +62,9 @@ export default function HistoryPage() {
         title={t('historyTitle')}
         actions={
           <>
+            <Link to="/calendar" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-600 to-blue-600 px-3 text-xs font-semibold text-white shadow-glow" data-testid="history-calendar">
+              <CalendarDays className="h-4 w-4" /> {t('nav_calendar')}
+            </Link>
             <Button variant="secondary" size="sm" loading={exporting === 'pdf'} icon={<FileText className="h-4 w-4" />} onClick={() => doExport('pdf')}>PDF</Button>
             <Button variant="secondary" size="sm" loading={exporting === 'xlsx'} icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => doExport('xlsx')}>Excel</Button>
             <Button variant="secondary" size="sm" loading={exporting === 'csv'} icon={<Download className="h-4 w-4" />} onClick={() => doExport('csv')}>CSV</Button>

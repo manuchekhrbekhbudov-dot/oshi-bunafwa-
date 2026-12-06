@@ -217,3 +217,11 @@ html:not(.dark) .btn-secondary .ripple, html:not(.dark) .btn-ghost .ripple { bac
   .reveal { opacity: 1 !important; transform: none !important; }
   .glow-ring::before, .ripple, .nav-pill, .stat-line { animation: none !important; }
 }
+
+/* 📅 Тақвим: катакҳо яке паси дигар пайдо мешаванд */
+.cal-cell { animation: cal-pop .4s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes cal-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.cal-in-left { animation: cal-slide-l .35s ease-out both; }
+.cal-in-right { animation: cal-slide-r .35s ease-out both; }
+@keyframes cal-slide-l { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes cal-slide-r { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }

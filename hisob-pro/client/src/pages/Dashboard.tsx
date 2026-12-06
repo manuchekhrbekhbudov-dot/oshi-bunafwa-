@@ -33,6 +33,7 @@ import { formatMoney, isNegative } from '../lib/format';
 import { useQuickAdd } from '../components/layout/QuickAdd';
 import { InstallBanner } from '../components/InstallApp';
 import { CountMoney, useTilt } from '../components/ui/Cinema';
+import { SpendPlanCard } from '../components/SpendPlan';
 import type { AccountType } from '../lib/types';
 
 export const ACCOUNT_ICON: Record<AccountType, typeof Wallet> = {
@@ -139,6 +140,7 @@ export default function DashboardPage() {
       <RoutinesPrompt />
       <DailyMedsPrompt />
       {d && d.todaySummary.incomeCount + d.todaySummary.expenseCount === 0 && <EmptyDayCard onAdd={() => quick('EXPENSE')} />}
+      <SpendPlanCard />
       <PlansWidget />
       <MissingRatesNote currencies={missing} />
 

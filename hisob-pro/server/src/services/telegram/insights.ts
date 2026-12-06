@@ -7,7 +7,7 @@ import { pctChange } from '../calc.js';
 import type { AdviceTip, Grade } from '../budgets.js';
 
 export type Lang = 'tg' | 'ru';
-export type LimitBasis = 'manual' | 'income' | 'average';
+export type LimitBasis = 'manual' | 'payday' | 'income' | 'average';
 
 /** Ҳиссаи даромад, ки барои хароҷот ҷудо мешавад (20% — пасандоз) */
 export const SPEND_SHARE_OF_INCOME = new Decimal('0.8');
@@ -107,7 +107,7 @@ export const T = {
     limitSet: (v: string) => `✅ Меъёри рӯзона: <b>${v}</b>`,
     limitAuto: (v: string | null) => `✅ Меъёри рӯзона худкор: <b>${v ?? '— (ҳоло маълумот кам аст)'}</b>`,
     limitNow: (v: string | null, basis: LimitBasis | null) =>
-      `📏 Меъёри ҳозира: <b>${v ?? 'муайян нашудааст'}</b>${basis ? ` (${{ manual: 'дастӣ', income: 'аз даромад', average: 'аз миёнаи 30 рӯз' }[basis]})` : ''}\n\nИваз: <code>/limit 500</code>\nХудкор: <code>/limit auto</code>`,
+      `📏 Меъёри ҳозира: <b>${v ?? 'муайян нашудааст'}</b>${basis ? ` (${{ manual: 'дастӣ', payday: 'то рӯзи маош', income: 'аз даромад', average: 'аз миёнаи 30 рӯз' }[basis]})` : ''}\n\nИваз: <code>/limit 500</code>\nХудкор: <code>/limit auto</code>`,
     dailyOn: '🔔 Ҳисоботи ҳаррӯза фаъол шуд (21:00).',
     dailyOff: '🔕 Ҳисоботи ҳаррӯза хомӯш шуд.',
     unknown: 'Ин фармонро намефаҳмам. /help',
@@ -354,7 +354,7 @@ export const T = {
     limitSet: (v: string) => `✅ Дневная норма: <b>${v}</b>`,
     limitAuto: (v: string | null) => `✅ Дневная норма автоматически: <b>${v ?? '— (пока мало данных)'}</b>`,
     limitNow: (v: string | null, basis: LimitBasis | null) =>
-      `📏 Текущая норма: <b>${v ?? 'не задана'}</b>${basis ? ` (${{ manual: 'вручную', income: 'из дохода', average: 'из среднего за 30 дней' }[basis]})` : ''}\n\nИзменить: <code>/limit 500</code>\nАвтоматически: <code>/limit auto</code>`,
+      `📏 Текущая норма: <b>${v ?? 'не задана'}</b>${basis ? ` (${{ manual: 'вручную', payday: 'до зарплаты', income: 'из дохода', average: 'из среднего за 30 дней' }[basis]})` : ''}\n\nИзменить: <code>/limit 500</code>\nАвтоматически: <code>/limit auto</code>`,
     dailyOn: '🔔 Ежедневный отчёт включён (21:00).',
     dailyOff: '🔕 Ежедневный отчёт выключен.',
     unknown: 'Не понимаю эту команду. /help',

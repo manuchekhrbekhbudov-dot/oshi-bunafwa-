@@ -20,6 +20,7 @@ import { Celebration, DoseRow, useMeds, useTakeDose } from './Meds';
 import { RecurringRow, usePayRecurring, useRecurring } from './Plans';
 import { useToast } from '../components/ui/Toast';
 import { AwardPopup, useAwards } from './Awards';
+import { SpendPlanCard } from '../components/SpendPlan';
 
 interface Habit { id: string; title: string; icon: string; doneToday: boolean; streak: number; days: string; active: boolean }
 interface Health { waterGoal: number; waterToday: number; waterOn: boolean }
@@ -111,6 +112,8 @@ export default function TodayPage() {
           </p>
         )}
       </div>
+
+      <SpendPlanCard compact />
 
       {/* 💰 Пул */}
       <Section title={t('todayMoney')} to="/" testId="today-money">
