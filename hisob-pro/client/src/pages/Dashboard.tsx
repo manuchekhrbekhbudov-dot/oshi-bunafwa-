@@ -32,6 +32,7 @@ import { formatDay, greeting } from '../lib/dates';
 import { formatMoney, isNegative } from '../lib/format';
 import { useQuickAdd } from '../components/layout/QuickAdd';
 import { InstallBanner } from '../components/InstallApp';
+import { CountMoney } from '../components/ui/Cinema';
 import type { AccountType } from '../lib/types';
 
 export const ACCOUNT_ICON: Record<AccountType, typeof Wallet> = {
@@ -85,7 +86,7 @@ function StatCard({
               isNegative(value) && 'text-rose-500',
             )}
           >
-            {formatMoney(value, currency)}
+            <CountMoney value={value} currency={currency} />
           </p>
           {sub && <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
         </div>
@@ -149,7 +150,10 @@ export default function DashboardPage() {
         <>
           {/* Hero balance + today */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <div className="relative animate-fade-up overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-blue-600 p-6 text-white shadow-glow col-span-2">
+            <div className="hero-gradient shine relative animate-fade-up overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-blue-600 p-6 text-white shadow-glow col-span-2">
+              {[[12, 20, 0], [78, 30, 1.1], [55, 70, 2.2], [88, 75, 0.6], [30, 82, 1.7]].map(([x, y, dl], i) => (
+                <span key={i} className="sparkle" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${dl}s` }} />
+              ))}
               <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
               <div className="absolute -bottom-16 left-10 h-40 w-40 rounded-full bg-emerald-400/20 blur-2xl" />
               <div className="relative">
@@ -157,7 +161,7 @@ export default function DashboardPage() {
                   <p className="text-sm font-medium text-white/80">{t('totalBalance')}</p>
                   <PiggyBank className="h-6 w-6 text-white/80" />
                 </div>
-                <p className="num mt-3 text-4xl font-black tracking-tight sm:text-5xl">{formatMoney(d.balance.total, base)}</p>
+                <p className="num mt-3 text-4xl font-black tracking-tight drop-shadow-[0_4px_20px_rgba(0,0,0,.25)] sm:text-5xl"><CountMoney value={d.balance.total} currency={base} /></p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {Object.entries(d.balance.byCurrency).map(([c, v]) => (
                     <span key={c} className="num rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold backdrop-blur">

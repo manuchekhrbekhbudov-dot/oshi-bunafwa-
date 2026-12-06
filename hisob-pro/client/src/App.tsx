@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Splash } from './components/ui/Cinema';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
 import { AppLayout } from './components/layout/AppLayout';
@@ -66,6 +67,7 @@ function PublicOnly({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <Suspense fallback={<PageLoader />}>
+      <Splash />
       <Routes>
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
         <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />

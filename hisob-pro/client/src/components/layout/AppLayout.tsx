@@ -25,6 +25,7 @@ import { useI18n } from '../../i18n';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../hooks/useAuth';
 import { QuickAddProvider, useQuickAdd } from './QuickAdd';
+import { Aurora } from '../ui/Cinema';
 import type { DictKey } from '../../i18n/dict';
 
 const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof LayoutDashboard }[] }[] = [
@@ -249,8 +250,12 @@ function BottomNav() {
             clsx('flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold', isActive ? 'text-brand-500' : 'text-slate-500')
           }
         >
-          <i.icon className="h-5 w-5" />
-          <span className="max-w-full truncate px-1">{t(i.key)}</span>
+          {({ isActive }) => (
+            <>
+              <i.icon className={clsx('h-5 w-5 transition', isActive && 'nav-pop drop-shadow-[0_0_8px_rgba(139,92,246,.7)]')} />
+              <span className="max-w-full truncate px-1">{t(i.key)}</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -293,7 +298,7 @@ function MobileFab() {
         <button
           onClick={() => setShow((v) => !v)}
           aria-label={t('fabAdd')}
-          className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-brand-600 to-blue-600 text-white shadow-glow transition active:scale-95"
+          className="fab-pulse grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-brand-600 to-blue-600 text-white shadow-glow transition active:scale-90"
         >
           <Plus className={clsx('h-6 w-6 transition-transform duration-200', show && 'rotate-45')} />
         </button>
@@ -313,6 +318,7 @@ export function AppLayout() {
   return (
     <QuickAddProvider>
       <div className="min-h-screen lg:pl-72">
+        <Aurora />
         <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-slate-200/70 bg-white/80 backdrop-blur-xl dark:border-white/[0.06] dark:bg-ink-900/60 lg:block">
           <SidebarContent />
         </aside>
@@ -329,7 +335,10 @@ export function AppLayout() {
         )}
         <Topbar onMenu={() => setDrawer(true)} />
         <main className="mx-auto max-w-[1400px] px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pb-12">
-          <Outlet />
+          {/* 🎬 ҳар саҳифа бо ҳамворӣ пайдо мешавад */}
+          <div key={location.pathname} className="page-enter">
+            <Outlet />
+          </div>
         </main>
         <MobileFab />
         <BottomNav />
