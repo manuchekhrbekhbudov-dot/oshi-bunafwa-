@@ -111,6 +111,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'ruzho', description: 'Таваллуд ва тӯйҳо / Важные даты' },
       { command: 'ob', description: 'Об +1 стакан / Вода' },
       { command: 'odat', description: 'Одатҳо / Привычки' },
+      { command: 'medal', description: 'Медалҳо / Награды' },
       { command: 'qadam', description: 'Қадамҳо: /qadam 7532 / Шаги' },
       { command: 'list', description: 'Рӯйхати харид / Покупки' },
       { command: 'advice', description: 'Маслиҳати моҳ / Совет' },
@@ -931,6 +932,16 @@ async function createDebtFromBot(userId: string, direction: 'LENT' | 'BORROWED',
   });
 }
 
+/** 21:00–21:59: медалҳои нав (идемпотент — ҳар медал як бор) */
+export async function sendAchievementChecks(now = new Date()) {
+  if (!telegramEnabled() || localHour(now) !== DAILY_HOUR) return { checked: 0 };
+  const { evaluateAndNotify } = await import('../achievements.js');
+  const links = await prisma.telegramLink.findMany({ where: { step: 'done' }, select: { userId: true } });
+  let unlocked = 0;
+  for (const l of links) unlocked += (await evaluateAndNotify(l.userId, now).catch(() => ({ fresh: [] }))).fresh.length;
+  return { checked: links.length, unlocked };
+}
+
 export async function runScheduledJobs(now = new Date()) {
   const safe = async <R>(name: string, fn: () => Promise<R>) => {
     try {
@@ -948,6 +959,7 @@ export async function runScheduledJobs(now = new Date()) {
     health: await safe('health', () => sendHealthReminders(now)),
     habits: await safe('habits', () => sendHabitReminders(now)),
     healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
+    achievements: await safe('achievements', () => sendAchievementChecks(now)),
     emptyDay: await safe('emptyDay', () => sendEmptyDayAsks(now)),
     reminders: await safe('reminders', () => sendDebtReminders(now)),
     monthly: await safe('monthly', () => sendMonthlyReports(now)),
@@ -1512,6 +1524,15 @@ export async function handleUpdate(update: TgUpdate) {
       const { recordSteps } = await import('../../routes/integrations.js');
       const r = await recordSteps(link.userId, u.language, n);
       return send(chatId, r.done.length ? t.stepsSavedDone(r.value) : t.stepsSaved(r.value));
+    }
+    case 'medal':
+    case 'awards': {
+      const { evaluateAndNotify } = await import('../achievements.js');
+      const r = await evaluateAndNotify(link.userId);
+      const got = r.list.filter((a) => a.unlockedAt);
+      const head = lang === 'ru' ? `🏆 <b>Награды: ${got.length} из ${r.list.length}</b>` : `🏆 <b>Медалҳо: ${got.length} аз ${r.list.length}</b>`;
+      const lines = r.list.map((a) => `${a.unlockedAt ? a.icon : '🔒'} ${esc(a.title[lang])}${a.unlockedAt ? '' : ` — ${a.progress}/${a.target}`}`);
+      return send(chatId, [head, '', ...lines].join('\n'));
     }
     case 'odat':
     case 'habits': {

@@ -25,6 +25,7 @@ import medicineRoutes, { dayMarkRouter } from './routes/medicines.js';
 import { eventsRouter, healthRouter } from './routes/life.js';
 import { habitsRouter, healthReportRouter, shopRouter } from './routes/wellbeing.js';
 import integrationsRouter from './routes/integrations.js';
+import achievementsRouter from './routes/achievements.js';
 
 export function createApp() {
   const app = express();
@@ -85,6 +86,7 @@ export function createApp() {
   api.use('/habits', requireAuth, habitsRouter);
   api.use('/shop', requireAuth, shopRouter);
   api.use('/health-report', requireAuth, healthReportRouter);
+  api.use('/achievements', requireAuth, achievementsRouter);
   api.use('/integrations', integrationsRouter); // қадамҳо аз iPhone: бо калиди шахсӣ
   api.use('/telegram', telegramRoutes); // webhook ва tick — ҷамъиятӣ; танзимот — бо requireAuth
   api.use(notFoundHandler);

@@ -583,6 +583,10 @@ const tg = {
   todayAllDoneLong: 'Ҳамаи доруҳо, одатҳо ва пардохтҳои имрӯз иҷро шуданд. Офарин!',
   navs_today: 'Имрӯз',
   nav_today: 'Имрӯз',
+  nav_awards: 'Медалҳо',
+  awardsTitle: 'Медалҳо',
+  awardsCount: '{a} аз {b} медал кушода шуд',
+  awardNew: 'Медали нав!',
   notFound: 'Саҳифа ёфт нашуд',
   goHome: 'Ба саҳифаи асосӣ',
 };
@@ -1162,6 +1166,10 @@ const ru: Record<DictKey, string> = {
   todayAllDoneLong: 'Все лекарства, привычки и платежи на сегодня выполнены. Отлично!',
   navs_today: 'Сегодня',
   nav_today: 'Сегодня',
+  nav_awards: 'Награды',
+  awardsTitle: 'Награды',
+  awardsCount: 'Открыто {a} из {b}',
+  awardNew: 'Новая награда!',
   notFound: 'Страница не найдена',
   goHome: 'На главную',
 };

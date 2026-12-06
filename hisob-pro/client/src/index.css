@@ -78,3 +78,11 @@ input::-webkit-date-and-time-value { text-align: left; }
 @keyframes celebrate-pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 .celebrate-check { animation: celebrate-check .8s .15s cubic-bezier(.2, 1.8, .4, 1) both; }
 @keyframes celebrate-check { 0% { transform: scale(0) rotate(-45deg); } 70% { transform: scale(1.15) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+
+/* 🏆 Медали нав: чарх задан ва дурахшидан */
+.award-spin { animation: award-spin 1.1s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes award-spin {
+  0% { transform: scale(0) rotateY(0deg); }
+  60% { transform: scale(1.15) rotateY(540deg); }
+  100% { transform: scale(1) rotateY(720deg); }
+}

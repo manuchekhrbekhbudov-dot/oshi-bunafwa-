@@ -19,6 +19,7 @@ import { useRoutines } from '../components/Routines';
 import { Celebration, DoseRow, useMeds, useTakeDose } from './Meds';
 import { RecurringRow, usePayRecurring, useRecurring } from './Plans';
 import { useToast } from '../components/ui/Toast';
+import { AwardPopup, useAwards } from './Awards';
 
 interface Habit { id: string; title: string; icon: string; doneToday: boolean; streak: number; days: string; active: boolean }
 interface Health { waterGoal: number; waterToday: number; waterOn: boolean }
@@ -61,6 +62,8 @@ export default function TodayPage() {
   const shop = useQuery({ queryKey: ['shop'], queryFn: () => api.get<{ open: { id: string; name: string }[] }>('/shop') });
   const budgets = useQuery({ queryKey: ['budgets'], queryFn: () => api.get<BudgetsResp>('/budgets') });
   const [party, setParty] = useState<{ title: string; text: string } | null>(null);
+  const awards = useAwards();
+  const awardsGot = (awards.data ?? []).filter((a) => a.unlockedAt).length;
 
   const base = dash.data?.base ?? user?.baseCurrency ?? 'TJS';
   const today = dash.data?.today;
@@ -99,6 +102,9 @@ export default function TodayPage() {
         <p className="text-sm text-slate-500">{greeting(lang)}, <b className="text-slate-800 dark:text-slate-200">{user?.name}</b> 👋</p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{t('todayTitle')}</h1>
         {today && <p className="mt-1 text-xs text-slate-500">{formatDay(today, lang, true)}</p>}
+        {awards.data && (
+          <Link to="/awards" className="ml-2 mt-2 inline-block rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-600 dark:text-amber-300" data-testid="today-awards">🏆 {awardsGot}/{awards.data.length}</Link>
+        )}
         {(meds.data || habits.data) && (
           <p className={clsx('mt-2 inline-block rounded-full px-3 py-1 text-xs font-bold', pendingCount ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300')} data-testid="today-status">
             {pendingCount ? t('todayLeft', { n: pendingCount }) : t('todayAllDone')}
@@ -213,6 +219,7 @@ export default function TodayPage() {
         <p className="py-2 text-center text-sm text-slate-500"><Check className="mr-1 inline h-4 w-4 text-emerald-500" />{t('todayAllDoneLong')}</p>
       )}
 
+      <AwardPopup />
       {celebration}
       {party && <Celebration title={party.title} text={party.text} onClose={() => setParty(null)} />}
     </div>
