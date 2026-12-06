@@ -173,7 +173,6 @@ function MedFormModal({ open, onClose, initial }: { open: boolean; onClose: () =
   const [name, setName] = useState('');
   const [dose, setDose] = useState('');
   const [times, setTimes] = useState<string[]>(['08:00']);
-  const [newTime, setNewTime] = useState('');
   const [days, setDays] = useState('7');
   const [forever, setForever] = useState(false);
   const [purpose, setPurpose] = useState('');
@@ -186,27 +185,17 @@ function MedFormModal({ open, onClose, initial }: { open: boolean; onClose: () =
     setName(initial?.name ?? '');
     setDose(initial?.dose ?? '');
     setTimes(initial?.times ?? ['08:00']);
-    setNewTime('');
     setDays(initial?.courseDays ? String(initial.courseDays) : '7');
     setForever(initial ? initial.courseDays === null : false);
     setPurpose(initial?.purpose ?? '');
     setMandatory(initial?.mandatory ?? true);
   }, [open, initial]);
-  /** Соати интихобшуда ба рӯйхат (худкор — бе пахши «Илова») */
-  const addTime = (v = newTime) => {
-    if (/^\d{2}:\d{2}$/.test(v) && !times.includes(v)) setTimes((cur) => [...cur, v].sort());
-    setNewTime('');
-    setFields((f) => ({ ...f, times: '' }));
-  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    // соате, ки интихоб шуда, вале «Илова» пахш нашудааст — ҳам ҳисоб мешавад
-    const allTimes = /^\d{2}:\d{2}$/.test(newTime) && !times.includes(newTime) ? [...times, newTime].sort() : times;
-    if (allTimes !== times) {
-      setTimes(allTimes);
-      setNewTime('');
-    }
+    // соатҳои холӣ хориҷ, такрорҳо як, мураттаб
+    const allTimes = [...new Set(times.filter((x) => /^\d{2}:\d{2}$/.test(x)))].sort();
+    setTimes(allTimes);
     if (!name.trim()) errs.name = t('medName');
     if (!allTimes.length) errs.times = t('medTimesNeed');
     if (!forever && !(Number(days) >= 1 && Number(days) <= 365)) errs.courseDays = '1–365';
@@ -263,24 +252,40 @@ function MedFormModal({ open, onClose, initial }: { open: boolean; onClose: () =
               </button>
             ))}
           </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {times.map((tm) => (
-              <span key={tm} className="flex items-center gap-1 rounded-lg bg-brand-500 px-2.5 py-1.5 text-sm font-bold text-white">
-                {tm}
-                <button type="button" onClick={() => setTimes((cur) => cur.filter((x) => x !== tm))} aria-label="remove"><X className="h-3.5 w-3.5" /></button>
-              </span>
+          {/* Ҳар соат — майдони алоҳида: пахш кунед ва иваз кунед */}
+          <div className="mt-2 space-y-2" data-testid="med-times">
+            {times.map((tm, i) => (
+              <div key={i} className="flex gap-2">
+                <Input
+                  type="time"
+                  value={tm}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setTimes((cur) => cur.map((x, j) => (j === i ? v : x)));
+                    setFields((f) => ({ ...f, times: '' }));
+                  }}
+                  className="min-w-0 flex-1 text-lg font-bold"
+                  aria-label={`${t('medTimes')} ${i + 1}`}
+                />
+                <Button type="button" variant="secondary" className="shrink-0 px-3" onClick={() => setTimes((cur) => cur.filter((_, j) => j !== i))} aria-label={t('delete')}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
             ))}
-          </div>
-          <div className="mt-2 flex gap-2">
-            <Input
-              type="time"
-              value={newTime}
-              onChange={(e) => setNewTime(e.target.value)}
-              onBlur={(e) => addTime(e.target.value)}
-              className="min-w-0 flex-1"
-              aria-label={t('medAddTime')}
-            />
-            <Button type="button" variant="secondary" className="shrink-0" icon={<Plus className="h-4 w-4" />} onClick={() => addTime()}>{t('medAddTime')}</Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full justify-center"
+              icon={<Plus className="h-4 w-4" />}
+              onClick={() => {
+                const last = times.filter(Boolean).sort().at(-1);
+                const next = last ? `${String((Number(last.slice(0, 2)) + 4) % 24).padStart(2, '0')}:${last.slice(3, 5)}` : '08:00';
+                setTimes((cur) => [...cur, next]);
+                setFields((f) => ({ ...f, times: '' }));
+              }}
+            >
+              {t('medAddAnother')}
+            </Button>
           </div>
         </Field>
         <Field label={t('medDays')} error={fields.courseDays}>
