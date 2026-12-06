@@ -192,21 +192,29 @@ function MedFormModal({ open, onClose, initial }: { open: boolean; onClose: () =
     setPurpose(initial?.purpose ?? '');
     setMandatory(initial?.mandatory ?? true);
   }, [open, initial]);
-  const addTime = () => {
-    if (/^\d{2}:\d{2}$/.test(newTime) && !times.includes(newTime)) setTimes([...times, newTime].sort());
+  /** Соати интихобшуда ба рӯйхат (худкор — бе пахши «Илова») */
+  const addTime = (v = newTime) => {
+    if (/^\d{2}:\d{2}$/.test(v) && !times.includes(v)) setTimes((cur) => [...cur, v].sort());
     setNewTime('');
+    setFields((f) => ({ ...f, times: '' }));
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
+    // соате, ки интихоб шуда, вале «Илова» пахш нашудааст — ҳам ҳисоб мешавад
+    const allTimes = /^\d{2}:\d{2}$/.test(newTime) && !times.includes(newTime) ? [...times, newTime].sort() : times;
+    if (allTimes !== times) {
+      setTimes(allTimes);
+      setNewTime('');
+    }
     if (!name.trim()) errs.name = t('medName');
-    if (!times.length) errs.times = t('medTimesNeed');
+    if (!allTimes.length) errs.times = t('medTimesNeed');
     if (!forever && !(Number(days) >= 1 && Number(days) <= 365)) errs.courseDays = '1–365';
     setFields(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
     try {
-      const body = { name: name.trim(), dose: dose || null, times, courseDays: forever ? null : Number(days), purpose: purpose || null, mandatory };
+      const body = { name: name.trim(), dose: dose || null, times: allTimes, courseDays: forever ? null : Number(days), purpose: purpose || null, mandatory };
       if (initial) await api.patch(`/medicines/${initial.id}`, body);
       else await api.post('/medicines', body);
       await qc.invalidateQueries({ queryKey: ['meds'] });
@@ -245,7 +253,10 @@ function MedFormModal({ open, onClose, initial }: { open: boolean; onClose: () =
               <button
                 type="button"
                 key={p.key}
-                onClick={() => setTimes(p.times)}
+                onClick={() => {
+                  setTimes(p.times);
+                  setFields((f) => ({ ...f, times: '' }));
+                }}
                 className={clsx('rounded-full border px-3 py-1 text-xs font-semibold transition', times.join() === p.times.join() ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-300' : 'border-slate-200 text-slate-500 dark:border-white/10')}
               >
                 {t('medPerDay', { n: p.key })}
@@ -256,13 +267,20 @@ function MedFormModal({ open, onClose, initial }: { open: boolean; onClose: () =
             {times.map((tm) => (
               <span key={tm} className="flex items-center gap-1 rounded-lg bg-brand-500 px-2.5 py-1.5 text-sm font-bold text-white">
                 {tm}
-                <button type="button" onClick={() => setTimes(times.filter((x) => x !== tm))} aria-label="remove"><X className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setTimes((cur) => cur.filter((x) => x !== tm))} aria-label="remove"><X className="h-3.5 w-3.5" /></button>
               </span>
             ))}
           </div>
           <div className="mt-2 flex gap-2">
-            <Input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} className="min-w-0 flex-1" aria-label={t('medAddTime')} />
-            <Button type="button" variant="secondary" className="shrink-0" icon={<Plus className="h-4 w-4" />} onClick={addTime}>{t('medAddTime')}</Button>
+            <Input
+              type="time"
+              value={newTime}
+              onChange={(e) => setNewTime(e.target.value)}
+              onBlur={(e) => addTime(e.target.value)}
+              className="min-w-0 flex-1"
+              aria-label={t('medAddTime')}
+            />
+            <Button type="button" variant="secondary" className="shrink-0" icon={<Plus className="h-4 w-4" />} onClick={() => addTime()}>{t('medAddTime')}</Button>
           </div>
         </Field>
         <Field label={t('medDays')} error={fields.courseDays}>
