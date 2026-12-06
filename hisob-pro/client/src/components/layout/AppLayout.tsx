@@ -28,7 +28,7 @@ import { QuickAddProvider, useQuickAdd } from './QuickAdd';
 import type { DictKey } from '../../i18n/dict';
 
 const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof LayoutDashboard }[] }[] = [
-  { section: 'nav_main', items: [{ to: '/', key: 'nav_dashboard', icon: LayoutDashboard }] },
+  { section: 'nav_main', items: [{ to: '/', key: 'nav_dashboard', icon: LayoutDashboard }, { to: '/today', key: 'nav_today', icon: Sun }] },
   {
     section: 'nav_finance',
     items: [
@@ -232,7 +232,7 @@ function BottomNav() {
   const { t } = useI18n();
   const items = [
     { to: '/', key: 'navs_home' as const, icon: LayoutDashboard },
-    { to: '/income', key: 'navs_income' as const, icon: ArrowDownLeft },
+    { to: '/today', key: 'navs_today' as const, icon: Sun },
     { to: '/expenses', key: 'navs_expenses' as const, icon: ArrowUpRight },
     { to: '/history', key: 'navs_history' as const, icon: History },
     { to: '/reports', key: 'navs_reports' as const, icon: BarChart3 },
