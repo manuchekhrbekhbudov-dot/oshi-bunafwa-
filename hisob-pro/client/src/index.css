@@ -164,3 +164,56 @@ html:not(.dark) .aurora span { opacity: .35; }
   .aurora span, .hero-gradient, .shine::after, .sparkle, .fab-pulse::before, .float-coin, .text-gradient-anim { animation: none !important; }
   .shine::after, .sparkle, .fab-pulse::before { display: none; }
 }
+
+/* ========================= ✨ Даври 2: боз ҳам зеботар ========================= */
+
+/* Кортҳо дар шаб: шиша бо нури боло */
+.dark .card {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .012) 40%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 10px 30px -18px rgba(0, 0, 0, .8);
+}
+html:not(.dark) .card { background-image: linear-gradient(180deg, #fff, #fbfaff); }
+
+/* Ҳангоми scroll кортҳо аз поён «мебароянд» */
+.reveal { animation: none !important; opacity: 0; transform: translate3d(0, 28px, 0) scale(.97); transition: opacity .6s ease, transform .7s cubic-bezier(.2, .9, .2, 1) !important; }
+.reveal.in { opacity: 1; transform: none; }
+
+/* Ҳалқаи нури давр задан атрофи корти баланс */
+.glow-ring { position: relative; overflow: hidden; padding: 2px; border-radius: 1.1rem; isolation: isolate; }
+.glow-ring::before {
+  content: ''; position: absolute; inset: -60%; z-index: -1;
+  background: conic-gradient(from 0deg, transparent 0 55%, #a78bfa 70%, #60a5fa 80%, #34d399 88%, transparent 100%);
+  animation: ring-spin 5s linear infinite;
+}
+@keyframes ring-spin { to { transform: rotate(1turn); } }
+.tilt { transition: transform .35s cubic-bezier(.2, .8, .2, 1); transform-style: preserve-3d; will-change: transform; }
+.tilt-glare { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, .25), transparent 55%); transition: opacity .3s; }
+
+/* Мавҷи ламс дар тугмаҳо */
+.ripple { position: absolute; border-radius: 9999px; background: rgba(255, 255, 255, .45); transform: scale(0); animation: ripple .6s ease-out forwards; pointer-events: none; }
+html:not(.dark) .btn-secondary .ripple, html:not(.dark) .btn-ghost .ripple { background: rgba(124, 58, 237, .18); }
+@keyframes ripple { to { transform: scale(4); opacity: 0; } }
+
+/* Тугмаи асосӣ: нури гузаранда */
+.btn-primary { position: relative; overflow: hidden; background-size: 200% 100%; transition: background-position .5s, filter .2s, transform .15s; }
+.btn-primary:hover { background-position: 100% 0; }
+.btn-primary:active { transform: scale(.97); }
+
+/* Сарлавҳаи саҳифа: матни градиентӣ */
+.title-gradient { background: linear-gradient(100deg, #0f172a 5%, #7c3aed 55%, #2563eb); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dark .title-gradient { background-image: linear-gradient(100deg, #fff 5%, #c4b5fd 55%, #93c5fd); }
+
+/* Менюи поён: «ҳаб»-и нур дар паси нишонаи фаъол */
+.nav-pill { position: absolute; top: 6px; left: 50%; width: 52px; height: 30px; margin-left: -26px; border-radius: 9999px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, .28), rgba(59, 130, 246, .2)); box-shadow: 0 0 18px rgba(139, 92, 246, .35);
+  animation: pill-in .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes pill-in { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Хати рангаи поёни кортҳои рақамӣ */
+.stat-line { position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; border-radius: 2px; opacity: .8; transform-origin: left; animation: line-grow 1s .3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes line-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1 !important; transform: none !important; }
+  .glow-ring::before, .ripple, .nav-pill, .stat-line { animation: none !important; }
+}

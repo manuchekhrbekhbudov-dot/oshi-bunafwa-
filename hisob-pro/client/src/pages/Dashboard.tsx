@@ -32,7 +32,7 @@ import { formatDay, greeting } from '../lib/dates';
 import { formatMoney, isNegative } from '../lib/format';
 import { useQuickAdd } from '../components/layout/QuickAdd';
 import { InstallBanner } from '../components/InstallApp';
-import { CountMoney } from '../components/ui/Cinema';
+import { CountMoney, useTilt } from '../components/ui/Cinema';
 import type { AccountType } from '../lib/types';
 
 export const ACCOUNT_ICON: Record<AccountType, typeof Wallet> = {
@@ -76,6 +76,7 @@ function StatCard({
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className={clsx('pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-gradient-to-br blur-2xl', tones[tone])} />
+      <span className={clsx('stat-line', { green: 'bg-gradient-to-r from-emerald-400 to-teal-400', red: 'bg-gradient-to-r from-rose-500 to-orange-400', violet: 'bg-gradient-to-r from-violet-500 to-blue-500', blue: 'bg-gradient-to-r from-blue-500 to-cyan-400' }[tone])} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
@@ -103,6 +104,7 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const quick = useQuickAdd();
   const q = useDashboard();
+  const tilt = useTilt();
   const [range, setRange] = useState<'days7' | 'days30' | 'months12'>('days30');
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
@@ -150,7 +152,9 @@ export default function DashboardPage() {
         <>
           {/* Hero balance + today */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <div className="hero-gradient shine relative animate-fade-up overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-blue-600 p-6 text-white shadow-glow col-span-2">
+            <div className="glow-ring col-span-2 animate-fade-up shadow-glow">
+            <div {...tilt} className="tilt hero-gradient shine relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-blue-600 p-6 text-white">
+              <span className="tilt-glare" aria-hidden />
               {[[12, 20, 0], [78, 30, 1.1], [55, 70, 2.2], [88, 75, 0.6], [30, 82, 1.7]].map(([x, y, dl], i) => (
                 <span key={i} className="sparkle" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${dl}s` }} />
               ))}
@@ -170,6 +174,7 @@ export default function DashboardPage() {
                   ))}
                 </div>
               </div>
+            </div>
             </div>
             <StatCard label={t('todayIncome')} value={d.todaySummary.income} currency={base} icon={TrendingUp} tone="green" delay={60} sub={`${d.todaySummary.incomeCount} ${t('operations')}`} />
             <StatCard label={t('todayExpense')} value={d.todaySummary.expense} currency={base} icon={TrendingDown} tone="red" delay={120} sub={`${d.todaySummary.expenseCount} ${t('operations')}`} />

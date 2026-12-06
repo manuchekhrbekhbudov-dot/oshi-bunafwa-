@@ -1,13 +1,14 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Loader2 } from 'lucide-react';
+import { ripple } from './Cinema';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type Size = 'sm' | 'md' | 'lg' | 'icon';
 
 const variants: Record<Variant, string> = {
   primary:
-    'bg-gradient-to-r from-brand-600 to-blue-600 text-white shadow-glow hover:brightness-110 active:brightness-95',
+    'bg-gradient-to-r from-brand-600 via-blue-600 to-brand-600 text-white shadow-glow hover:brightness-110 active:brightness-95',
   secondary:
     'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]',
   ghost: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]',
@@ -29,13 +30,14 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
-  { variant = 'primary', size = 'md', loading, icon, className, children, disabled, ...rest },
+  { variant = 'primary', size = 'md', loading, icon, className, children, disabled, onPointerDown, ...rest },
   ref,
 ) {
   return (
     <button
       ref={ref}
       className={clsx(
+        `btn-${variant} relative overflow-hidden`,
         'inline-flex select-none items-center font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
         'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/30',
         variants[variant],
@@ -43,6 +45,10 @@ export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
         className,
       )}
       disabled={disabled || loading}
+      onPointerDown={(e) => {
+        ripple(e);
+        onPointerDown?.(e);
+      }}
       {...rest}
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}

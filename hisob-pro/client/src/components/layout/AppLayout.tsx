@@ -25,7 +25,7 @@ import { useI18n } from '../../i18n';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuth } from '../../hooks/useAuth';
 import { QuickAddProvider, useQuickAdd } from './QuickAdd';
-import { Aurora } from '../ui/Cinema';
+import { Aurora, useScrollReveal } from '../ui/Cinema';
 import type { DictKey } from '../../i18n/dict';
 
 const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof LayoutDashboard }[] }[] = [
@@ -247,13 +247,14 @@ function BottomNav() {
           to={i.to}
           end={i.to === '/'}
           className={({ isActive }) =>
-            clsx('flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold', isActive ? 'text-brand-500' : 'text-slate-500')
+            clsx('relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold', isActive ? 'text-brand-500' : 'text-slate-500')
           }
         >
           {({ isActive }) => (
             <>
-              <i.icon className={clsx('h-5 w-5 transition', isActive && 'nav-pop drop-shadow-[0_0_8px_rgba(139,92,246,.7)]')} />
-              <span className="max-w-full truncate px-1">{t(i.key)}</span>
+              {isActive && <span className="nav-pill" aria-hidden />}
+              <i.icon className={clsx('relative h-5 w-5 transition', isActive && 'nav-pop drop-shadow-[0_0_8px_rgba(139,92,246,.7)]')} />
+              <span className="relative max-w-full truncate px-1">{t(i.key)}</span>
             </>
           )}
         </NavLink>
@@ -315,6 +316,8 @@ export function AppLayout() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+  const mainRef = useRef<HTMLElement>(null);
+  useScrollReveal(mainRef, location.pathname);
   return (
     <QuickAddProvider>
       <div className="min-h-screen lg:pl-72">
@@ -334,7 +337,7 @@ export function AppLayout() {
           </div>
         )}
         <Topbar onMenu={() => setDrawer(true)} />
-        <main className="mx-auto max-w-[1400px] px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pb-12">
+        <main ref={mainRef} className="mx-auto max-w-[1400px] px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pb-12">
           {/* 🎬 ҳар саҳифа бо ҳамворӣ пайдо мешавад */}
           <div key={location.pathname} className="page-enter">
             <Outlet />
