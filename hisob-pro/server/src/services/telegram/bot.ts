@@ -854,6 +854,7 @@ export async function sendHealthWeekly(now = new Date()) {
     if (x.waterAvg > 0) lines.push(t.healthWater(x.waterAvg, w.waterGoal, x.waterDays));
     if (x.sleepNights > 0) lines.push(t.healthSleep(x.sleepNights));
     if (x.habitsPct !== null) lines.push(t.healthHabits(x.habitsPct));
+    if (x.stepsAvg !== null) lines.push(t.healthSteps(x.stepsAvg));
     const tips: string[] = [];
     if (x.medsPct !== null && x.medsPct < 80) tips.push(t.healthTipMeds);
     if (x.waterAvg > 0 && x.waterAvg < w.waterGoal * 0.75) tips.push(t.healthTipWater);

@@ -292,6 +292,9 @@ export const T = {
     healthTipWater: '👉 Бештар об нӯшед — стаканро дар назди худ нигоҳ доред.',
     healthTipSleep: '👉 Барвақттар хобед — хоби хуб саломатӣ аст.',
     healthGreat: '🌟 Ҳафтаи хеле хуб! Ҳамин тавр давом диҳед.',
+    healthSteps: (avg: number) => `🚶 Қадамҳо: ба ҳисоби миёна ${avg.toLocaleString('ru-RU')} дар рӯз`,
+    stepsGoalDone: (icon: string, title: string, steps: number, streak: number) =>
+      `${icon} <b>${steps.toLocaleString('ru-RU')} қадам!</b> «${esc(title)}» худкор иҷро шуд 🎉\n🔥 Силсила: <b>${streak} рӯз</b>`,
     budgetWarn: (name: string, spent: string, amount: string, pct: number, left: string, perDay: string | null) =>
       `🟡 <b>Буҷети «${esc(name)}»: ${pct}% сарф шуд</b>\n${spent} аз ${amount}. Монд: <b>${left}</b>${perDay ? ` (≈ ${perDay} дар рӯз то охири моҳ)` : ''}.`,
     budgetOver: (name: string, spent: string, amount: string, pct: number) =>
@@ -531,6 +534,9 @@ export const T = {
     healthTipWater: '👉 Пейте больше воды — держите стакан рядом.',
     healthTipSleep: '👉 Ложитесь пораньше — хороший сон это здоровье.',
     healthGreat: '🌟 Отличная неделя! Так держать.',
+    healthSteps: (avg: number) => `🚶 Шаги: в среднем ${avg.toLocaleString('ru-RU')} в день`,
+    stepsGoalDone: (icon: string, title: string, steps: number, streak: number) =>
+      `${icon} <b>${steps.toLocaleString('ru-RU')} шагов!</b> «${esc(title)}» выполнено автоматически 🎉\n🔥 Серия: <b>${streak} дн.</b>`,
     budgetWarn: (name: string, spent: string, amount: string, pct: number, left: string, perDay: string | null) =>
       `🟡 <b>Бюджет «${esc(name)}»: потрачено ${pct}%</b>\n${spent} из ${amount}. Осталось: <b>${left}</b>${perDay ? ` (≈ ${perDay} в день до конца месяца)` : ''}.`,
     budgetOver: (name: string, spent: string, amount: string, pct: number) =>

@@ -20,6 +20,8 @@ const serializeHabit = (h: Awaited<ReturnType<typeof habitsToday>>[number]) => (
   days: h.days,
   active: h.active,
   doneToday: h.doneToday,
+  stepsGoal: h.stepsGoal,
+  stepsToday: h.stepsToday,
   streak: h.streak,
   last7: h.last7,
 });
@@ -30,6 +32,7 @@ const habitBody = z.object({
   time: z.string().regex(TIME_RE, 'Вақт ҳамчун 08:00').nullable().optional(),
   days: z.string().transform(normalizeDays).refine((d) => d.length > 0, 'Ақаллан як рӯз').default('1234567'),
   active: z.boolean().default(true),
+  stepsGoal: z.number().int().min(100).max(100_000).nullable().optional(),
 });
 
 habitsRouter.get(
@@ -45,7 +48,7 @@ habitsRouter.post(
     const userId = uid(req);
     const d = parse(habitBody, req.body);
     if ((await prisma.habit.count({ where: { userId } })) >= 30) throw badRequest('TOO_MANY', 'Ҳадди аксар 30 одат');
-    const h = await prisma.habit.create({ data: { ...d, time: d.time ?? null, userId } });
+    const h = await prisma.habit.create({ data: { ...d, time: d.time ?? null, stepsGoal: d.stepsGoal ?? null, userId } });
     res.status(201).json({ habit: serializeHabit((await habitsToday(userId)).find((x) => x.id === h.id)!) });
   }),
 );

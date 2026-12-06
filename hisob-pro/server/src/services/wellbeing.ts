@@ -42,11 +42,14 @@ export function habitReminderDue(h: Pick<Habit, 'active' | 'time' | 'days' | 'la
 export async function habitsToday(userId: string, today = todayKey()) {
   const habits = await prisma.habit.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
   const from = shiftDay(today, -400);
-  const logs = await prisma.habitLog.findMany({ where: { userId, done: true, day: { gte: from } } });
+  const [logs, steps] = await Promise.all([
+    prisma.habitLog.findMany({ where: { userId, done: true, day: { gte: from } } }),
+    prisma.stepLog.findUnique({ where: { userId_day: { userId, day: today } } }),
+  ]);
   return habits.map((h) => {
     const done = new Set(logs.filter((l) => l.habitId === h.id).map((l) => l.day));
     const last7 = daysBetween(shiftDay(today, -6), today).map((d) => ({ day: d, done: done.has(d), scheduled: h.days.includes(weekday(d)) }));
-    return { ...h, doneToday: done.has(today), streak: habitStreak(done, h.days, today), last7 };
+    return { ...h, doneToday: done.has(today), streak: habitStreak(done, h.days, today), last7, stepsToday: h.stepsGoal ? steps?.steps ?? null : null };
   });
 }
 
@@ -120,13 +123,14 @@ export async function buyShopItem(userId: string, id: string, price: string) {
 export async function healthWeek(userId: string, to = todayKey()) {
   const from = shiftDay(to, -6);
   const days = daysBetween(from, to);
-  const [doses, water, sleep, habits, habitLogs, settings] = await Promise.all([
+  const [doses, water, sleep, habits, habitLogs, settings, stepLogs] = await Promise.all([
     prisma.medicineDose.findMany({ where: { userId, day: { gte: from, lte: to } } }),
     prisma.waterLog.findMany({ where: { userId, day: { gte: from, lte: to } } }),
     prisma.sleepLog.findMany({ where: { userId, day: { gte: from, lte: to } } }),
     prisma.habit.findMany({ where: { userId, active: true } }),
     prisma.habitLog.findMany({ where: { userId, done: true, day: { gte: from, lte: to } } }),
     prisma.healthSettings.findUnique({ where: { userId } }),
+    prisma.stepLog.findMany({ where: { userId, day: { gte: from, lte: to } } }),
   ]);
   const perDay = days.map((day) => {
     const ds = doses.filter((d) => d.day === day);
@@ -139,6 +143,7 @@ export async function healthWeek(userId: string, to = todayKey()) {
       habitsDone: habitLogs.filter((l) => l.day === day && scheduledHabits.some((h) => h.id === l.habitId)).length,
       habitsTotal: scheduledHabits.length,
       slept: sleep.some((s) => s.day === day),
+      steps: stepLogs.find((s) => s.day === day)?.steps ?? null,
     };
   });
   const sum = (f: (x: (typeof perDay)[number]) => number) => perDay.reduce((a, x) => a + f(x), 0);
@@ -157,7 +162,8 @@ export async function healthWeek(userId: string, to = todayKey()) {
       waterDays: perDay.filter((x) => x.water >= (settings?.waterGoal ?? 8)).length,
       sleepNights: perDay.filter((x) => x.slept).length,
       habitsPct: habitsTotal ? Math.round((sum((x) => x.habitsDone) / habitsTotal) * 100) : null,
+      stepsAvg: stepLogs.length ? Math.round(stepLogs.reduce((a, x) => a + x.steps, 0) / stepLogs.length) : null,
     },
-    hasData: medsTotal > 0 || sum((x) => x.water) > 0 || sleep.length > 0 || habits.length > 0,
+    hasData: medsTotal > 0 || sum((x) => x.water) > 0 || sleep.length > 0 || habits.length > 0 || stepLogs.length > 0,
   };
 }

@@ -29,6 +29,8 @@ interface Habit {
   days: string;
   active: boolean;
   doneToday: boolean;
+  stepsGoal: number | null;
+  stepsToday: number | null;
   streak: number;
   last7: { day: string; done: boolean; scheduled: boolean }[];
 }
@@ -43,6 +45,7 @@ function HabitFormModal({ open, onClose, initial }: { open: boolean; onClose: ()
   const [icon, setIcon] = useState('⭐');
   const [time, setTime] = useState('');
   const [days, setDays] = useState('1234567');
+  const [stepsGoal, setStepsGoal] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -52,6 +55,7 @@ function HabitFormModal({ open, onClose, initial }: { open: boolean; onClose: ()
     setIcon(initial?.icon ?? '⭐');
     setTime(initial?.time ?? '');
     setDays(initial?.days ?? '1234567');
+    setStepsGoal(initial?.stepsGoal ? String(initial.stepsGoal) : '');
   }, [open, initial]);
   const names = t('rtDayNames').split(',');
   const suggest = t('habitSuggest').split(',');
@@ -61,7 +65,7 @@ function HabitFormModal({ open, onClose, initial }: { open: boolean; onClose: ()
     setBusy(true);
     setFields({});
     try {
-      const body = { title: title.trim(), icon, time: time || null, days };
+      const body = { title: title.trim(), icon, time: time || null, days, stepsGoal: stepsGoal ? Number(stepsGoal) : null };
       if (initial) await api.patch(`/habits/${initial.id}`, body);
       else await api.post('/habits', body);
       await qc.invalidateQueries({ queryKey: ['habits'] });
@@ -96,7 +100,7 @@ function HabitFormModal({ open, onClose, initial }: { open: boolean; onClose: ()
                 const [ic, ...rest] = s.split(' ');
                 const name = rest.join(' ');
                 return (
-                  <button type="button" key={s} onClick={() => { setTitle(name); setIcon(ic); }}
+                  <button type="button" key={s} onClick={() => { setTitle(name); setIcon(ic); setStepsGoal(/10\s?000/.test(name) ? '10000' : ''); }}
                     className={clsx('rounded-full border px-2.5 py-1 text-xs font-semibold transition', title === name ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-300' : 'border-slate-200 text-slate-500 dark:border-white/10')}>
                     {s}
                   </button>
@@ -114,6 +118,9 @@ function HabitFormModal({ open, onClose, initial }: { open: boolean; onClose: ()
               </button>
             ))}
           </div>
+        </Field>
+        <Field label={`${t('stepsGoal')} (${t('optional')})`} hint={t('stepsGoalHint')}>
+          <Input inputMode="numeric" value={stepsGoal} onChange={(e) => setStepsGoal(e.target.value.replace(/\D/g, ''))} placeholder="10000" />
         </Field>
         <Field label={`${t('habitTime')} (${t('optional')})`} hint={t('habitTimeHint')}>
           <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
@@ -182,6 +189,7 @@ export function HabitsCard() {
               <p className="flex items-center gap-2 text-xs text-slate-500">
                 <span className={clsx('font-bold', h.streak ? 'text-orange-500' : '')}>🔥 {h.streak}</span>
                 {h.time && <span>⏰ {h.time}</span>}
+                {h.stepsGoal && <span className="num">🚶 {(h.stepsToday ?? 0).toLocaleString('ru-RU')} / {h.stepsGoal.toLocaleString('ru-RU')}</span>}
               </p>
               <div className="mt-1 flex gap-1">
                 {h.last7.map((d) => (
@@ -360,6 +368,67 @@ export function HealthReportCard() {
           })}
         </div>
         <p className="text-xs text-slate-500">{t('hrLegend')}</p>
+      </div>
+    </Card>
+  );
+}
+
+/* ------------------------------ 📱 Қадамҳо аз iPhone ------------------------------ */
+
+export function StepsCard() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['steps-key'], queryFn: () => api.get<{ hasKey: boolean; stepsToday: number | null }>('/integrations/steps-key') });
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const make = async () => {
+    setBusy(true);
+    try {
+      const r = await api.post<{ key: string; url: string }>('/integrations/steps-key');
+      setUrl(r.url);
+      q.refetch();
+    } catch (e) {
+      toast(errText(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async () => {
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(t('stepsCopied'));
+    } catch {
+      toast(url);
+    }
+  };
+  const steps = t('stepsHow').split('|');
+  return (
+    <Card>
+      <CardHeader title={t('stepsTitle')} subtitle={t('stepsSubtitle')} icon={<span className="text-base">🚶</span>} />
+      <div className="space-y-3 p-5" id="steps">
+        {q.data?.stepsToday != null && (
+          <p className="num text-2xl font-extrabold">🚶 {q.data.stepsToday.toLocaleString('ru-RU')} <span className="text-sm font-semibold text-slate-500">{t('stepsTodayLabel')}</span></p>
+        )}
+        {url ? (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">{t('stepsKeyOnce')}</p>
+            <div className="break-all rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 font-mono text-xs dark:border-white/15 dark:bg-white/[0.03]" data-testid="steps-url">{url}</div>
+            <Button onClick={copy} className="w-full justify-center">{t('stepsCopy')}</Button>
+          </div>
+        ) : (
+          <Button variant={q.data?.hasKey ? 'secondary' : 'primary'} loading={busy} onClick={make} className="w-full justify-center">
+            {q.data?.hasKey ? t('stepsNewKey') : t('stepsMakeKey')}
+          </Button>
+        )}
+        <ol className="space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+          {steps.map((x, i) => (
+            <li key={i} className="flex gap-2">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand-500 text-[11px] font-bold text-white">{i + 1}</span>
+              <span dangerouslySetInnerHTML={{ __html: x }} />
+            </li>
+          ))}
+        </ol>
       </div>
     </Card>
   );

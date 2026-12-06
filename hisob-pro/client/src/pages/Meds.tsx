@@ -17,7 +17,7 @@ import { Field, Input } from '../components/ui/Field';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { HealthCard } from '../components/Life';
-import { HabitsCard, HealthReportCard } from '../components/Wellbeing';
+import { HabitsCard, HealthReportCard, StepsCard } from '../components/Wellbeing';
 
 export interface Medicine {
   id: string;
@@ -357,6 +357,7 @@ export default function MedsPage() {
       <TelegramHint />
       <HealthCard />
       <HabitsCard />
+      <StepsCard />
       <HealthReportCard />
       <Card>
         <CardHeader

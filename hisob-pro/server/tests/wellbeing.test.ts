@@ -93,6 +93,36 @@ describe.skipIf(!hasDb)('одатҳо, харид ва ҳисоботи сало
     expect(last()).toContain('✅ 🏃 Варзиш');
   });
 
+  it('қадамҳо аз iPhone («Команды») → одати «10 000 қадам» худкор', async () => {
+    const h = (await A.post('/api/habits').send({ title: '10 000 қадам', icon: '🚶', stepsGoal: 10000 }).expect(201)).body.habit;
+    expect(h.stepsGoal).toBe(10000);
+    await request(app).get('/api/integrations/steps?key=wrongwrongwrong&steps=5').expect(401);
+    await request(app).post('/api/integrations/steps-key').expect(401); // бе воридшавӣ
+    const { key, url } = (await A.post('/api/integrations/steps-key').expect(200)).body;
+    expect(url).toContain(`/api/integrations/steps?key=${key}&steps=`);
+    sent.length = 0;
+    let r = await request(app).get(`/api/integrations/steps?key=${key}&steps=7 532`).expect(200);
+    expect(r.text).toBe('OK: 7532 қадам');
+    expect((await A.get('/api/habits')).body.habits.find((x: { id: string }) => x.id === h.id)).toMatchObject({ stepsToday: 7532, doneToday: false });
+    // POST JSON аз «Команды», қимати камтар — нигоҳ дошта намешавад
+    r = await request(app).post('/api/integrations/steps').send({ key, steps: 5000 }).expect(200);
+    expect(r.text).toBe('OK: 7532 қадам');
+    r = await request(app).get(`/api/integrations/steps?key=${key}&steps=10250`).expect(200);
+    expect(r.text).toContain('✅ 10 000 қадам');
+    expect(last()).toContain('қадам!</b> «10 000 қадам» худкор иҷро шуд');
+    const after = (await A.get('/api/habits')).body.habits.find((x: { id: string }) => x.id === h.id);
+    expect(after).toMatchObject({ doneToday: true, stepsToday: 10250, streak: 1 });
+    // бори дуюм паём нест
+    const n = sent.length;
+    await request(app).get(`/api/integrations/steps?key=${key}&steps=12000`).expect(200);
+    expect(sent.length).toBe(n);
+    expect((await A.get('/api/health-report')).body.totals.stepsAvg).toBe(12000);
+    // калиди нав → кӯҳна кор намекунад
+    await A.post('/api/integrations/steps-key').expect(200);
+    await request(app).get(`/api/integrations/steps?key=${key}&steps=1`).expect(401);
+    await A.delete(`/api/habits/${h.id}`).expect(200);
+  });
+
   it('рӯйхати харид: сайт ва бот → хароҷот', async () => {
     let s = (await A.post('/api/shop').send({ text: 'нон, шир' }).expect(201)).body;
     expect(s.open.map((i: { name: string }) => i.name)).toEqual(['нон', 'шир']);

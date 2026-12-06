@@ -99,6 +99,8 @@ model User {
   habitLogs     HabitLog[]
   shopItems     ShopItem[]
   sleepLogs     SleepLog[]
+  stepLogs      StepLog[]
+  stepsKeyHash  String?   @unique // калиди шахсӣ барои «Команды» (iPhone) — танҳо hash
 }
 
 model Session {
@@ -569,6 +571,7 @@ model Habit {
   title     String
   icon      String   @default("⭐")
   time      String?  // 'HH:mm' — вақти пурсидан (ихтиёрӣ)
+  stepsGoal Int?     // агар қадамҳо (аз iPhone) ба ин расад — одат худкор иҷро мешавад
   days      String   @default("1234567")
   active    Boolean  @default(true)
   lastRemindDay String?
@@ -615,6 +618,18 @@ model SleepLog {
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   day    String
   at     DateTime @default(now())
+
+  @@unique([userId, day])
+}
+
+/// Қадамҳои рӯз аз iPhone (Apple Health → «Команды»)
+model StepLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       String
+  steps     Int
+  updatedAt DateTime @updatedAt
 
   @@unique([userId, day])
 }
