@@ -109,6 +109,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'ruzho', description: 'Таваллуд ва тӯйҳо / Важные даты' },
       { command: 'ob', description: 'Об +1 стакан / Вода' },
       { command: 'odat', description: 'Одатҳо / Привычки' },
+      { command: 'qadam', description: 'Қадамҳо: /qadam 7532 / Шаги' },
       { command: 'list', description: 'Рӯйхати харид / Покупки' },
       { command: 'advice', description: 'Маслиҳати моҳ / Совет' },
       { command: 'help', description: 'Кӯмак / Помощь' },
@@ -1490,6 +1491,15 @@ export async function handleUpdate(update: TgUpdate) {
       await send(chatId, t.resetBotCode(code, RESET_CODE_TTL_MIN, logins));
       if (!u.phone) await send(chatId, t.askPhone, { reply_markup: phoneKeyboard(lang) });
       return;
+    }
+    case 'qadam':
+    case 'steps': {
+      const n = Math.round(Number(args.join('').replace(/[\s,]/g, '')));
+      if (!args.length || !Number.isFinite(n) || n < 0 || n > 200_000) return send(chatId, t.stepsAsk);
+      const u = await prisma.user.findUniqueOrThrow({ where: { id: link.userId }, select: { language: true } });
+      const { recordSteps } = await import('../../routes/integrations.js');
+      const r = await recordSteps(link.userId, u.language, n);
+      return send(chatId, r.done.length ? t.stepsSavedDone(r.value) : t.stepsSaved(r.value));
     }
     case 'odat':
     case 'habits': {

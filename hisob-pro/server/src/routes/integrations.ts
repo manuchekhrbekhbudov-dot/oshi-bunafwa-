@@ -16,6 +16,36 @@ import { markHabit } from '../services/wellbeing.js';
 import { send, telegramEnabled } from '../services/telegram/transport.js';
 import { T } from '../services/telegram/insights.js';
 
+/** Қадамҳоро сабт мекунад (қимати калонтари рӯз) ва одатҳои қадамро худкор иҷро мекунад */
+export async function recordSteps(userId: string, language: string, steps: number) {
+  const user = { id: userId, language };
+  const day = todayKey();
+  const prev = await prisma.stepLog.findUnique({ where: { userId_day: { userId: user.id, day } } });
+  // Қадамҳо дар давоми рӯз танҳо зиёд мешаванд — қимати калонтар нигоҳ дошта мешавад
+  const value = Math.max(steps, prev?.steps ?? 0);
+  await prisma.stepLog.upsert({ where: { userId_day: { userId: user.id, day } }, create: { userId: user.id, day, steps: value }, update: { steps: value } });
+
+  // Одатҳо бо мақсади қадам → худкор «иҷро шуд»
+  const habits = await prisma.habit.findMany({ where: { userId: user.id, active: true, stepsGoal: { not: null } } });
+  const done: string[] = [];
+  for (const h of habits) {
+    if (value < (h.stepsGoal ?? Infinity)) continue;
+    const already = await prisma.habitLog.findUnique({ where: { habitId_day: { habitId: h.id, day } } });
+    if (already) continue;
+    const r = await markHabit(user.id, h.id, true, day);
+    if (!r) continue;
+    done.push(h.title);
+    if (telegramEnabled()) {
+      const link = await prisma.telegramLink.findUnique({ where: { userId: user.id } });
+      if (link) {
+        const t = T[user.language === 'ru' ? 'ru' : 'tg'];
+        await send(link.chatId, t.stepsGoalDone(h.icon, h.title, value, r.streak)).catch(() => undefined);
+      }
+    }
+  }
+  return { value, done };
+}
+
 const router = Router();
 const publicUrl = () => (process.env.RENDER_EXTERNAL_URL || config.appUrl).replace(/\/$/, '');
 
@@ -74,30 +104,7 @@ const receive = asyncHandler(async (req, res) => {
   );
   const user = await prisma.user.findUnique({ where: { stepsKeyHash: hashToken(`steps:${key}`) }, select: { id: true, language: true } });
   if (!user) return res.status(401).type('text/plain').send('Калид нодуруст / Invalid key');
-  const day = todayKey();
-  const prev = await prisma.stepLog.findUnique({ where: { userId_day: { userId: user.id, day } } });
-  // Қадамҳо дар давоми рӯз танҳо зиёд мешаванд — қимати калонтар нигоҳ дошта мешавад
-  const value = Math.max(steps, prev?.steps ?? 0);
-  await prisma.stepLog.upsert({ where: { userId_day: { userId: user.id, day } }, create: { userId: user.id, day, steps: value }, update: { steps: value } });
-
-  // Одатҳо бо мақсади қадам → худкор «иҷро шуд»
-  const habits = await prisma.habit.findMany({ where: { userId: user.id, active: true, stepsGoal: { not: null } } });
-  const done: string[] = [];
-  for (const h of habits) {
-    if (value < (h.stepsGoal ?? Infinity)) continue;
-    const already = await prisma.habitLog.findUnique({ where: { habitId_day: { habitId: h.id, day } } });
-    if (already) continue;
-    const r = await markHabit(user.id, h.id, true, day);
-    if (!r) continue;
-    done.push(h.title);
-    if (telegramEnabled()) {
-      const link = await prisma.telegramLink.findUnique({ where: { userId: user.id } });
-      if (link) {
-        const t = T[user.language === 'ru' ? 'ru' : 'tg'];
-        await send(link.chatId, t.stepsGoalDone(h.icon, h.title, value, r.streak)).catch(() => undefined);
-      }
-    }
-  }
+  const { value, done } = await recordSteps(user.id, user.language, steps);
   res.type('text/plain').send(`OK: ${value} қадам${done.length ? ` ✅ ${done.join(', ')}` : ''}`);
 });
 

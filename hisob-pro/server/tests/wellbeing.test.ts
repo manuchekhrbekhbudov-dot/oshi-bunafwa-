@@ -120,6 +120,11 @@ describe.skipIf(!hasDb)('одатҳо, харид ва ҳисоботи сало
     // калиди нав → кӯҳна кор намекунад
     await A.post('/api/integrations/steps-key').expect(200);
     await request(app).get(`/api/integrations/steps?key=${key}&steps=1`).expect(401);
+    // бот: /qadam
+    await say('/qadam');
+    expect(last()).toContain('/qadam 7532');
+    await say('/qadam 13 000');
+    expect(last()).toMatch(/13\s000/);
     await A.delete(`/api/habits/${h.id}`).expect(200);
   });
 
