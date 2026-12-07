@@ -51,10 +51,10 @@ function CurrencySelect({ value, onChange, base }: { value: string; onChange: (v
 function SummaryCards({ s, labels, extra }: { s: Summary; labels: [string, string, string]; extra: { label: string; value: string; icon: typeof Hash }[] }) {
   const c = s.viewCurrency;
   const items = [
-    { label: labels[0], node: <Money value={s.income} currency={c} />, icon: TrendingUp, tone: 'text-emerald-500 bg-emerald-500/10' },
-    { label: labels[1], node: <Money value={s.expense} currency={c} />, icon: TrendingDown, tone: 'text-rose-500 bg-rose-500/10' },
-    { label: labels[2], node: <Money value={s.net} currency={c} sign colored />, icon: Scale, tone: 'text-brand-500 bg-brand-500/10' },
-    ...extra.map((e) => ({ label: e.label, node: <span className="num">{e.value}</span>, icon: e.icon, tone: 'text-blue-500 bg-blue-500/10' })),
+    { label: labels[0], node: <Money value={s.income} currency={c} />, icon: TrendingUp, tone: 'gem gem-green' },
+    { label: labels[1], node: <Money value={s.expense} currency={c} />, icon: TrendingDown, tone: 'gem gem-red' },
+    { label: labels[2], node: <Money value={s.net} currency={c} sign colored />, icon: Scale, tone: 'gem gem-violet' },
+    ...extra.map((e) => ({ label: e.label, node: <span className="num">{e.value}</span>, icon: e.icon, tone: 'gem gem-blue' })),
   ];
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -65,7 +65,7 @@ function SummaryCards({ s, labels, extra }: { s: Summary; labels: [string, strin
           </span>
           <div className="min-w-0">
             <p className="text-xs text-slate-500">{x.label}</p>
-            <p className="truncate text-xl font-extrabold">{x.node}</p>
+            <p className="num-hero truncate text-xl font-extrabold">{x.node}</p>
           </div>
         </div>
       ))}

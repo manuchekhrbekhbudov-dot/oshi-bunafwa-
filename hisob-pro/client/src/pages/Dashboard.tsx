@@ -84,7 +84,7 @@ function StatCard({
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
           <p
             className={clsx(
-              'num mt-2 break-words font-extrabold leading-tight tracking-tight',
+              'num num-hero mt-2 break-words font-extrabold leading-tight tracking-tight',
               big ? 'text-3xl sm:text-4xl' : 'text-lg sm:text-xl xl:text-lg 2xl:text-2xl',
               isNegative(value) && 'text-rose-500',
             )}
@@ -93,7 +93,7 @@ function StatCard({
           </p>
           {sub && <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
         </div>
-        <span className={clsx('hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br sm:grid', tones[tone])}>
+        <span className={clsx('gem hidden h-10 w-10 shrink-0 place-items-center rounded-xl sm:grid', `gem-${tone}`)}>
           <Icon className="h-5 w-5" />
         </span>
       </div>

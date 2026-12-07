@@ -112,9 +112,9 @@ export default function KindPage({ kind }: { kind: 'INCOME' | 'EXPENSE' }) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         {[
-          { l: isIncome ? t('incomeTotal') : t('expenseTotal'), v: formatMoney(total, base), i: isIncome ? TrendingUp : TrendingDown, c: isIncome ? 'text-emerald-500 bg-emerald-500/10' : 'text-rose-500 bg-rose-500/10' },
-          { l: t('countOps'), v: String(count), i: Hash, c: 'text-blue-500 bg-blue-500/10' },
-          { l: t('average'), v: formatMoney(avg, base), i: Sigma, c: 'text-brand-500 bg-brand-500/10' },
+          { l: isIncome ? t('incomeTotal') : t('expenseTotal'), v: formatMoney(total, base), i: isIncome ? TrendingUp : TrendingDown, c: isIncome ? 'gem gem-green' : 'gem gem-red' },
+          { l: t('countOps'), v: String(count), i: Hash, c: 'gem gem-blue' },
+          { l: t('average'), v: formatMoney(avg, base), i: Sigma, c: 'gem gem-violet' },
         ].map((x, i) =>
           report.isLoading ? (
             <Skeleton key={i} className={i === 0 ? 'col-span-2 h-24 sm:col-span-1' : 'h-24'} />
@@ -129,7 +129,7 @@ export default function KindPage({ kind }: { kind: 'INCOME' | 'EXPENSE' }) {
               </span>
               <div className="min-w-0">
                 <p className="text-xs text-slate-500">{x.l}</p>
-                <p className="num break-words text-lg font-extrabold leading-tight sm:text-xl">{x.v}</p>
+                <p className="num num-hero break-words text-lg font-extrabold leading-tight sm:text-xl">{x.v}</p>
               </div>
             </div>
           ),

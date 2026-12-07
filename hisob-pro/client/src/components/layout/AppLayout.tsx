@@ -262,6 +262,7 @@ function BottomNav() {
               {isActive && <span className="nav-pill" aria-hidden />}
               <i.icon className={clsx('relative h-5 w-5 transition', isActive && 'nav-pop drop-shadow-[0_0_8px_rgba(139,92,246,.7)]')} />
               <span className="relative max-w-full truncate px-1">{t(i.key)}</span>
+              {isActive && <span className="nav-dot" aria-hidden />}
             </>
           )}
         </NavLink>

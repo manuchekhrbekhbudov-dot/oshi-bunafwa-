@@ -527,3 +527,40 @@ li.tx-row:hover { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) {
   .icon-tile::after, .empty-tile, .page-accent, .seg-on, .logo-tile, .logo-tile::before, li.tx-row { animation: none !important; }
 }
+
+/* ───────── Даври 5: гавҳарҳо, рақамҳои дурахшон, нуқтаи dock ───────── */
+.gem { position: relative; color: #fff; isolation: isolate; overflow: hidden;
+  background: linear-gradient(140deg, var(--g1), var(--g2));
+  box-shadow: 0 8px 20px -8px var(--g1), inset 0 1px 0 rgba(255,255,255,.4), inset 0 -2px 6px rgba(0,0,0,.18);
+  transition: transform .4s cubic-bezier(.34,1.56,.64,1); }
+.gem::before { content: ''; position: absolute; inset: 0 0 50% 0; border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255,255,255,.35), transparent); pointer-events: none; }
+.gem::after { content: ''; position: absolute; top: -50%; left: -60%; width: 40%; height: 200%; transform: rotate(25deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: gem-glint 4.5s ease-in-out infinite; }
+.gem svg { position: relative; z-index: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+.card:hover .gem { transform: scale(1.08) rotate(-5deg); }
+.gem-green { --g1: #10b981; --g2: #14b8a6; }
+.gem-red { --g1: #f43f5e; --g2: #fb923c; }
+.gem-violet { --g1: #8b5cf6; --g2: #d946ef; }
+.gem-blue { --g1: #3b82f6; --g2: #22d3ee; }
+@keyframes gem-glint { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+
+.num-hero { animation: num-pop .7s cubic-bezier(.34,1.56,.64,1) backwards; animation-delay: .15s; }
+.dark .num-hero { text-shadow: 0 0 22px rgba(167, 139, 250, .45); }
+@keyframes num-pop { from { opacity: 0; transform: translateY(6px) scale(.94); filter: blur(4px); } }
+
+/* Кортҳо ҳангоми пайдоиш як бор медурахшанд */
+.page-enter .card::before { animation: card-sweep 1.4s .2s ease-out backwards; }
+@keyframes card-sweep { from { background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.14) 50%, transparent 65%) -100% 0 / 200% 100% no-repeat; opacity: 1; } }
+.page-enter { animation-name: page-enter-blur; }
+@keyframes page-enter-blur { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* Нуқтаи фаъол дар dock */
+.nav-dot { position: absolute; bottom: 2px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 9999px;
+  background: linear-gradient(135deg, #a78bfa, #f472b6); box-shadow: 0 0 8px #e879f9, 0 0 16px #a78bfa; animation: dot-in .45s cubic-bezier(.34,1.56,.64,1); }
+@keyframes dot-in { from { transform: scale(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gem::after, .num-hero, .page-enter .card::before, .nav-dot { animation: none !important; }
+  .page-enter { animation-name: page-enter; }
+}
