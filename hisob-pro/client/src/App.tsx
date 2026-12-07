@@ -45,6 +45,7 @@ const Meds = lazy(() => import('./pages/Meds'));
 const Today = lazy(() => import('./pages/Today'));
 const Awards = lazy(() => import('./pages/Awards'));
 const CalendarPage = lazy(() => import('./pages/Calendar'));
+const YearReview = lazy(() => import('./pages/YearReview'));
 const Debts = lazy(() => import('./pages/Debts'));
 const Reports = lazy(() => import('./pages/Reports'));
 const Settings = lazy(() => import('./pages/Settings'));
@@ -87,6 +88,7 @@ export default function App() {
           <Route path="today" element={<Today />} />
           <Route path="awards" element={<Awards />} />
           <Route path="calendar" element={<CalendarPage />} />
+          <Route path="year" element={<YearReview />} />
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />

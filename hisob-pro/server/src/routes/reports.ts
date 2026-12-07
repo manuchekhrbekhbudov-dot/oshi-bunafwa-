@@ -5,7 +5,7 @@ import { asyncHandler, parse, uid } from '../lib/http.js';
 import { badRequest } from '../lib/errors.js';
 import { currencySchema, daySchema } from '../lib/validators.js';
 import { daysBetween, todayKey } from '../lib/dates.js';
-import { calendarMonth, dailyReport, dashboard, periodReport } from '../services/reports.js';
+import { calendarMonth, yearReview, dailyReport, dashboard, periodReport } from '../services/reports.js';
 import { exportReport, exportTransactions, type ExportFormat } from '../services/export.js';
 import { buildWhere, listQuerySchema, orderBy } from './transactions.js';
 import { serializeTx, txInclude } from '../services/serialize.js';
@@ -37,6 +37,15 @@ router.get(
   asyncHandler(async (req, res) => {
     const q = parse(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional() }), req.query);
     res.json(await calendarMonth(uid(req), q.month ?? todayKey().slice(0, 7)));
+  }),
+);
+
+router.get(
+  '/year',
+  asyncHandler(async (req, res) => {
+    const cur = Number(todayKey().slice(0, 4));
+    const q = parse(z.object({ year: z.coerce.number().int().min(2000).max(cur).optional() }), req.query);
+    res.json(await yearReview(uid(req), q.year ?? cur));
   }),
 );
 

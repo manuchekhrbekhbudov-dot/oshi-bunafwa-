@@ -122,4 +122,38 @@ describe.skipIf(!hasDb)('нақшаи сарф ва тақвим (integration)',
     expect(c.maxExpense).toBe('100');
     await A.get('/api/reports/calendar?month=2027-13').expect(400);
   });
+  it('/sol — натиҷаи сол дар бот', async () => {
+    await say('/sol');
+    expect(last()).toContain('дар як нигоҳ');
+    expect(last()).toContain('Унвони ту');
+  });
+});
+
+describe.skipIf(!hasDb)('🎆 сол дар як нигоҳ', () => {
+  it('/reports/year', async () => {
+    const { createApp } = await import('../src/app.js');
+    const { prisma } = await import('../src/lib/prisma.js');
+    await prisma.$executeRawUnsafe('TRUNCATE "User", "Session", "Account", "Category", "Transaction" CASCADE');
+    const A = request.agent(createApp());
+    await A.post('/api/auth/register').send({ name: 'Сол', email: 'year@test.tj', password: 'parol1234' }).expect(201);
+    const acc = (await A.get('/api/accounts')).body.accounts[0].id;
+    const exp = (await A.get('/api/categories?kind=EXPENSE')).body.categories[0].id;
+    const inc = (await A.get('/api/categories?kind=INCOME')).body.categories[0].id;
+    const y = Number(todayKey().slice(0, 4)) - 1;
+    const tx = (type: string, amount: string, categoryId: string, d: string, note?: string) =>
+      A.post('/api/transactions').send({ type, amount, currency: 'TJS', accountId: acc, categoryId, occurredAt: `${y}-${d}T12:00`, note }).expect(201);
+    await tx('INCOME', '5000', inc, '01-05');
+    await tx('EXPENSE', '300', exp, '01-05');
+    await tx('EXPENSE', '1200', exp, '03-10', 'Телефон');
+    await tx('EXPENSE', '100', exp, '03-11');
+    const r = (await A.get(`/api/reports/year?year=${y}`).expect(200)).body;
+    expect(r).toMatchObject({ year: y, isComplete: true, txCount: 4, activeDays: 3, longestStreak: 2, savingsRate: 68, persona: 'master' });
+    expect(r.summary.expense).toBe('1600.00');
+    expect(r.biggest).toMatchObject({ amount: '1200.00', note: 'Телефон', day: `${y}-03-10` });
+    expect(r.maxMonth).toMatchObject({ month: `${y}-03`, expense: '1300.00' });
+    expect(r.topDay).toMatchObject({ day: `${y}-03-10` });
+    expect(r.months).toHaveLength(12);
+    expect(r.noSpendDays).toBe(r.daysPassed - 3);
+    await A.get(`/api/reports/year?year=${y + 5}`).expect(400);
+  });
 });

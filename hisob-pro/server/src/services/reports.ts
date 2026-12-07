@@ -10,7 +10,7 @@ import {
   todayKey,
   weekStart,
 } from '../lib/dates.js';
-import type { CurrencyCode } from '../lib/money.js';
+import { convert, type CurrencyCode } from '../lib/money.js';
 import { accountBalances, loadLedgerRows } from './ledger.js';
 import { getUserContext } from './context.js';
 import {
@@ -198,5 +198,91 @@ export async function calendarMonth(userId: string, month: string) {
     avgExpense: pastDays.length ? (Number(summary.expense) / pastDays.length).toFixed(2) : '0.00',
     noSpendDays: pastDays.filter((k) => Number(series.find((p) => p.key === k)!.expense) === 0).length,
     spendDays: spendDays.length,
+  };
+}
+
+/* ------------------------- 🎆 «Сол дар як нигоҳ» ------------------------- */
+
+export async function yearReview(userId: string, year: number) {
+  const ctx = await getUserContext(userId);
+  const view: ViewOptions = { base: ctx.base, rates: ctx.rates };
+  const first = `${year}-01-01`;
+  const last = `${year}-12-31`;
+  const today = todayKey();
+  const rows = await loadLedgerRows(userId, startOfDayTz(first), endOfDayExclusiveTz(last));
+  const summary = summarize(rows, view);
+  const dayKeys = daysBetween(first, last);
+  const days = buildSeries(rows, dayKeys, 'day', view);
+  const months = buildSeries(rows, monthsBetween(`${year}-01`, `${year}-12`), 'month', view);
+  const pastDays = dayKeys.filter((k) => k <= today);
+
+  // рӯзҳое, ки ягон сабт буд (силсилаи дарозтарин)
+  const active = new Set<string>();
+  for (const r of rows) if (r.type === 'EXPENSE' || r.type === 'INCOME') active.add(bucketKeyDay(r.occurredAt));
+  let streak = 0;
+  let run = 0;
+  for (const k of pastDays) {
+    run = active.has(k) ? run + 1 : 0;
+    streak = Math.max(streak, run);
+  }
+  const expenseOf = (k: string) => Number(days.find((p) => p.key === k)?.expense ?? 0);
+  const topDay = days.reduce((a, b) => (Number(b.expense) > Number(a.expense) ? b : a), days[0]!);
+  const spentMonths = months.filter((m) => Number(m.expense) > 0);
+  const maxMonth = spentMonths.reduce<(typeof months)[number] | null>((a, b) => (!a || Number(b.expense) > Number(a.expense) ? b : a), null);
+  // моҳи ҷорӣ ҳанӯз тамом нашудааст — онро «сарфакор» намешуморем
+  const minMonth = spentMonths.filter((m) => m.key < today.slice(0, 7)).reduce<(typeof months)[number] | null>((a, b) => (!a || Number(b.expense) < Number(a.expense) ? b : a), null);
+
+  // хариди калонтарин
+  const bigCandidates = await prisma.transaction.findMany({
+    where: { userId, type: 'EXPENSE', occurredAt: { gte: startOfDayTz(first), lt: endOfDayExclusiveTz(last) } },
+    orderBy: { amount: 'desc' },
+    take: 25,
+    select: { amount: true, currency: true, occurredAt: true, note: true, category: { select: { name: true, color: true } } },
+  });
+  let biggest: { amount: string; note: string | null; category: string | null; color: string | null; day: string } | null = null;
+  let bigVal = -1;
+  for (const t of bigCandidates) {
+    const v = convert(t.amount, t.currency, ctx.base, ctx.rates);
+    if (v && v.toNumber() > bigVal) {
+      bigVal = v.toNumber();
+      biggest = { amount: v.toFixed(2), note: t.note, category: t.category?.name ?? null, color: t.category?.color ?? null, day: bucketKeyDay(t.occurredAt) };
+    }
+  }
+
+  const [steps, water, habits, medals, photos] = await Promise.all([
+    prisma.stepLog.aggregate({ where: { userId, day: { gte: first, lte: last } }, _sum: { steps: true } }),
+    prisma.waterLog.aggregate({ where: { userId, day: { gte: first, lte: last } }, _sum: { count: true } }),
+    prisma.habitLog.count({ where: { userId, done: true, day: { gte: first, lte: last } } }),
+    prisma.achievement.count({ where: { userId, unlockedAt: { gte: startOfDayTz(first), lt: endOfDayExclusiveTz(last) } } }),
+    prisma.transaction.count({ where: { userId, photo: { isNot: null }, occurredAt: { gte: startOfDayTz(first), lt: endOfDayExclusiveTz(last) } } }),
+  ]);
+
+  const income = Number(summary.income);
+  const net = Number(summary.net);
+  const savingsRate = income > 0 ? Math.round((net / income) * 100) : null;
+  const persona =
+    savingsRate === null ? 'starter' : savingsRate >= 30 ? 'master' : savingsRate >= 10 ? 'saver' : savingsRate >= 0 ? 'balanced' : 'spender';
+
+  return {
+    year,
+    base: ctx.base,
+    isComplete: today > last,
+    summary,
+    txCount: summary.incomeCount + summary.expenseCount,
+    activeDays: active.size,
+    longestStreak: streak,
+    noSpendDays: pastDays.filter((k) => expenseOf(k) === 0).length,
+    daysPassed: pastDays.length,
+    avgDaily: pastDays.length ? (Number(summary.expense) / pastDays.length).toFixed(2) : '0.00',
+    savingsRate,
+    persona,
+    months: months.map((m) => ({ month: m.key, income: m.income, expense: m.expense })),
+    maxMonth: maxMonth ? { month: maxMonth.key, expense: maxMonth.expense } : null,
+    minMonth: minMonth ? { month: minMonth.key, expense: minMonth.expense } : null,
+    topDay: topDay && Number(topDay.expense) > 0 ? { day: topDay.key, expense: topDay.expense } : null,
+    topCategories: categoryBreakdown(rows, 'EXPENSE', view).slice(0, 5),
+    topIncome: categoryBreakdown(rows, 'INCOME', view).slice(0, 3),
+    biggest,
+    life: { steps: steps._sum.steps ?? 0, water: water._sum.count ?? 0, habits, medals, photos },
   };
 }

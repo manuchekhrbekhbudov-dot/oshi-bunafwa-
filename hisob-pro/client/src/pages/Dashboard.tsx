@@ -1,3 +1,4 @@
+import { YearBanner } from '../components/YearBanner';
 import { RoutinesPrompt, useRoutines } from '../components/Routines';
 import { MedsDailyPrompt } from './Meds';
 import { useQuery as useQ, useQueryClient as useQC } from '@tanstack/react-query';
@@ -140,6 +141,7 @@ export default function DashboardPage() {
       <RoutinesPrompt />
       <DailyMedsPrompt />
       {d && d.todaySummary.incomeCount + d.todaySummary.expenseCount === 0 && <EmptyDayCard onAdd={() => quick('EXPENSE')} />}
+      <YearBanner />
       <SpendPlanCard />
       <PlansWidget />
       <MissingRatesNote currencies={missing} />

@@ -234,3 +234,24 @@ html:not(.dark) .btn-secondary .ripple, html:not(.dark) .btn-ghost .ripple { bac
 @keyframes lock-badge { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
 .lock-badge { animation: lock-badge 3s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pin-shake, .lock-badge { animation: none; } }
+
+/* 🎆 Сол дар як нигоҳ */
+@keyframes yr-up { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes yr-pop { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes yr-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes yr-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes yr-progress { from { width: 0; } to { width: 100%; } }
+@keyframes yr-float { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-10px) rotate(3deg); } }
+@keyframes yr-blob { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(40px,30px) scale(1.15); } }
+@keyframes yr-ring { from { stroke-dashoffset: 264; } }
+.yr-up { animation: yr-up .7s cubic-bezier(.2,.8,.2,1) both; }
+.yr-pop { animation: yr-pop .75s cubic-bezier(.2,1.4,.4,1) both; }
+.yr-grow { transform-origin: bottom; animation: yr-grow .8s cubic-bezier(.2,.8,.2,1) both; }
+.yr-bar { transform-origin: left; animation: yr-bar 1s cubic-bezier(.2,.8,.2,1) both; }
+.yr-progress { animation: yr-progress linear forwards; }
+.yr-float { animation: yr-float 3.2s ease-in-out infinite; display: inline-block; }
+.yr-blob { animation: yr-blob 12s ease-in-out infinite; }
+.yr-ring { animation: yr-ring 1.6s .4s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .yr-up, .yr-pop, .yr-grow, .yr-bar, .yr-float, .yr-blob, .yr-ring { animation: none !important; }
+}

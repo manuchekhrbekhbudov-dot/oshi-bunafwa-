@@ -108,6 +108,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'code', description: 'Коди пароли нав / Код для пароля' },
       { command: 'goal', description: 'Мақсадҳои пасандоз / Цели накоплений' },
       { command: 'pul', description: 'Имрӯз чанд сарф кунам? / Сколько можно потратить' },
+      { command: 'sol', description: 'Сол дар як нигоҳ / Итоги года' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
       { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
       { command: 'ruzho', description: 'Таваллуд ва тӯйҳо / Важные даты' },
@@ -1610,6 +1611,31 @@ export async function handleUpdate(update: TgUpdate) {
     case 'meds': {
       const m = await medsMessage(link.userId, lang);
       return send(chatId, m.text, m.markup ? { reply_markup: m.markup } : {});
+    }
+    case 'sol':
+    case 'year': {
+      const { yearReview } = await import('../reports.js');
+      const now = Number(todayKey().slice(0, 4));
+      const y = Number(args[0]) >= 2000 && Number(args[0]) <= now ? Number(args[0]) : new Date().getMonth() === 0 ? now - 1 : now;
+      const r = await yearReview(link.userId, y);
+      const ru = lang === 'ru';
+      const P = { master: ru ? '🏆 Мастер накоплений' : '🏆 Устоди пасандоз', saver: ru ? '💎 Мудрый экономист' : '💎 Сарфакори доно', balanced: ru ? '⚖️ Хранитель баланса' : '⚖️ Мувозинатнигоҳдор', spender: ru ? '🔥 Яркая жизнь' : '🔥 Ҳаёти пурҷӯш', starter: ru ? '🌱 Начало пути' : '🌱 Оғози роҳ' }[r.persona];
+      const m = (v: string) => `${Number(v).toLocaleString('ru-RU', { maximumFractionDigits: 0 })} ${r.base}`;
+      const lines = [
+        ru ? `🎆 <b>${y} год одним взглядом</b>` : `🎆 <b>Соли ${y} дар як нигоҳ</b>`,
+        '',
+        `↗ ${ru ? 'Доход' : 'Даромад'}: <b>${m(r.summary.income)}</b>`,
+        `↘ ${ru ? 'Расходы' : 'Хароҷот'}: <b>${m(r.summary.expense)}</b>`,
+        `${Number(r.summary.net) >= 0 ? '💰' : '⚠️'} ${ru ? 'Итог' : 'Натиҷа'}: <b>${m(r.summary.net)}</b>${r.savingsRate !== null ? ` (${r.savingsRate}%)` : ''}`,
+        r.topCategories[0] ? `🥇 ${ru ? 'Больше всего' : 'Бештар'}: ${esc(r.topCategories[0].name)} — ${m(r.topCategories[0].amount)}` : '',
+        r.biggest ? `🛍 ${ru ? 'Крупнейшая покупка' : 'Хариди калонтарин'}: ${m(r.biggest.amount)}${r.biggest.note ? ` (${esc(r.biggest.note)})` : ''}` : '',
+        `🟢 ${r.noSpendDays} ${ru ? 'дней без расходов' : 'рӯз бе хароҷот'} · 🔥 ${r.longestStreak} ${ru ? 'дней подряд' : 'рӯз пай дар пай'}`,
+        '',
+        `${ru ? 'Твой титул' : 'Унвони ту'}: <b>${P}</b>`,
+      ].filter((x, i, a) => x !== '' || (a[i - 1] ?? '') !== '');
+      const url = `${(process.env.RENDER_EXTERNAL_URL || config.appUrl).replace(/\/$/, '')}/year?year=${y}`;
+      const markup = /^https:\/\//.test(url) ? { reply_markup: { inline_keyboard: [[{ text: ru ? '▶ Смотреть сторис' : '▶ Тамошои сторис', web_app: { url } }]] } } : undefined;
+      return send(chatId, lines.join('\n'), markup);
     }
     case 'pul':
     case 'spend': {
