@@ -326,3 +326,42 @@ html:not(.dark) .btn-secondary .ripple, html:not(.dark) .btn-ghost .ripple { bac
 @media (max-height: 580px) { .lock-screen { --k: 3.2rem; --kf: 1.4rem; --gy: .5rem; --t: 2.1rem; --av: 3.2rem; --gap: .6rem; } }
 .lock-badge-mini { width: calc(var(--av) * .38); height: calc(var(--av) * .38); }
 @media (max-height: 680px) { [data-testid=lock-forgot] { font-size: 11px; } }
+
+/* 🔒 WOW 2 */
+.lock-screen { --px: 0; --py: 0; }
+.lock-orb-a { translate: calc(var(--px) * -60px) calc(var(--py) * -60px); transition: translate .6s ease-out; }
+.lock-orb-b { translate: calc(var(--px) * 70px) calc(var(--py) * 50px); transition: translate .6s ease-out; }
+.lock-orb-c { translate: calc(var(--px) * -40px) calc(var(--py) * 70px); transition: translate .6s ease-out; }
+.lock-stars { translate: calc(var(--px) * 18px) calc(var(--py) * 18px); transition: translate .8s ease-out; }
+.lock-time { background: linear-gradient(100deg, #fff 0%, #fff 35%, #f0abfc 45%, #a5f3fc 52%, #fff 62%, #fff 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; animation: lock-shimmer 6s ease-in-out infinite; text-shadow: none; filter: drop-shadow(0 4px 24px rgba(196,181,253,.35)); }
+@keyframes lock-shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0% 0; } }
+.lock-particles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lock-particles span { position: absolute; bottom: -10px; border-radius: 9999px; opacity: 0; animation-name: lock-float; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes lock-float { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 10% { opacity: .9; } 80% { opacity: .6; } 100% { transform: translate(var(--drift), -105vh) scale(1.1); opacity: 0; } }
+.lock-halo { position: absolute; inset: -22px; border-radius: 9999px; background: radial-gradient(circle, rgba(232,121,249,.45), rgba(139,92,246,.15) 45%, transparent 70%); animation: lock-halo 3s ease-in-out infinite; }
+@keyframes lock-halo { 0%, 100% { transform: scale(.92); opacity: .7; } 50% { transform: scale(1.08); opacity: 1; } }
+.lock-orbit { position: absolute; inset: -16px; border-radius: 9999px; animation: lock-spin 5s linear infinite; pointer-events: none; }
+.lock-orbit i { position: absolute; top: -3px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 9999px; background: #fff; box-shadow: 0 0 10px #fff, 0 0 20px #f0abfc, 0 0 30px #a78bfa; }
+.lock-orbit-2 { inset: -26px; animation-duration: 8s; animation-direction: reverse; }
+.lock-orbit-2 i { width: 5px; height: 5px; background: #a5f3fc; box-shadow: 0 0 10px #a5f3fc, 0 0 22px #22d3ee; }
+.lock-key { animation: lock-key-in .7s cubic-bezier(.2,1.4,.4,1) backwards, lock-key-wave 7s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 45ms + .2s), calc(var(--i, 0) * 120ms + 1.5s); overflow: visible; }
+@keyframes lock-key-in { from { opacity: 0; transform: scale(.4) translateY(20px); } to { opacity: 1; transform: none; } }
+@keyframes lock-key-wave { 0%, 88%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 8px 24px -10px rgba(0,0,0,.6); border-color: rgba(255,255,255,.12); }
+  93% { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 22px rgba(196,181,253,.5); border-color: rgba(240,171,252,.55); } }
+.lock-spark { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 9999px; background: #fde68a; box-shadow: 0 0 8px #f0abfc;
+  animation: lock-spark .5s ease-out forwards; transform: rotate(var(--a)) translateY(0); }
+@keyframes lock-spark { to { transform: rotate(var(--a)) translateY(calc(var(--k) * -.85)); opacity: 0; } }
+.lock-dot.on { animation: lock-dot-pop .35s cubic-bezier(.2,1.8,.4,1); }
+@keyframes lock-dot-pop { 0% { transform: scale(.4); } 100% { transform: scale(1.18); } }
+.lock-flash { position: absolute; left: 50%; top: 32%; width: 40px; height: 40px; margin: -20px; border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,.95), rgba(167,243,208,.6) 35%, transparent 70%); animation: lock-flash .9s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes lock-flash { to { transform: scale(40); opacity: 0; } }
+@property --hole { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.lock-opening { animation: lock-hole .85s .2s cubic-bezier(.7,0,.3,1) forwards; -webkit-mask: radial-gradient(circle at 50% 32%, transparent var(--hole), #000 calc(var(--hole) + 2px)); mask: radial-gradient(circle at 50% 32%, transparent var(--hole), #000 calc(var(--hole) + 2px)); }
+@keyframes lock-hole { to { --hole: 150vmax; } }
+@media (prefers-reduced-motion: reduce) {
+  .lock-particles, .lock-halo, .lock-orbit, .lock-time { animation: none !important; }
+  .lock-key { animation: none !important; }
+}

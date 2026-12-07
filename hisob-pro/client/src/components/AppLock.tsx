@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Delete, Fingerprint, Lock, LockKeyhole, LockKeyholeOpen, ScanFace, ShieldCheck, Trash2 } from 'lucide-react';
 import { dayKey, formatDay } from '../lib/dates';
@@ -76,11 +76,16 @@ function PinPad({ title, subtitle, onComplete, error, busy, extra, hero, success
     return () => window.removeEventListener('keydown', k);
   }, [press, back]);
 
-  const key = (d: string) => (
-    <button key={d} type="button" data-testid={`pin-${d}`} onClick={() => press(d)}
+  const key = (d: string, idx = Number(d === '0' ? 10 : d) - 1) => (
+    <button key={d} type="button" data-testid={`pin-${d}`} onClick={() => press(d)} style={hero ? { ['--i' as string]: idx } : undefined}
       className={clsx('pin-key relative grid place-items-center rounded-full font-light',
         hero ? 'lock-key lock-k text-white' : 'h-16 w-16 bg-slate-900/5 text-2xl font-medium active:scale-90 dark:bg-white/10')}>
-      {hero && pressed === d && <span className="lock-key-ring" />}
+      {hero && pressed === d && (
+        <>
+          <span className="lock-key-ring" />
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <span key={n} className="lock-spark" style={{ ['--a' as string]: `${n * 45 + 20}deg` }} />)}
+        </>
+      )}
       <span className="relative">{d}</span>
     </button>
   );
@@ -102,7 +107,7 @@ function PinPad({ title, subtitle, onComplete, error, busy, extra, hero, success
       </div>
       <div className={clsx('h-5 text-sm', hero ? 'font-medium text-rose-300' : 'text-rose-500')} data-testid="pin-error">{error}</div>
       <div className={clsx('grid grid-cols-3', hero ? 'lock-grid mt-3' : 'mt-3 gap-4')}>
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(key)}
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => key(d))}
         <div className={clsx('grid place-items-center', hero ? 'lock-k' : 'h-16 w-16')}>{extra}</div>
         {key('0')}
         <button type="button" aria-label="⌫" onClick={back}
@@ -135,11 +140,27 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
   const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   const date = formatDay(dayKey(now), lang === 'ru' ? 'ru' : 'tg', true);
   const initial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const particles = useMemo(() => Array.from({ length: 22 }, (_, i) => ({
+    left: Math.random() * 100, size: 2 + Math.random() * 4, dur: 9 + Math.random() * 12, delay: -Math.random() * 20,
+    drift: (Math.random() - 0.5) * 80, hue: ['#c4b5fd', '#f9a8d4', '#fde68a', '#a5f3fc'][i % 4],
+  })), []);
+  // Параллакс: заминаи қулф ба ангушт/муш ва ба хам шудани телефон ҷавоб медиҳад
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const setXY = (x: number, y: number) => { el.style.setProperty('--px', x.toFixed(3)); el.style.setProperty('--py', y.toFixed(3)); };
+    const onMove = (e: PointerEvent) => setXY(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5);
+    const onTilt = (e: DeviceOrientationEvent) => { if (e.gamma != null && e.beta != null) setXY(Math.max(-1, Math.min(1, e.gamma / 30)) / 2, Math.max(-1, Math.min(1, (e.beta - 45) / 30)) / 2); };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('deviceorientation', onTilt);
+    return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('deviceorientation', onTilt); };
+  }, []);
 
   const success = useCallback(() => {
     setOpening(true);
     navigator.vibrate?.(30);
-    setTimeout(onUnlock, 750);
+    onUnlock();
   }, [onUnlock]);
 
   const face = useCallback(async () => {
@@ -177,12 +198,18 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
   };
 
   return (
-    <div className={clsx('lock-screen fixed inset-0 z-[100] flex flex-col items-center overflow-hidden px-6 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1.5rem)] text-white', opening && 'lock-opening')} data-testid="lock-screen">
+    <div ref={rootRef} className={clsx('lock-screen fixed inset-0 z-[100] flex flex-col items-center overflow-hidden px-6 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1.5rem)] text-white', opening && 'lock-opening')} data-testid="lock-screen">
       <div className="lock-orb lock-orb-a" />
       <div className="lock-orb lock-orb-b" />
       <div className="lock-orb lock-orb-c" />
       <div className="lock-stars" />
       <div className="lock-grain" />
+      <div className="lock-particles" aria-hidden>
+        {particles.map((pt, i) => (
+          <span key={i} style={{ left: `${pt.left}%`, width: pt.size, height: pt.size, background: pt.hue, boxShadow: `0 0 ${pt.size * 3}px ${pt.hue}`, animationDuration: `${pt.dur}s`, animationDelay: `${pt.delay}s`, ['--drift' as string]: `${pt.drift}px` }} />
+        ))}
+      </div>
+      {opening && <div className="lock-flash" aria-hidden />}
 
       <div className="relative flex w-full flex-1 flex-col items-center justify-center">
         <div className="lock-in text-center" style={{ animationDelay: '0s' }}>
@@ -191,7 +218,10 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
         </div>
 
         <div className="lock-in lock-avatar-wrap relative" style={{ animationDelay: '.08s' }}>
+          <div className="lock-halo" />
           <div className={clsx('lock-ring', opening && 'ok')} />
+          <span className="lock-orbit" aria-hidden><i /></span>
+          <span className="lock-orbit lock-orbit-2" aria-hidden><i /></span>
           <div className="lock-avatar relative grid place-items-center rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-400 font-bold shadow-2xl shadow-fuchsia-500/40">
             <span className="drop-shadow">{initial}</span>
           </div>
@@ -233,6 +263,7 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
 export function LockGate({ children }: { children: ReactNode }) {
   const q = useLockState();
   const [locked, setLocked] = useState(() => !isUnlocked());
+  const [reveal, setReveal] = useState(false);
   const hiddenAt = useRef<number | null>(null);
 
   useEffect(() => {
@@ -248,10 +279,21 @@ export function LockGate({ children }: { children: ReactNode }) {
 
   if (q.isLoading) return null;
   const state = q.data;
-  if (state?.hasPin && locked) {
-    return <LockScreen state={state} onUnlock={() => { markUnlocked(); setLocked(false); }} />;
+  if (state?.hasPin && (locked || reveal)) {
+    return (
+      <>
+        {!locked && children}
+        <LockScreen state={state} onUnlock={() => {
+          markUnlocked();
+          setLocked(false);
+          setReveal(true);
+          setTimeout(() => setReveal(false), 1150);
+        }} />
+      </>
+    );
   }
-  return <>{children}</>;
+  // ҳамон сохтор (children дар ҷои 0) — то барнома баъд аз аниматсия аз нав сохта нашавад
+  return <>{children}{null}</>;
 }
 
 /* ------------------------------ Settings card ------------------------------ */
