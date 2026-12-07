@@ -149,4 +149,39 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
     await A.delete(`/api/transactions/${txId}`).expect(200);
     expect(await prisma.transactionPhoto.count({ where: { transactionId: txId } })).toBe(0);
   });
+
+  it('🧾 чек: сайт ва Telegram (сурат бе навишта)', async () => {
+    const rc = await import('../src/services/receipt.js');
+    expect((await A.get('/api/receipt').expect(200)).body.enabled).toBe(false);
+    await A.post('/api/receipt/read').send({ data: JPEG.toString('base64') }).expect(503);
+    rc.setReceiptReader(async (_img, mime, cats) => {
+      expect(mime).toBe('image/jpeg');
+      expect(cats).toContain('Хӯрок');
+      return { is_receipt: true, total: 87.5, currency: 'TJS', merchant: 'Ашан', date: '2026-12-01', category: 'хӯрок', items: [{ name: 'Нон', amount: 4 }, { name: 'Шир', amount: 12.5 }] };
+    });
+    try {
+      expect((await A.get('/api/receipt')).body.enabled).toBe(true);
+      const r = (await A.post('/api/receipt/read').send({ data: `data:image/jpeg;base64,${JPEG.toString('base64')}` }).expect(200)).body;
+      expect(r).toMatchObject({ total: '87.50', merchant: 'Ашан', date: '2026-12-01', currency: 'TJS' });
+      expect(r.categoryId).toBeTruthy();
+      await A.post('/api/receipt/read').send({ data: Buffer.from('<html>').toString('base64') }).expect(400);
+      await request(app).post('/api/receipt/read').send({ data: JPEG.toString('base64') }).expect(401);
+
+      const hook = (u: object) => request(app).post('/api/telegram/webhook').set('x-telegram-bot-api-secret-token', secret).send(u);
+      const before = (await A.get('/api/transactions')).body.items.length;
+      await hook({ message: { photo: [{ file_id: 'rcpt', width: 900, height: 1600, file_size: 90000 }], chat: { id: CHAT, type: 'private' } } }).expect(200);
+      const texts = calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text));
+      expect(texts.some((x) => x.includes('Ашан') && x.includes('Нон'))).toBe(true);
+      const items = (await A.get('/api/transactions')).body.items;
+      expect(items.length).toBe(before + 1);
+      expect(items[0]).toMatchObject({ amount: '87.50', hasPhoto: true });
+      expect(items[0].category.name).toBe('Хӯрок');
+
+      rc.setReceiptReader(async () => ({ is_receipt: false, total: null, currency: null, merchant: null, date: null, category: null, items: [] }));
+      await hook({ message: { photo: [{ file_id: 'cat', width: 900, height: 900 }], chat: { id: CHAT, type: 'private' } } }).expect(200);
+      expect(String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text)).toContain('ёфт нашуд');
+    } finally {
+      rc.setReceiptReader(null);
+    }
+  });
 });

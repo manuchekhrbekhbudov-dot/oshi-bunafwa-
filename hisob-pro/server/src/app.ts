@@ -28,6 +28,7 @@ import integrationsRouter from './routes/integrations.js';
 import achievementsRouter from './routes/achievements.js';
 import spendPlanRouter from './routes/spendPlan.js';
 import lockRouter from './routes/lock.js';
+import receiptRouter from './routes/receipt.js';
 
 export function createApp() {
   const app = express();
@@ -54,7 +55,7 @@ export function createApp() {
   // Суратҳо (base64) калонтаранд — танҳо барои роути сурат ҳудуди 8 MB
   const jsonSmall = express.json({ limit: '200kb' });
   const jsonPhoto = express.json({ limit: '8mb' });
-  app.use((req, res, next) => (/^\/api\/transactions\/[^/]+\/photo$/.test(req.path) ? jsonPhoto : jsonSmall)(req, res, next));
+  app.use((req, res, next) => (/^\/api\/(transactions\/[^/]+\/photo|receipt\/read)$/.test(req.path) ? jsonPhoto : jsonSmall)(req, res, next));
   app.use(cookieParser());
 
   // Ҷамъиятӣ ва бехатар: саҳифаи github.io месанҷад, ки сервер бедор аст (бе маълумоти корбар)
@@ -91,6 +92,7 @@ export function createApp() {
   api.use('/achievements', requireAuth, achievementsRouter);
   api.use('/spend-plan', requireAuth, spendPlanRouter);
   api.use('/lock', requireAuth, lockRouter);
+  api.use('/receipt', requireAuth, receiptRouter);
   api.use('/integrations', integrationsRouter); // қадамҳо аз iPhone: бо калиди шахсӣ
   api.use('/telegram', telegramRoutes); // webhook ва tick — ҷамъиятӣ; танзимот — бо requireAuth
   api.use(notFoundHandler);

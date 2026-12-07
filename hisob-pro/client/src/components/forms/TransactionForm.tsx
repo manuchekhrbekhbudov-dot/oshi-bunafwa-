@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import clsx from 'clsx';
-import { Banknote, Building2, Camera, CreditCard, X } from 'lucide-react';
+import { Banknote, Building2, Camera, CreditCard, ScanLine, Sparkles, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Field, Input, Select, Textarea } from '../ui/Field';
 import { useI18n } from '../../i18n';
 import { useAccounts, useCategories, useFinanceMutation } from '../../hooks/queries';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { toLocalInput } from '../../lib/dates';
 import { normalizeAmount, validAmount } from '../../lib/format';
 import { compressImage, photoUrl } from '../../lib/image';
@@ -45,6 +46,8 @@ export function TransactionFormModal({
   const [newPhoto, setNewPhoto] = useState<string | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const receipt = useQuery({ queryKey: ['receipt-enabled'], queryFn: () => api.get<{ enabled: boolean }>('/receipt'), staleTime: 10 * 60_000, enabled: open });
 
   // Ҳангоми кушодан ҳамаи майдонҳо якбора гузошта мешаванд (ҳисоби амалиёти таҳриршаванда иваз намешавад)
   useEffect(() => {
@@ -137,6 +140,30 @@ export function TransactionFormModal({
       setPhotoBusy(false);
     }
   };
+  /** 🧾 Сурати чек → маблағ, мағоза, категория, сана */
+  const scanReceipt = async (file: File | undefined) => {
+    if (!file) return;
+    setScanning(true);
+    try {
+      const data = await compressImage(file, 1600, 0.85);
+      setNewPhoto(data);
+      setRemovePhoto(false);
+      const r = await api.post<{ total: string; currency: Currency | null; merchant: string | null; date: string | null; categoryId: string | null; items: { name: string; amount: number | null }[] }>('/receipt/read', { data });
+      if (r.currency && r.currency !== currency && active.some((a) => a.currency === r.currency)) changeCurrency(r.currency);
+      setAmount(r.total);
+      if (r.categoryId) setCategoryId(r.categoryId);
+      if (r.merchant) setText(r.merchant.slice(0, 200));
+      if (r.date && r.date <= toLocalInput().slice(0, 10)) setOccurredAt(`${r.date}T${toLocalInput().slice(11, 16)}`);
+      const items = r.items.filter((i) => i.name).map((i) => (i.amount ? `${i.name} ${i.amount}` : i.name)).join(', ');
+      if (items) setNote(items.slice(0, 1000));
+      toast(`🧾 ${r.total} ${r.currency ?? ''}`.trim());
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('photoError'), 'error');
+    } finally {
+      setScanning(false);
+    }
+  };
+
   const preview = newPhoto ?? (initial?.hasPhoto && !removePhoto ? photoUrl(initial.id, initial.updatedAt) : null);
 
   const submit = async (e: FormEvent) => {
@@ -174,7 +201,7 @@ export function TransactionFormModal({
           <Button variant="secondary" type="button" onClick={onClose}>
             {t('cancel')}
           </Button>
-          <Button form="tx-form" type="submit" loading={mutation.isPending} disabled={photoBusy} variant={isIncome ? 'success' : 'primary'}>
+          <Button form="tx-form" type="submit" loading={mutation.isPending} disabled={photoBusy || scanning} variant={isIncome ? 'success' : 'primary'}>
             {t('save')}
           </Button>
         </>
@@ -182,6 +209,30 @@ export function TransactionFormModal({
     >
       {/* Телефон: майдонҳо зич (ду-ду дар як қатор), «Усули пардохт» дар боло — бе scroll-и зиёд */}
       <form id="tx-form" onSubmit={submit} className="grid grid-cols-2 gap-3 sm:gap-4" noValidate>
+        {!isIncome && !initial && receipt.data?.enabled && (
+          <label
+            data-testid="receipt-scan"
+            className={clsx(
+              'receipt-scan group relative col-span-2 flex h-12 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-amber-500 text-sm font-bold text-white shadow-md shadow-fuchsia-500/20 transition active:scale-[.98]',
+              scanning && 'pointer-events-none',
+            )}
+          >
+            {scanning && <span className="receipt-beam absolute inset-x-0 h-1 bg-white/80 shadow-[0_0_14px_white]" />}
+            {scanning ? <Sparkles className="h-5 w-5 animate-pulse" /> : <ScanLine className="h-5 w-5" />}
+            {scanning ? t('receiptReading') : t('receiptScan')}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              data-testid="receipt-input"
+              onChange={(e) => {
+                void scanReceipt(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        )}
         <Field label={t('amount')} error={errors.amount} className="col-span-2">
           <div className="flex gap-2">
             <Input

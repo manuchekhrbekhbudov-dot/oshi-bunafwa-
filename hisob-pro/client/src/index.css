@@ -255,3 +255,10 @@ html:not(.dark) .btn-secondary .ripple, html:not(.dark) .btn-ghost .ripple { bac
 @media (prefers-reduced-motion: reduce) {
   .yr-up, .yr-pop, .yr-grow, .yr-bar, .yr-float, .yr-blob, .yr-ring { animation: none !important; }
 }
+
+/* 🧾 Хондани чек */
+@keyframes receipt-beam { 0% { top: 0; } 50% { top: calc(100% - 4px); } 100% { top: 0; } }
+.receipt-beam { animation: receipt-beam 1.4s ease-in-out infinite; }
+.receipt-scan::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); transform: translateX(-100%); animation: receipt-shine 3s ease-in-out infinite; }
+@keyframes receipt-shine { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .receipt-beam, .receipt-scan::after { animation: none; } }

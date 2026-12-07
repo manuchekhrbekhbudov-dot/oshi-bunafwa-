@@ -3,6 +3,7 @@
  * ҳисоботи ҳаррӯза (21:00) ва огоҳии фаврии хароҷоти зиёд.
  */
 import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
+import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../receipt.js';
 import crypto from 'node:crypto';
 import { config } from '../../config.js';
 import { prisma } from '../../lib/prisma.js';
@@ -1385,8 +1386,10 @@ export async function handleUpdate(update: TgUpdate) {
     const link = await prisma.telegramLink.findUnique({ where: { chatId } });
     if (!link) return send(chatId, T.tg.notLinked);
     const lang = await userLang(link.userId);
-    const entry = link.step === 'done' ? parseQuickEntry(msg.caption ?? '') : null;
-    if (!entry) return send(chatId, T[lang].photoHint);
+    let entry = link.step === 'done' ? parseQuickEntry(msg.caption ?? '') : null;
+    // 🧾 Сурат бе навишта → чекро мехонем
+    const asReceipt = !entry && link.step === 'done' && receiptEnabled() && !(msg.caption ?? '').trim();
+    if (!entry && !asReceipt) return send(chatId, T[lang].photoHint);
     // Калонтарин андоза (Telegram суратро то ~1280px фишурда медиҳад)
     const best =
       [...msg.photo]
@@ -1399,6 +1402,24 @@ export async function handleUpdate(update: TgUpdate) {
       if (mime) photo = { data, mime, fileId: best.file_id };
     } catch (e) {
       console.error('[telegram] photo download failed', e);
+    }
+    if (!entry) {
+      const ru = lang === 'ru';
+      if (!photo) return send(chatId, T[lang].photoHint);
+      await send(chatId, ru ? '🧾 Читаю чек…' : '🧾 Чекро мехонам…');
+      let r: ReceiptData;
+      try {
+        const cats = await prisma.category.findMany({ where: { userId: link.userId, kind: 'EXPENSE' }, select: { name: true } });
+        r = await readReceipt(photo.data, photo.mime, cats.map((c) => c.name));
+      } catch (e) {
+        console.error('[telegram] receipt failed', e);
+        return send(chatId, (ru ? '🧾 Не удалось прочитать чек.\n\n' : '🧾 Чек хонда нашуд.\n\n') + T[lang].photoHint);
+      }
+      const total = receiptTotal(r);
+      if (!total) return send(chatId, (ru ? '🧾 На фото не найден чек с суммой.\n\n' : '🧾 Дар сурат чек бо маблағ ёфт нашуд.\n\n') + T[lang].photoHint);
+      const items = r.items.filter((i) => i.name).slice(0, 8).map((i) => `• ${esc(i.name)}${i.amount ? ` — ${i.amount}` : ''}`);
+      if (items.length) await send(chatId, `🧾 <b>${esc(r.merchant ?? (ru ? 'Чек' : 'Чек'))}</b>\n${items.join('\n')}`);
+      entry = { type: 'EXPENSE', amount: total, text: [r.category, r.merchant].filter(Boolean).join(' ').slice(0, 200) };
     }
     return quickAdd(chatId, link.userId, lang, entry, photo);
   }

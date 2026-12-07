@@ -19,6 +19,7 @@
     "db:restore": "tsx scripts/restore-backup.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@prisma/client": "5.22.0",
     "@simplewebauthn/server": "^14.1.0",
     "bcryptjs": "^2.4.3",
