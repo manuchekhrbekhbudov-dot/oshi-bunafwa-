@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
-import { Delete, Fingerprint, Lock, LockKeyhole, ScanFace, ShieldCheck, Trash2 } from 'lucide-react';
+import { Delete, Fingerprint, Lock, LockKeyhole, LockKeyholeOpen, ScanFace, ShieldCheck, Trash2 } from 'lucide-react';
+import { dayKey, formatDay } from '../lib/dates';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { browserSupportsWebAuthn, platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { api, ApiError } from '../lib/api';
@@ -11,7 +12,6 @@ import { Card, CardHeader } from './ui/misc';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { useToast } from './ui/Toast';
-import { Aurora } from './ui/Cinema';
 
 type LockState = { hasPin: boolean; passkeys: number };
 const LOCK = ['lock'];
@@ -41,15 +41,17 @@ async function canBiometric() {
 
 /* --------------------------------- PIN pad --------------------------------- */
 
-function PinPad({ title, subtitle, onComplete, error, busy, extra }: {
+function PinPad({ title, subtitle, onComplete, error, busy, extra, hero, success }: {
   title: string; subtitle?: ReactNode; onComplete: (pin: string) => void; error?: string; busy?: boolean; extra?: ReactNode;
+  /** Услуби экрани қулф (шишагин, торик) */ hero?: boolean; success?: boolean;
 }) {
   const [pin, setPin] = useState('');
   const [shake, setShake] = useState(false);
+  const [pressed, setPressed] = useState<string | null>(null);
   useEffect(() => {
     if (!error) return;
     setShake(true); set('');
-    navigator.vibrate?.(120);
+    navigator.vibrate?.([60, 40, 60]);
     const t = setTimeout(() => setShake(false), 500);
     return () => clearTimeout(t);
   }, [error]);
@@ -59,9 +61,12 @@ function PinPad({ title, subtitle, onComplete, error, busy, extra }: {
     if (busy || pinRef.current.length >= 4) return;
     const n = pinRef.current + d;
     set(n);
-    if (n.length === 4) setTimeout(() => { set(''); onComplete(n); }, 120);
-  }, [busy, onComplete]);
+    navigator.vibrate?.(8);
+    setPressed(d); setTimeout(() => setPressed((x) => (x === d ? null : x)), 380);
+    if (n.length === 4) setTimeout(() => { onComplete(n); if (!hero) set(''); }, 140);
+  }, [busy, onComplete, hero]);
   const back = useCallback(() => set(pinRef.current.slice(0, -1)), []);
+  useEffect(() => { if (hero && !busy && !success && pinRef.current.length === 4) set(''); }, [busy, hero, success]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (/^\d$/.test(e.key)) press(e.key);
@@ -70,27 +75,40 @@ function PinPad({ title, subtitle, onComplete, error, busy, extra }: {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [press, back]);
+
+  const key = (d: string) => (
+    <button key={d} type="button" data-testid={`pin-${d}`} onClick={() => press(d)}
+      className={clsx('pin-key relative grid place-items-center rounded-full font-light',
+        hero ? 'lock-key lock-k text-white' : 'h-16 w-16 bg-slate-900/5 text-2xl font-medium active:scale-90 dark:bg-white/10')}>
+      {hero && pressed === d && <span className="lock-key-ring" />}
+      <span className="relative">{d}</span>
+    </button>
+  );
+
   return (
     <div className="flex flex-col items-center">
-      <div className="text-lg font-semibold">{title}</div>
-      {subtitle && <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</div>}
-      <div className={clsx('my-6 flex gap-4', shake && 'pin-shake')} data-testid="pin-dots">
+      <div className={clsx(hero ? 'text-[1.35rem] font-semibold tracking-tight text-white' : 'text-lg font-semibold')}>{title}</div>
+      {subtitle && <div className={clsx('mt-1 text-sm', hero ? 'text-white/55' : 'text-slate-500 dark:text-slate-400')}>{subtitle}</div>}
+      <div className={clsx('flex', hero ? 'lock-dots gap-5' : 'my-6 gap-4', shake && 'pin-shake')} data-testid="pin-dots">
         {[0, 1, 2, 3].map((i) => (
-          <span key={i} className={clsx('h-4 w-4 rounded-full border-2 transition-all duration-150',
-            i < pin.length ? 'scale-110 border-brand-500 bg-brand-500 shadow-[0_0_12px] shadow-brand-500/60' : 'border-slate-400 dark:border-slate-500',
-            error && shake && 'border-rose-500 bg-rose-500')} />
+          hero ? (
+            <span key={i} className={clsx('lock-dot', i < pin.length && 'on', success && 'ok', error && shake && 'bad')} style={{ transitionDelay: success ? `${i * 70}ms` : undefined }} />
+          ) : (
+            <span key={i} className={clsx('h-4 w-4 rounded-full border-2 transition-all duration-150',
+              i < pin.length ? 'scale-110 border-brand-500 bg-brand-500 shadow-[0_0_12px] shadow-brand-500/60' : 'border-slate-400 dark:border-slate-500',
+              error && shake && 'border-rose-500 bg-rose-500')} />
+          )
         ))}
       </div>
-      <div className="h-5 text-sm text-rose-500" data-testid="pin-error">{error}</div>
-      <div className="mt-3 grid grid-cols-3 gap-4">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-          <button key={d} type="button" data-testid={`pin-${d}`} onClick={() => press(d)}
-            className="pin-key grid h-16 w-16 place-items-center rounded-full bg-slate-900/5 text-2xl font-medium active:scale-90 dark:bg-white/10">{d}</button>
-        ))}
-        <div className="grid h-16 w-16 place-items-center">{extra}</div>
-        <button type="button" data-testid="pin-0" onClick={() => press('0')}
-          className="pin-key grid h-16 w-16 place-items-center rounded-full bg-slate-900/5 text-2xl font-medium active:scale-90 dark:bg-white/10">0</button>
-        <button type="button" aria-label="⌫" onClick={back} className="grid h-16 w-16 place-items-center rounded-full text-slate-500 active:scale-90"><Delete className="h-6 w-6" /></button>
+      <div className={clsx('h-5 text-sm', hero ? 'font-medium text-rose-300' : 'text-rose-500')} data-testid="pin-error">{error}</div>
+      <div className={clsx('grid grid-cols-3', hero ? 'lock-grid mt-3' : 'mt-3 gap-4')}>
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(key)}
+        <div className={clsx('grid place-items-center', hero ? 'lock-k' : 'h-16 w-16')}>{extra}</div>
+        {key('0')}
+        <button type="button" aria-label="⌫" onClick={back}
+          className={clsx('grid place-items-center rounded-full active:scale-90 transition', hero ? 'lock-k text-white/70 hover:text-white' : 'h-16 w-16 text-slate-500')}>
+          <Delete className={hero ? 'h-7 w-7' : 'h-6 w-6'} />
+        </button>
       </div>
     </div>
   );
@@ -98,13 +116,31 @@ function PinPad({ title, subtitle, onComplete, error, busy, extra }: {
 
 /* ------------------------------- Lock screen ------------------------------- */
 
+function useClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(id); }, []);
+  return now;
+}
+
 function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => void }) {
   const l = useL();
+  const { lang } = useI18n();
   const { user, logout } = useAuth();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [bio, setBio] = useState(false);
+  const [opening, setOpening] = useState(false);
   const tried = useRef(false);
+  const now = useClock();
+  const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const date = formatDay(dayKey(now), lang === 'ru' ? 'ru' : 'tg', true);
+  const initial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
+
+  const success = useCallback(() => {
+    setOpening(true);
+    navigator.vibrate?.(30);
+    setTimeout(onUnlock, 750);
+  }, [onUnlock]);
 
   const face = useCallback(async () => {
     setError('');
@@ -112,11 +148,11 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
       const opts = await api.post<Parameters<typeof startAuthentication>[0]['optionsJSON']>('/lock/passkey/auth-options');
       const resp = await startAuthentication({ optionsJSON: opts });
       await api.post('/lock/passkey/auth', resp);
-      onUnlock();
+      success();
     } catch (e) {
       if (e instanceof ApiError) setError(e.message);
     }
-  }, [onUnlock]);
+  }, [success]);
 
   useEffect(() => {
     if (!state.passkeys) return;
@@ -130,7 +166,7 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
     setBusy(true);
     try {
       await api.post('/lock/verify', { pin });
-      onUnlock();
+      success();
     } catch (e) {
       setError(e instanceof ApiError ? `${e.message} ` : 'Хато');
       // тағйир барои такрори аниматсия
@@ -141,26 +177,51 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-slate-50 px-6 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] dark:bg-slate-950" data-testid="lock-screen">
-      <Aurora />
-      <div className="relative flex flex-col items-center animate-fade-up">
-        <div className="lock-badge mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-blue-600 text-white shadow-lg shadow-brand-500/40">
-          <LockKeyhole className="h-8 w-8" />
+    <div className={clsx('lock-screen fixed inset-0 z-[100] flex flex-col items-center overflow-hidden px-6 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1.5rem)] text-white', opening && 'lock-opening')} data-testid="lock-screen">
+      <div className="lock-orb lock-orb-a" />
+      <div className="lock-orb lock-orb-b" />
+      <div className="lock-orb lock-orb-c" />
+      <div className="lock-stars" />
+      <div className="lock-grain" />
+
+      <div className="relative flex w-full flex-1 flex-col items-center justify-center">
+        <div className="lock-in text-center" style={{ animationDelay: '0s' }}>
+          <div className="lock-time font-extralight leading-none tracking-tight">{time}</div>
+          <div className="mt-1 text-sm font-medium capitalize text-white/60">{date}</div>
         </div>
-        <PinPad
-          title={l.title}
-          subtitle={<>{user?.name ? `${user.name} · ` : ''}{l.enter}</>}
-          onComplete={submit}
-          error={error}
-          busy={busy}
-          extra={bio ? (
-            <button type="button" onClick={face} aria-label={l.faceId} data-testid="lock-face" className="grid h-16 w-16 place-items-center rounded-full text-brand-600 active:scale-90 dark:text-brand-400">
-              <ScanFace className="h-8 w-8" />
-            </button>
-          ) : null}
-        />
-        {bio && <button type="button" onClick={face} className="mt-6 flex items-center gap-2 text-sm font-medium text-brand-600 dark:text-brand-400"><Fingerprint className="h-4 w-4" />{l.faceId}</button>}
-        <button type="button" onClick={() => { clearUnlocked(); void logout(); }} className="mt-4 text-xs text-slate-500 underline-offset-4 hover:underline" data-testid="lock-forgot">{l.forgot}</button>
+
+        <div className="lock-in lock-avatar-wrap relative" style={{ animationDelay: '.08s' }}>
+          <div className={clsx('lock-ring', opening && 'ok')} />
+          <div className="lock-avatar relative grid place-items-center rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-400 font-bold shadow-2xl shadow-fuchsia-500/40">
+            <span className="drop-shadow">{initial}</span>
+          </div>
+          <div className={clsx('lock-badge-mini absolute -bottom-1 -right-1 grid place-items-center rounded-full border-2 border-[#0b0a1f] text-white shadow-lg', opening ? 'bg-emerald-500' : 'bg-gradient-to-br from-indigo-500 to-blue-600')}>
+            {opening ? <LockKeyholeOpen className="h-[45%] w-[45%]" /> : <LockKeyhole className="h-[45%] w-[45%]" />}
+          </div>
+        </div>
+
+        <div className="lock-in lock-pad w-full" style={{ animationDelay: '.16s' }}>
+          <PinPad
+            hero
+            success={opening}
+            title={user?.name ? `${lang === 'ru' ? 'Привет' : 'Салом'}, ${user.name}` : l.title}
+            subtitle={l.enter}
+            onComplete={submit}
+            error={error}
+            busy={busy || opening}
+            extra={bio ? (
+              <button type="button" onClick={face} aria-label={l.faceId} data-testid="lock-face" className="lock-face grid lock-k place-items-center rounded-full active:scale-90">
+                <ScanFace className="h-9 w-9" />
+              </button>
+            ) : null}
+          />
+        </div>
+      </div>
+
+      <div className="lock-in relative flex flex-col items-center gap-3" style={{ animationDelay: '.3s' }}>
+        {bio && <button type="button" onClick={face} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-white/85 backdrop-blur-md active:scale-95"><Fingerprint className="h-4 w-4 text-fuchsia-300" />{l.faceId}</button>}
+        <button type="button" onClick={() => { clearUnlocked(); void logout(); }} className="text-xs text-white/45 underline-offset-4 hover:text-white/70 hover:underline" data-testid="lock-forgot">{l.forgot}</button>
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.25em] text-white/30"><ShieldCheck className="h-3.5 w-3.5" />HISOB PRO</div>
       </div>
     </div>
   );
