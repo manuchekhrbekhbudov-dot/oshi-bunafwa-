@@ -63,9 +63,12 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
               <span key={e} className="float-coin" style={{ left: x, top: y, animationDelay: d }}>{e}</span>
             ))}
           </div>
-          <h2 className="text-gradient-anim text-3xl font-black tracking-tight">{title}</h2>
-          {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
-          <div className="mt-8">{children}</div>
+          <div className="auth-card">
+            <div className="auth-logo-glow" aria-hidden />
+            <h2 className="text-gradient-anim auth-title text-3xl font-black tracking-tight">{title}</h2>
+            {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
+            <div className="mt-7">{children}</div>
+          </div>
         </div>
       </div>
     </div>

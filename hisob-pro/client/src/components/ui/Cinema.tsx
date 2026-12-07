@@ -9,11 +9,48 @@ const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(p
 
 /** Заминаи зинда (нурҳои ранга) */
 export function Aurora() {
+  // Параллакс ва нури кортҳо: як шунаванда барои тамоми саҳифа
+  useEffect(() => {
+    const root = document.documentElement;
+    let raf = 0;
+    let last: PointerEvent | null = null;
+    const apply = () => {
+      raf = 0;
+      const e = last;
+      if (!e) return;
+      root.style.setProperty('--px', (e.clientX / innerWidth - 0.5).toFixed(3));
+      root.style.setProperty('--py', (e.clientY / innerHeight - 0.5).toFixed(3));
+      const card = (e.target as Element | null)?.closest?.('.card') as HTMLElement | null;
+      if (card) {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      }
+    };
+    const onMove = (e: PointerEvent) => { last = e; if (!raf) raf = requestAnimationFrame(apply); };
+    const onTilt = (e: DeviceOrientationEvent) => {
+      if (e.gamma == null || e.beta == null) return;
+      root.style.setProperty('--px', (Math.max(-1, Math.min(1, e.gamma / 30)) / 2).toFixed(3));
+      root.style.setProperty('--py', (Math.max(-1, Math.min(1, (e.beta - 45) / 30)) / 2).toFixed(3));
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onMove, { passive: true });
+    window.addEventListener('deviceorientation', onTilt);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onMove);
+      window.removeEventListener('deviceorientation', onTilt);
+    };
+  }, []);
   return (
     <div className="aurora" aria-hidden>
       <span />
       <span />
       <span />
+      <span />
+      <i className="aurora-stars" />
+      <i className="aurora-stars aurora-stars-2" />
     </div>
   );
 }

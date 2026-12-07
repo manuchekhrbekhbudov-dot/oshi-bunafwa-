@@ -194,7 +194,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const location = useLocation();
   const current = NAV.flatMap((g) => g.items).find((i) => (i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to)));
   return (
-    <header className="glass sticky top-0 z-30 border-x-0 border-t-0 pt-[env(safe-area-inset-top)]">
+    <header className="app-header glass sticky top-0 z-30 border-x-0 border-t-0 pt-[env(safe-area-inset-top)]">
       <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
         <button onClick={onMenu} className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-white/10 lg:hidden" aria-label="menu">
           <Menu className="h-5 w-5" />
@@ -247,14 +247,14 @@ function BottomNav() {
     { to: '/reports', key: 'navs_reports' as const, icon: BarChart3 },
   ];
   return (
-    <nav className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav className="dock fixed inset-x-3 z-30 grid grid-cols-5 lg:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}>
       {items.map((i) => (
         <NavLink
           key={i.to}
           to={i.to}
           end={i.to === '/'}
           className={({ isActive }) =>
-            clsx('relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold', isActive ? 'text-brand-500' : 'text-slate-500')
+            clsx('dock-item relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold transition-colors', isActive ? 'text-brand-500 dark:text-violet-300' : 'text-slate-500 dark:text-slate-400')
           }
         >
           {({ isActive }) => (
@@ -283,7 +283,7 @@ function MobileFab() {
   return (
     <div className="lg:hidden">
       {show && <div className="fixed inset-0 z-30 animate-fade-in bg-black/40 backdrop-blur-[2px]" onClick={() => setShow(false)} />}
-      <div className="fixed right-4 z-40 flex flex-col items-end gap-3" style={{ bottom: 'calc(5rem + env(safe-area-inset-bottom))' }}>
+      <div className="fixed right-4 z-40 flex flex-col items-end gap-3" style={{ bottom: 'calc(6.1rem + env(safe-area-inset-bottom))' }}>
         {show &&
           items.map((i, idx) => (
             <button
@@ -306,7 +306,7 @@ function MobileFab() {
         <button
           onClick={() => setShow((v) => !v)}
           aria-label={t('fabAdd')}
-          className="fab-pulse grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-brand-600 to-blue-600 text-white shadow-glow transition active:scale-90"
+          className="fab-pulse fab-wow grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-violet-600 via-fuchsia-600 to-blue-600 text-white shadow-glow transition active:scale-90"
         >
           <Plus className={clsx('h-6 w-6 transition-transform duration-200', show && 'rotate-45')} />
         </button>

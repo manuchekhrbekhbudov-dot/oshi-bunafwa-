@@ -365,3 +365,99 @@ html:not(.dark) .btn-secondary .ripple, html:not(.dark) .btn-ghost .ripple { bac
   .lock-particles, .lock-halo, .lock-orbit, .lock-time { animation: none !important; }
   .lock-key { animation: none !important; }
 }
+
+/* ========================= 🌌 Даври 3: «WOW» дар тамоми сайт ========================= */
+:root { --px: 0; --py: 0; }
+::selection { background: rgba(217, 70, 239, .35); }
+
+/* Замина: туманҳои зиндатар + ситораҳо + параллакс */
+.dark body { background: radial-gradient(120% 70% at 50% -10%, #1b1145 0%, #0b0a1f 45%, #06060f 100%) fixed; }
+html:not(.dark) body { background: radial-gradient(120% 70% at 50% -10%, #f3eaff 0%, #f6f7ff 45%, #f4f6fb 100%) fixed; }
+.aurora span { translate: calc(var(--px) * -40px) calc(var(--py) * -40px); transition: translate .8s ease-out; }
+.aurora span:nth-child(2) { translate: calc(var(--px) * 50px) calc(var(--py) * 40px); }
+.aurora span:nth-child(4) { left: 40vw; top: 35vh; width: 55vmax; height: 55vmax; background: radial-gradient(closest-side, rgba(217, 70, 239, .22), transparent);
+  animation: aurora-b 34s ease-in-out infinite alternate-reverse; translate: calc(var(--px) * -60px) calc(var(--py) * 50px); }
+.dark .aurora span { opacity: .8; }
+.aurora-stars { position: absolute; inset: -40px; pointer-events: none; opacity: 0;
+  translate: calc(var(--px) * 22px) calc(var(--py) * 22px); transition: translate .9s ease-out;
+  background-image: radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 78% 12%, #fff 50%, transparent 51%),
+  radial-gradient(1.4px 1.4px at 42% 32%, #c4b5fd 50%, transparent 51%), radial-gradient(1px 1px at 88% 46%, #fff 50%, transparent 51%),
+  radial-gradient(1.2px 1.2px at 22% 62%, #f9a8d4 50%, transparent 51%), radial-gradient(1px 1px at 65% 74%, #fff 50%, transparent 51%),
+  radial-gradient(1.3px 1.3px at 8% 88%, #a5f3fc 50%, transparent 51%), radial-gradient(1px 1px at 92% 86%, #fff 50%, transparent 51%),
+  radial-gradient(1px 1px at 55% 6%, #fff 50%, transparent 51%), radial-gradient(1.1px 1.1px at 33% 92%, #fff 50%, transparent 51%);
+  background-size: 420px 520px; }
+.aurora-stars-2 { background-size: 300px 380px; background-position: 140px 90px; translate: calc(var(--px) * 40px) calc(var(--py) * 40px); }
+.dark .aurora-stars { opacity: .6; animation: lock-twinkle 5s ease-in-out infinite alternate; }
+.dark .aurora-stars-2 { animation-delay: -2.5s; }
+
+/* Кортҳо: ҳошияи рангин + нуре, ки аз пайи ангушт/муш меравад */
+.card { position: relative; isolation: isolate; }
+.card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .35s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(167, 139, 250, .16), transparent 45%); }
+.card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%), rgba(232, 121, 249, .75), rgba(139, 92, 246, .25) 40%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: .35; transition: opacity .35s; }
+.dark .card::after { opacity: .5; }
+.card:hover::before, .card:active::before { opacity: 1; }
+.card:hover::after, .card:active::after { opacity: 1; }
+html:not(.dark) .card { box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 14px 34px -22px rgba(91, 33, 182, .35); }
+.dark .card { background-color: rgba(19, 17, 44, .72); }
+
+/* Сарлавҳа: хати рангини дурахшон дар поён */
+.app-header { box-shadow: 0 10px 30px -20px rgba(91, 33, 182, .45); }
+.app-header::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(167, 139, 250, .8), rgba(244, 114, 182, .8), rgba(34, 211, 238, .7), transparent);
+  background-size: 200% 100%; animation: header-line 6s linear infinite; }
+@keyframes header-line { to { background-position: -200% 0; } }
+
+/* Менюи поён: «док»-и шинокунандаи шишагин */
+.dock { border-radius: 1.6rem; padding: 4px; border: 1px solid rgba(255, 255, 255, .5);
+  background: rgba(255, 255, 255, .88); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 18px 40px -16px rgba(76, 29, 149, .45), inset 0 1px 0 rgba(255, 255, 255, .8); }
+.dark .dock { border-color: rgba(255, 255, 255, .1); background: rgba(16, 14, 38, .88);
+  box-shadow: 0 20px 50px -18px rgba(0, 0, 0, .9), 0 0 0 1px rgba(139, 92, 246, .12), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.dock::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(120deg, rgba(167, 139, 250, .7), transparent 30%, transparent 70%, rgba(244, 114, 182, .6));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.dock-item { border-radius: 1.25rem; }
+.dock .nav-pill { top: 4px; bottom: 4px; left: 4px; right: 4px; width: auto; height: auto; margin: 0; border-radius: 1.2rem;
+  background: linear-gradient(135deg, rgba(139, 92, 246, .32), rgba(217, 70, 239, .2) 55%, rgba(59, 130, 246, .22));
+  box-shadow: 0 0 22px rgba(168, 85, 247, .45), inset 0 1px 0 rgba(255, 255, 255, .25); }
+html:not(.dark) .dock .nav-pill { background: linear-gradient(135deg, rgba(139, 92, 246, .18), rgba(217, 70, 239, .12)); box-shadow: 0 6px 18px -6px rgba(139, 92, 246, .5); }
+
+/* ➕ ҳалқаи рангинкамон */
+.fab-wow::after { content: ''; position: absolute; inset: -4px; border-radius: 9999px; padding: 2px; pointer-events: none;
+  background: conic-gradient(#a78bfa, #f472b6, #fbbf24, #22d3ee, #a78bfa);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: lock-spin 4s linear infinite; filter: drop-shadow(0 0 8px rgba(244, 114, 182, .6)); }
+
+/* Майдонҳо: дурахши рангин ҳангоми интихоб */
+.input:focus, input.input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(168, 85, 247, .22), 0 0 24px -6px rgba(217, 70, 239, .55); }
+
+/* Рақамҳои калон: градиенти нарм */
+.dark .card .text-2xl.font-bold, .dark .card .text-3xl.font-bold { text-shadow: 0 0 24px rgba(167, 139, 250, .25); }
+
+/* Scrollbar */
+.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
+.dark ::-webkit-scrollbar-thumb { background: linear-gradient(#6d28d9, #db2777); border-radius: 9999px; border: 3px solid #0b0a1f; }
+.dark ::-webkit-scrollbar-track { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-stars, .app-header::after, .fab-wow::after { animation: none !important; }
+}
+
+/* 🔑 Саҳифаи воридшавӣ: корти шишагин бо ҳошияи рангинкамон */
+.auth-card { position: relative; border-radius: 1.75rem; padding: 1.75rem 1.4rem 1.5rem; isolation: isolate;
+  background: rgba(255, 255, 255, .75); box-shadow: 0 30px 60px -30px rgba(91, 33, 182, .45), inset 0 1px 0 #fff; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.dark .auth-card { background: rgba(20, 17, 46, .62); box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.auth-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from var(--auth-a, 0deg), rgba(167,139,250,.9), rgba(244,114,182,.9), rgba(251,191,36,.7), rgba(34,211,238,.8), rgba(167,139,250,.9));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: auth-spin 6s linear infinite; opacity: .85; }
+@property --auth-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes auth-spin { to { --auth-a: 360deg; } }
+.auth-logo-glow { position: absolute; z-index: -1; left: 50%; top: -60px; width: 220px; height: 140px; margin-left: -110px; border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(217, 70, 239, .45), transparent); filter: blur(10px); animation: lock-halo 4s ease-in-out infinite; pointer-events: none; }
+.auth-title { background-image: linear-gradient(90deg, #a78bfa, #f472b6, #fbbf24, #22d3ee, #a78bfa); }
+@media (prefers-reduced-motion: reduce) { .auth-card::before, .auth-logo-glow { animation: none !important; } }
