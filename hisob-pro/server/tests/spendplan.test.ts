@@ -101,6 +101,18 @@ describe.skipIf(!hasDb)('нақшаи сарф ва тақвим (integration)',
     expect(last()).toContain('то рӯзи маош');
   });
 
+  it('менюи поёни бот: ҳамаи фармонҳо тугма доранд', async () => {
+    const kb = bot.menuKeyboard('tg').keyboard.flat().map((b) => b.text);
+    expect(kb).toEqual(expect.arrayContaining(['💵 Чанд сарф кунам?', '💊 Доруҳо', '🛒 Рӯйхати харид', '🏆 Медалҳо', '❓ Кӯмак']));
+    expect(kb.length).toBeGreaterThanOrEqual(20);
+    await say('💵 Чанд сарф кунам?');
+    expect(last()).toContain('Имрӯз сарф кардан мумкин:');
+    await say('🚦 Меъёр');
+    expect(last()).toContain('Меъёри ҳозира');
+    await say('❓ Кӯмак');
+    expect(last()).not.toContain('нофаҳмо');
+  });
+
   it('тақвими моҳ', async () => {
     const today = todayKey();
     const c = (await A.get(`/api/reports/calendar?month=${today.slice(0, 7)}`).expect(200)).body;

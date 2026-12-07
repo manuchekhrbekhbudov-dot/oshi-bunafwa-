@@ -1054,8 +1054,13 @@ export function menuKeyboard(lang: Lang) {
   return {
     keyboard: [
       [{ text: m.today }, { text: m.month }],
-      [{ text: m.balance }, { text: m.debts }],
-      [{ text: m.photos }, { text: m.help }],
+      [{ text: m.pul }, { text: m.balance }],
+      [{ text: m.debts }, { text: m.budget }, { text: m.goal }],
+      [{ text: m.dori }, { text: m.odat }, { text: m.ob }],
+      [{ text: m.list }, { text: m.ruzho }, { text: m.medal }],
+      [{ text: m.advice }, { text: m.limit }, { text: m.qadam }],
+      [{ text: m.routine }, { text: m.photos }],
+      [{ text: m.app }, { text: m.help }],
     ],
     resize_keyboard: true,
     is_persistent: true,
@@ -1073,6 +1078,9 @@ function menuCommand(text: string): string | null {
     if (text === m.debts) return 'debts';
     if (text === m.help) return 'help';
     if (text === m.photos) return 'photos';
+    for (const k of ['pul', 'budget', 'goal', 'advice', 'limit', 'dori', 'odat', 'ob', 'list', 'ruzho', 'medal', 'qadam', 'routine', 'app'] as const) {
+      if (text === m[k]) return k;
+    }
   }
   return null;
 }
@@ -1393,8 +1401,11 @@ export async function handleUpdate(update: TgUpdate) {
 
   if (!msg.text) return;
   const text = msg.text.trim();
-  const [cmdRaw, ...args] = text.split(/\s+/);
-  const cmd = cmdRaw.startsWith('/') ? cmdRaw.slice(1).split('@')[0].toLowerCase() : menuCommand(text) ?? '';
+  const [cmdRaw, ...words] = text.split(/\s+/);
+  const fromMenu = cmdRaw.startsWith('/') ? null : menuCommand(text);
+  const cmd = cmdRaw.startsWith('/') ? cmdRaw.slice(1).split('@')[0].toLowerCase() : fromMenu ?? '';
+  // Тугмаи меню (масалан «🛒 Рӯйхати харид») — бе аргумент
+  const args = fromMenu ? [] : words;
 
   // /start reg_CODE — сабти ном тавассути Telegram: рақамро мепурсем
   if (cmd === 'start' && args[0]?.startsWith('reg_')) {
@@ -1491,17 +1502,17 @@ export async function handleUpdate(update: TgUpdate) {
     case 'help':
       return send(chatId, t.help, { reply_markup: menuKeyboard(lang) });
     case 'balance':
-      return send(chatId, await balanceMessage(link.userId, lang));
+      return send(chatId, await balanceMessage(link.userId, lang), { reply_markup: menuKeyboard(lang) });
     case 'photos': {
       const n = await sendDayPhotos(chatId, link.userId, todayKey(), lang);
       if (!n) return send(chatId, t.photosNone);
       return;
     }
     case 'debts':
-      return send(chatId, await debtsMessage(link.userId, lang));
+      return send(chatId, await debtsMessage(link.userId, lang), { reply_markup: menuKeyboard(lang) });
     case 'today': {
       const d = await computeDay(link.userId, todayKey());
-      return send(chatId, dailyMessage({ ...d, month: undefined }, lang));
+      return send(chatId, dailyMessage({ ...d, month: undefined }, lang), { reply_markup: menuKeyboard(lang) });
     }
     case 'month': {
       const d = await computeDay(link.userId, todayKey());
