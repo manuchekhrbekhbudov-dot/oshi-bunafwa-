@@ -53,16 +53,22 @@ const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof L
   },
 ];
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({ onNavigate, mobile }: { onNavigate?: () => void; mobile?: boolean }) {
   const { t } = useI18n();
   const { user, logout } = useAuth();
   return (
-    <div className="flex h-full flex-col">
+    // Дар телефон тамоми меню як scroll-и ҳамвор дорад (на scroll дар дохили scroll)
+    <div
+      className={clsx(
+        'flex flex-col',
+        mobile ? 'h-full overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] [-webkit-overflow-scrolling:touch] [touch-action:pan-y]' : 'h-full',
+      )}
+    >
       <div className="px-5 pb-2 pt-6">
         <Logo />
         <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">{t('appSlogan')}</p>
       </div>
-      <nav className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-3 py-4">
+      <nav className={clsx('space-y-6 px-3 py-4', mobile ? 'flex-none' : 'scrollbar-thin flex-1 overflow-y-auto')}>
         {NAV.map((g) => (
           <div key={g.section}>
             <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
@@ -313,6 +319,18 @@ export function AppLayout() {
   const [drawer, setDrawer] = useState(false);
   const location = useLocation();
   useEffect(() => setDrawer(false), [location.pathname]);
+  // Вақте меню кушода аст, саҳифаи паси он scroll намешавад
+  useEffect(() => {
+    if (!drawer) return;
+    const html = document.documentElement;
+    const prev = [html.style.overflow, document.body.style.overflow];
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      html.style.overflow = prev[0];
+      document.body.style.overflow = prev[1];
+    };
+  }, [drawer]);
   // Саҳифаи нав ҳамеша аз боло кушода мешавад (на аз ҷое, ки саҳифаи қаблӣ scroll шуда буд)
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -327,13 +345,13 @@ export function AppLayout() {
           <SidebarContent />
         </aside>
         {drawer && (
-          <div className="fixed inset-0 z-50 lg:hidden">
-            <div className="absolute inset-0 animate-fade-in bg-black/50 backdrop-blur-sm" onClick={() => setDrawer(false)} />
-            <aside className="absolute inset-y-0 left-0 w-72 animate-slide-in bg-white pt-[env(safe-area-inset-top)] shadow-2xl dark:bg-ink-900">
-              <button onClick={() => setDrawer(false)} className="absolute right-3 top-5 rounded-lg p-2 text-slate-400" aria-label="close">
+          <div className="fixed inset-x-0 top-0 z-50 h-[100dvh] lg:hidden" data-testid="drawer">
+            <div className="absolute inset-0 animate-fade-in bg-black/50 backdrop-blur-sm" onClick={() => setDrawer(false)} onTouchMove={(e) => e.preventDefault()} />
+            <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-slide-in flex-col bg-white pt-[env(safe-area-inset-top)] shadow-2xl dark:bg-ink-900">
+              <button onClick={() => setDrawer(false)} className="absolute right-3 top-[calc(env(safe-area-inset-top)+1.25rem)] z-10 rounded-lg p-2 text-slate-400" aria-label="close">
                 <X className="h-5 w-5" />
               </button>
-              <SidebarContent onNavigate={() => setDrawer(false)} />
+              <SidebarContent mobile onNavigate={() => setDrawer(false)} />
             </aside>
           </div>
         )}
