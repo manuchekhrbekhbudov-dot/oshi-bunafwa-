@@ -564,3 +564,22 @@ li.tx-row:hover { transform: translateX(3px); }
   .gem::after, .num-hero, .page-enter .card::before, .nav-dot { animation: none !important; }
   .page-enter { animation-name: page-enter; }
 }
+
+/* ───────── Даври 6: ҳалқа, тугмаи асосӣ, салом ───────── */
+.ring-wow { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rc) 55%, transparent)); }
+.ring-tip { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 8px var(--rc)); animation: tip-pulse 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes tip-pulse { 50% { transform: scale(1.35); } }
+
+.btn-primary::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.4), transparent); transform: skewX(-20deg);
+  animation: btn-shine 3.8s ease-in-out infinite; }
+@keyframes btn-shine { 0%, 65% { left: -40%; } 100% { left: 130%; } }
+
+.wave { display: inline-block; transform-origin: 70% 75%; animation: wave 2.6s ease-in-out 3; }
+@keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20% { transform: rotate(-8deg); } 40% { transform: rotate(-4deg); } 50% { transform: rotate(10deg); } }
+
+/* Кортҳои торик — хати равшани болоӣ мисли шиша */
+.dark .card { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 20px 40px -28px rgba(0,0,0,.8); }
+@media (hover: hover) { .dark .card:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 18px 40px -20px rgba(124, 58, 237, .45); } .dock-item:hover svg { transform: translateY(-2px) scale(1.08); } }
+
+@media (prefers-reduced-motion: reduce) { .ring-tip, .btn-primary::after, .wave { animation: none !important; } }

@@ -213,7 +213,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
                 onClick={() => setLang(l)}
                 className={clsx(
                   'rounded-lg px-2 py-1 uppercase transition',
-                  lang === l ? 'bg-white text-brand-600 shadow-sm dark:bg-brand-600 dark:text-white' : 'text-slate-500',
+                  lang === l ? 'seg-on text-white' : 'text-slate-500',
                 )}
               >
                 {l === 'tg' ? 'ТҶ' : 'РУ'}

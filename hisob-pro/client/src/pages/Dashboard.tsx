@@ -119,7 +119,7 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="animate-fade-up">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {greeting(lang)}, <b className="text-slate-800 dark:text-slate-200">{user?.name}</b> 👋
+            {greeting(lang)}, <b className="text-slate-800 dark:text-slate-200">{user?.name}</b> <span className="wave">👋</span>
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{t('nav_dashboard')}</h1>
           {d && <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500"><CalendarDays className="h-3.5 w-3.5" />{formatDay(d.today, lang, true)}</p>}

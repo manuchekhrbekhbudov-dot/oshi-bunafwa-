@@ -100,7 +100,7 @@ export default function TodayPage() {
   return (
     <div className="space-y-4">
       <div className="animate-fade-up">
-        <p className="text-sm text-slate-500">{greeting(lang)}, <b className="text-slate-800 dark:text-slate-200">{user?.name}</b> 👋</p>
+        <p className="text-sm text-slate-500">{greeting(lang)}, <b className="text-slate-800 dark:text-slate-200">{user?.name}</b> <span className="wave">👋</span></p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{t('todayTitle')}</h1>
         {today && <p className="mt-1 text-xs text-slate-500">{formatDay(today, lang, true)}</p>}
         {awards.data && (

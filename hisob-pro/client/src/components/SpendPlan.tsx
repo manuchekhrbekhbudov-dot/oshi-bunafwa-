@@ -1,7 +1,7 @@
 /**
  * 💵 «Имрӯз чанд сарф кунам?» — то рӯзи маош пулро баробар тақсим мекунад.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import clsx from 'clsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Settings2, Wallet } from 'lucide-react';
@@ -85,10 +85,19 @@ function Ring({ pct, color }: { pct: number; color: string }) {
   const v = useCountUp(Math.min(100, pct), 1100);
   const r = 42;
   const c = 2 * Math.PI * r;
+  const id = useId().replace(/:/g, '');
+  const a = (v / 100) * 2 * Math.PI;
   return (
-    <svg viewBox="0 0 100 100" className="h-24 w-24 -rotate-90 drop-shadow-[0_0_12px_rgba(139,92,246,.25)]">
+    <svg viewBox="0 0 100 100" className="ring-wow h-24 w-24 -rotate-90" style={{ ['--rc' as string]: color }}>
+      <defs>
+        <linearGradient id={`rg${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={color} />
+          <stop offset="1" stopColor="#d946ef" />
+        </linearGradient>
+      </defs>
       <circle cx="50" cy="50" r={r} fill="none" strokeWidth="10" className="stroke-slate-200 dark:stroke-white/10" />
-      <circle cx="50" cy="50" r={r} fill="none" strokeWidth="10" stroke={color} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
+      <circle cx="50" cy="50" r={r} fill="none" strokeWidth="10" stroke={`url(#rg${id})`} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
+      {v > 1 && <circle className="ring-tip" cx={50 + r * Math.cos(a)} cy={50 + r * Math.sin(a)} r="3.2" fill="#fff" />}
     </svg>
   );
 }
