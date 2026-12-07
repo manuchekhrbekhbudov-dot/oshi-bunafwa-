@@ -16,7 +16,7 @@ export function CardHeader({ title, subtitle, action, icon }: { title: ReactNode
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
       <div className="flex items-center gap-3">
-        {icon && <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-500/10 text-brand-500">{icon}</span>}
+        {icon && <span className="icon-tile grid h-9 w-9 place-items-center rounded-xl">{icon}</span>}
         <div>
           <h3 className="text-sm font-bold">{title}</h3>
           {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
@@ -32,6 +32,7 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="animate-fade-up">
         <h1 className="title-gradient text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
+        <span className="page-accent" aria-hidden />
         {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -59,7 +60,7 @@ export function EmptyState({ title, hint, action, icon }: { title?: string; hint
   const { t } = useI18n();
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500/10 text-brand-500">
+      <div className="empty-tile mb-4 grid h-16 w-16 place-items-center rounded-2xl">
         {icon ?? <Inbox className="h-6 w-6" />}
       </div>
       <p className="font-semibold">{title ?? t('noData')}</p>
@@ -138,7 +139,7 @@ export function Segmented<T extends string>({
 }) {
   return (
     // Дар телефон тугмаҳо ба сатри нав мегузаранд — scroll-и паҳлуӣ нест
-    <div className={clsx('inline-flex max-w-full flex-wrap gap-0.5 rounded-xl bg-slate-100 p-1 dark:bg-white/[0.05]', className)}>
+    <div className={clsx('seg inline-flex max-w-full flex-wrap gap-0.5 rounded-xl p-1', className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -147,7 +148,7 @@ export function Segmented<T extends string>({
           className={clsx(
             'grow whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:grow-0',
             value === o.value
-              ? 'bg-white text-slate-900 shadow-sm dark:bg-brand-600 dark:text-white'
+              ? 'seg-on text-white'
               : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white',
           )}
         >

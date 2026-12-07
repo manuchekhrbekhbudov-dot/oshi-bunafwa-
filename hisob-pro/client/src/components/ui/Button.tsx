@@ -10,7 +10,7 @@ const variants: Record<Variant, string> = {
   primary:
     'bg-gradient-to-r from-brand-600 via-blue-600 to-brand-600 text-white shadow-glow hover:brightness-110 active:brightness-95',
   secondary:
-    'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]',
+    'btn-glass text-slate-700 dark:text-slate-100',
   ghost: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]',
   danger: 'bg-rose-600 text-white hover:bg-rose-500',
   success: 'bg-emerald-600 text-white hover:bg-emerald-500',

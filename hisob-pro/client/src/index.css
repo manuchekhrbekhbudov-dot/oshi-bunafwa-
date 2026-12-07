@@ -461,3 +461,69 @@ html:not(.dark) .dock .nav-pill { background: linear-gradient(135deg, rgba(139, 
   background: radial-gradient(closest-side, rgba(217, 70, 239, .45), transparent); filter: blur(10px); animation: lock-halo 4s ease-in-out infinite; pointer-events: none; }
 .auth-title { background-image: linear-gradient(90deg, #a78bfa, #f472b6, #fbbf24, #22d3ee, #a78bfa); }
 @media (prefers-reduced-motion: reduce) { .auth-card::before, .auth-logo-glow { animation: none !important; } }
+
+/* ───────── Даври 4: нишонаҳо, тугмаҳо, рӯйхатҳо, логотип ───────── */
+@property --tile-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.icon-tile, .empty-tile { position: relative; color: #fff; isolation: isolate;
+  background: linear-gradient(135deg, #8b5cf6, #d946ef 55%, #3b82f6);
+  box-shadow: 0 6px 18px -6px rgba(168, 85, 247, .7), inset 0 1px 0 rgba(255,255,255,.35); }
+.icon-tile::after, .empty-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
+  background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%) -150% 0 / 250% 100% no-repeat;
+  mix-blend-mode: overlay; animation: tile-shine 5s ease-in-out infinite; }
+.card:hover .icon-tile { transform: rotate(-6deg) scale(1.06); }
+.icon-tile { transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+@keyframes tile-shine { 0%, 60% { background-position: -150% 0; } 100% { background-position: 150% 0; } }
+.empty-tile { animation: empty-float 4s ease-in-out infinite; }
+.empty-tile::before { content: ''; position: absolute; inset: -10px; border-radius: 1.4rem; z-index: -2;
+  background: radial-gradient(closest-side, rgba(217,70,239,.35), transparent); filter: blur(6px); }
+@keyframes empty-float { 50% { transform: translateY(-6px) rotate(-3deg); } }
+
+.page-accent { display: block; height: 4px; width: 56px; margin-top: .5rem; border-radius: 9999px;
+  background: linear-gradient(90deg, #8b5cf6, #ec4899, #f59e0b, #22d3ee, #8b5cf6) 0 0 / 200% 100%;
+  box-shadow: 0 0 14px rgba(236, 72, 153, .55); animation: accent-run 4s linear infinite, accent-grow .9s cubic-bezier(.22,1,.36,1) both; }
+@keyframes accent-run { to { background-position: -200% 0; } }
+@keyframes accent-grow { from { width: 0; opacity: 0; } }
+
+/* Тугмаи дуюмдараҷа — шиша бо ҳошияи градиентӣ */
+.btn-glass { position: relative; background: rgba(255,255,255,.75); backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px -8px rgba(99, 102, 241, .5); }
+.btn-glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(139,92,246,.55), rgba(236,72,153,.35), rgba(59,130,246,.55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.btn-glass:hover { background: rgba(255,255,255,.95); box-shadow: 0 8px 22px -8px rgba(168, 85, 247, .6); transform: translateY(-1px); }
+.dark .btn-glass { background: rgba(255,255,255,.05); }
+.dark .btn-glass:hover { background: rgba(139,92,246,.14); }
+
+/* Segmented — қурси фаъол бо дурахш */
+.seg { background: rgba(241,245,249,.9); box-shadow: inset 0 1px 3px rgba(15,23,42,.06); }
+.dark .seg { background: rgba(255,255,255,.05); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+.seg-on { background: linear-gradient(135deg, #7c3aed, #c026d3 60%, #2563eb);
+  box-shadow: 0 4px 14px -4px rgba(192, 38, 211, .65), inset 0 1px 0 rgba(255,255,255,.3);
+  animation: seg-pop .35s cubic-bezier(.34,1.56,.64,1); }
+@keyframes seg-pop { from { transform: scale(.88); } }
+
+/* Логотип */
+.logo-tile { isolation: isolate; background: linear-gradient(135deg, #8b5cf6, #ec4899, #3b82f6, #8b5cf6) 0 0 / 300% 300%;
+  box-shadow: 0 6px 20px -6px rgba(168,85,247,.8); animation: logo-flow 6s ease infinite; }
+.logo-tile::before { content: ''; position: absolute; inset: -3px; border-radius: 14px; z-index: -1; padding: 2px;
+  background: conic-gradient(from var(--tile-a), transparent 0 70%, #f0abfc, #67e8f9, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: tile-spin 3.5s linear infinite; }
+@keyframes logo-flow { 50% { background-position: 100% 100%; } }
+@keyframes tile-spin { to { --tile-a: 360deg; } }
+
+/* Рӯйхати амалиётҳо */
+.tx-row { position: relative; transition: background-color .25s, transform .25s cubic-bezier(.22,1,.36,1); }
+li.tx-row { animation: row-in .5s cubic-bezier(.22,1,.36,1) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+li.tx-row::before { content: ''; position: absolute; left: 0; top: 22%; bottom: 22%; width: 3px; border-radius: 0 4px 4px 0;
+  background: var(--cat); box-shadow: 0 0 10px var(--cat); opacity: .85; transform: scaleY(.4); transition: transform .3s; }
+li.tx-row:active::before, li.tx-row:hover::before { transform: scaleY(1); }
+.tx-row:hover { background: linear-gradient(90deg, rgba(139,92,246,.08), transparent 70%); }
+li.tx-row:hover { transform: translateX(3px); }
+.tx-ico { box-shadow: 0 4px 12px -6px currentColor, inset 0 1px 0 rgba(255,255,255,.25); transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+.tx-row:hover .tx-ico { transform: scale(1.1) rotate(-6deg); }
+@keyframes row-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-tile::after, .empty-tile, .page-accent, .seg-on, .logo-tile, .logo-tile::before, li.tx-row { animation: none !important; }
+}

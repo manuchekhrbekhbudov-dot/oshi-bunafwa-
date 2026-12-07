@@ -3,7 +3,7 @@ import clsx from 'clsx';
 export function Logo({ className, compact }: { className?: string; compact?: boolean }) {
   return (
     <div className={clsx('flex items-center gap-2.5', className)}>
-      <div className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-blue-600 shadow-glow">
+      <div className="logo-tile relative grid h-9 w-9 place-items-center rounded-xl">
         <span className="text-sm font-black text-white">H</span>
         <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-400 dark:border-ink-900" />
       </div>

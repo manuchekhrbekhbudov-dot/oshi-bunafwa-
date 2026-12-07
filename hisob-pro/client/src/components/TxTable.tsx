@@ -109,7 +109,7 @@ export function TxTable({
               const { Icon, c } = txVisual(tx.type);
               const editable = tx.type === 'INCOME' || tx.type === 'EXPENSE';
               return (
-                <tr key={tx.id} className="transition hover:bg-slate-50/80 dark:hover:bg-white/[0.02]">
+                <tr key={tx.id} className="tx-row">
                   <td className="td whitespace-nowrap">
                     <div className="font-medium">{formatDate(tx.occurredAt)}</div>
                     <div className="text-xs text-slate-500">{formatTime(tx.occurredAt)}</div>
@@ -167,12 +167,12 @@ export function TxTable({
       </div>
       {/* Mobile */}
       <ul className="divide-y divide-slate-100 dark:divide-white/[0.04] md:hidden">
-        {items.map((tx) => {
+        {items.map((tx, i) => {
           const { Icon, c } = txVisual(tx.type);
           const editable = tx.type === 'INCOME' || tx.type === 'EXPENSE';
           return (
-            <li key={tx.id} className="flex items-center gap-3 px-4 py-3">
-              <span className={clsx('grid h-10 w-10 shrink-0 place-items-center rounded-xl', c)}>
+            <li key={tx.id} className="tx-row flex items-center gap-3 px-4 py-3" style={{ ['--i' as string]: Math.min(i, 12), ['--cat' as string]: tx.category?.color ?? '#8b5cf6' }}>
+              <span className={clsx('tx-ico grid h-10 w-10 shrink-0 place-items-center rounded-xl', c)}>
                 <Icon className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1" onClick={() => editable && onEdit?.(tx)}>
