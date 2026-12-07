@@ -64,6 +64,7 @@ export async function copyFromOldDatabase(oldUrl: string, target: PrismaClient =
         continue;
       }
       const delegate = (target as unknown as Record<string, Delegate>)[model];
+      if (!delegate) continue;
       let n = 0;
       for (let i = 0; i < rows.length; i += batch) {
         n += (await delegate.createMany({ data: rows.slice(i, i + batch), skipDuplicates: true })).count;

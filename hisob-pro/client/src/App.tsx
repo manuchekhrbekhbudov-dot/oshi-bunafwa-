@@ -3,6 +3,7 @@ import { Splash } from './components/ui/Cinema';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
 import { AppLayout } from './components/layout/AppLayout';
+import { LockGate } from './components/AppLock';
 import { PageLoader } from './components/ui/misc';
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/auth/AuthPages';
 import { WifiOff } from 'lucide-react';
@@ -74,7 +75,7 @@ export default function App() {
         <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />
         <Route path="/forgot-password" element={<PublicOnly><ForgotPasswordPage /></PublicOnly>} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route element={<Protected><AppLayout /></Protected>}>
+        <Route element={<Protected><LockGate><AppLayout /></LockGate></Protected>}>
           <Route index element={<Dashboard />} />
           <Route path="income" element={<KindPage key="inc" kind="INCOME" />} />
           <Route path="expenses" element={<KindPage key="exp" kind="EXPENSE" />} />

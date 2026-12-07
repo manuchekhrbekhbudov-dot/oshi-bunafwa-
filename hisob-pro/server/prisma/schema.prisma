@@ -104,6 +104,23 @@ model User {
   stepsKeyHash  String?   @unique // калиди шахсӣ барои «Команды» (iPhone) — танҳо hash
   payday        Int?      // рӯзи маош (1–31) — барои «Имрӯз чанд сарф кунам?»
   spendReserve  Decimal   @default(0) @db.Decimal(18, 2) // маблағе, ки дастнохӯрда мемонад
+  pinHash       String?   // 🔒 PIN-и барнома (bcrypt)
+  pinFails      Int       @default(0)
+  passkeys      Passkey[]
+}
+
+/// Face ID / Touch ID / изи ангушт (WebAuthn)
+model Passkey {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String   @unique
+  publicKey    Bytes
+  counter      Int      @default(0)
+  transports   String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Session {

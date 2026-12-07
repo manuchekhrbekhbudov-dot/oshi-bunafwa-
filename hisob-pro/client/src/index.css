@@ -225,3 +225,12 @@ html:not(.dark) .btn-secondary .ripple, html:not(.dark) .btn-ghost .ripple { bac
 .cal-in-right { animation: cal-slide-r .35s ease-out both; }
 @keyframes cal-slide-l { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 @keyframes cal-slide-r { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+
+/* 🔒 Қулфи барнома */
+@keyframes pin-shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-10px)} 40%{transform:translateX(9px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(4px)} }
+.pin-shake { animation: pin-shake .45s ease-in-out; }
+.pin-key { transition: transform .12s ease, background-color .15s ease; -webkit-tap-highlight-color: transparent; }
+.pin-key:hover { background-color: rgb(99 102 241 / .15); }
+@keyframes lock-badge { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+.lock-badge { animation: lock-badge 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pin-shake, .lock-badge { animation: none; } }

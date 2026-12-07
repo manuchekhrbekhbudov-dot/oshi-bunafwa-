@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, setUnauthorizedHandler } from '../lib/api';
+import { markUnlocked } from '../lib/lock';
 import type { User } from '../lib/types';
 import { useI18n } from '../i18n';
 
@@ -98,11 +99,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (loginId: string, password: string) => {
     const r = await api.post<{ user: User }>('/auth/login', { login: loginId, password });
+    markUnlocked();
     resetData();
     setUser(r.user);
   };
   const register = async (name: string, email: string, password: string) => {
     const r = await api.post<{ user: User }>('/auth/register', { name, email, password, language: lang });
+    markUnlocked();
     resetData();
     setUser(r.user);
   };

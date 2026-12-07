@@ -16,6 +16,7 @@ import { api, ApiError } from '../lib/api';
 import { formatDate } from '../lib/dates';
 import type { Category, CategoryKind, Currency, Lang, User } from '../lib/types';
 import { InstallCard } from '../components/InstallApp';
+import { LockCard } from '../components/AppLock';
 
 function ProfileCard() {
   const { t, setLang } = useI18n();
@@ -500,6 +501,7 @@ export default function SettingsPage() {
             <div className="h-5" />
           </Card>
           <PasswordCard />
+          <LockCard />
         </div>
         <div className="space-y-6">
           {user?.isOwner && <RegistrationCard />}
