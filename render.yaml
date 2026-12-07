@@ -36,3 +36,9 @@ services:
       # Як бор: суроғаи базаи кӯҳнаи Render — ҳангоми оғоз ҳамаи маълумот ба базаи нав нусха мешавад
       - key: OLD_DATABASE_URL
         sync: false
+      # 🎤 паёми овозӣ дар бот (console.groq.com, ройгон)
+      - key: GROQ_API_KEY
+        sync: false
+      # 🧾 хондани чек аз сурат (console.anthropic.com)
+      - key: ANTHROPIC_API_KEY
+        sync: false

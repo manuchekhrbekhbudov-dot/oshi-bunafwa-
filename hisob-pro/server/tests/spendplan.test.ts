@@ -54,8 +54,10 @@ describe.skipIf(!hasDb)('нақшаи сарф ва тақвим (integration)',
     bot.setTelegramSender(async (method, body) => {
       if (method === 'getMe') return { username: 'hisob_test_bot' };
       if (method === 'sendMessage') sent.push(String(body.text));
+      if (method === 'getFile') return { file_path: 'voice/1.oga' };
       return true;
     });
+    bot.setTelegramTransport({ download: async () => Buffer.from('OggS-fake') });
     const { createApp } = await import('../src/app.js');
     await prisma.$executeRawUnsafe('TRUNCATE "User", "Session", "Account", "Category", "Transaction", "TelegramLink", "TelegramLinkCode", "RecurringPayment" CASCADE');
     app = createApp();
@@ -68,7 +70,7 @@ describe.skipIf(!hasDb)('нақшаи сарф ва тақвим (integration)',
     await say(`/start ${code}`);
     await hook({ callback_query: { id: 'c', data: 'income:skip', message: { chat: { id: CHAT, type: 'private' } } } });
   });
-  afterAll(() => bot?.setTelegramSender(null));
+  afterAll(() => { bot?.setTelegramSender(null); bot?.setTelegramTransport(null); });
 
   it('бе рӯзи маош — хомӯш; санҷиши майдонҳо', async () => {
     expect((await A.get('/api/spend-plan').expect(200)).body).toMatchObject({ enabled: false, payday: null });
@@ -122,6 +124,33 @@ describe.skipIf(!hasDb)('нақшаи сарф ва тақвим (integration)',
     expect(c.maxExpense).toBe('100');
     await A.get('/api/reports/calendar?month=2027-13').expect(400);
   });
+  it('🎤 паёми овозӣ → хароҷот', async () => {
+    const voice = await import('../src/services/telegram/voice.js');
+    const prev = process.env.GROQ_API_KEY;
+    delete process.env.GROQ_API_KEY;
+    await hook({ message: { voice: { file_id: 'v1', duration: 3 }, chat: { id: CHAT, type: 'private' }, from: { id: CHAT } } });
+    expect(last()).toContain('фаъол нест');
+    voice.setTranscriber(async () => 'Сиву панҷ сомонӣ нон');
+    try {
+      const before = await prisma.transaction.count();
+      await hook({ message: { voice: { file_id: 'v1', duration: 3 }, chat: { id: CHAT, type: 'private' }, from: { id: CHAT } } });
+      expect(sent.some((x) => x.includes('🎤 «Сиву панҷ сомонӣ нон»'))).toBe(true);
+      expect(await prisma.transaction.count()).toBe(before + 1);
+      const tx = await prisma.transaction.findFirst({ orderBy: { createdAt: 'desc' }, include: { category: true } });
+      expect(tx).toMatchObject({ type: 'EXPENSE' });
+      expect(String(tx!.amount)).toBe('35');
+      expect(tx!.category?.name).toBe('Хӯрок');
+      voice.setTranscriber(async () => 'салом');
+      await hook({ message: { voice: { file_id: 'v1', duration: 3 }, chat: { id: CHAT, type: 'private' }, from: { id: CHAT } } });
+      expect(last()).toContain('Маблағро нашунидам');
+      await hook({ message: { voice: { file_id: 'v1', duration: 120 }, chat: { id: CHAT, type: 'private' }, from: { id: CHAT } } });
+      expect(last()).toContain('Хеле дароз');
+    } finally {
+      voice.setTranscriber(null);
+      if (prev) process.env.GROQ_API_KEY = prev;
+    }
+  });
+
   it('/sol — натиҷаи сол дар бот', async () => {
     await say('/sol');
     expect(last()).toContain('дар як нигоҳ');

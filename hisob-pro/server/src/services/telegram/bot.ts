@@ -2,6 +2,7 @@
  * Telegram-бот: қабули паёмҳо (webhook), пайвастшавӣ, саволҳои аввал,
  * ҳисоботи ҳаррӯза (21:00) ва огоҳии фаврии хароҷоти зиёд.
  */
+import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
 import crypto from 'node:crypto';
 import { config } from '../../config.js';
 import { prisma } from '../../lib/prisma.js';
@@ -1020,6 +1021,8 @@ interface TgUpdate {
     text?: string;
     caption?: string;
     photo?: TgPhotoSize[];
+    voice?: { file_id: string; duration?: number; file_size?: number; mime_type?: string };
+    audio?: { file_id: string; duration?: number; file_size?: number; mime_type?: string; file_name?: string };
     contact?: { phone_number: string; user_id?: number; first_name?: string };
     chat: { id: number; type: string };
     from?: { id?: number; username?: string; first_name?: string };
@@ -1398,6 +1401,36 @@ export async function handleUpdate(update: TgUpdate) {
       console.error('[telegram] photo download failed', e);
     }
     return quickAdd(chatId, link.userId, lang, entry, photo);
+  }
+
+  // 🎤 Паёми овозӣ: «панҷоҳ сомонӣ нон» → хароҷот
+  const voice = msg.voice ?? msg.audio;
+  if (voice) {
+    const link = await prisma.telegramLink.findUnique({ where: { chatId } });
+    if (!link) return send(chatId, T.tg.notLinked);
+    const lang = await userLang(link.userId);
+    const ru = lang === 'ru';
+    if (link.step !== 'done') return;
+    if (!voiceEnabled()) {
+      return send(chatId, ru ? '🎤 Голосовые сообщения пока не включены. Напишите текстом, например: <code>50 хлеб</code>' : '🎤 Паёми овозӣ ҳоло фаъол нест. Бо матн нависед, масалан: <code>50 нон</code>');
+    }
+    if ((voice.duration ?? 0) > 60 || (voice.file_size ?? 0) > 5 * 1024 * 1024) {
+      return send(chatId, ru ? '🎤 Слишком длинно. Скажите коротко: «пятьдесят сомони хлеб»' : '🎤 Хеле дароз. Кӯтоҳ гӯед: «панҷоҳ сомонӣ нон»');
+    }
+    let heard = '';
+    try {
+      const data = await tgDownloadFile(voice.file_id);
+      heard = await transcribe(data, msg.audio?.file_name || 'voice.ogg');
+    } catch (e) {
+      console.error('[telegram] voice failed', e);
+      return send(chatId, ru ? '🎤 Не удалось распознать. Попробуйте ещё раз или напишите текстом.' : '🎤 Овоз шинохта нашуд. Боз кӯшиш кунед ё бо матн нависед.');
+    }
+    const entry = voiceToEntry(heard);
+    if (!entry) {
+      return send(chatId, `🎤 «${esc(heard || '…')}»\n\n` + (ru ? 'Не услышал сумму. Скажите, например: «пятьдесят сомони хлеб» или «доход три тысячи зарплата».' : 'Маблағро нашунидам. Масалан гӯед: «панҷоҳ сомонӣ нон» ё «даромад се ҳазор маош».'));
+    }
+    await send(chatId, `🎤 «${esc(heard)}»`);
+    return quickAdd(chatId, link.userId, lang, entry);
   }
 
   if (!msg.text) return;
