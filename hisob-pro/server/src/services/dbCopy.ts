@@ -29,6 +29,20 @@ const TABLES: { table: string; model: string; batch?: number }[] = [
   { table: 'Goal', model: 'goal' },
   { table: 'GoalContribution', model: 'goalContribution' },
   { table: 'RecurringPayment', model: 'recurringPayment' },
+  { table: 'Budget', model: 'budget' },
+  { table: 'Medicine', model: 'medicine' },
+  { table: 'MedicineDose', model: 'medicineDose' },
+  { table: 'DayMark', model: 'dayMark' },
+  { table: 'Event', model: 'event' },
+  { table: 'HealthSettings', model: 'healthSettings' },
+  { table: 'WaterLog', model: 'waterLog' },
+  { table: 'Habit', model: 'habit' },
+  { table: 'HabitLog', model: 'habitLog' },
+  { table: 'ShopItem', model: 'shopItem' },
+  { table: 'SleepLog', model: 'sleepLog' },
+  { table: 'StepLog', model: 'stepLog' },
+  { table: 'Achievement', model: 'achievement' },
+  { table: 'Passkey', model: 'passkey' },
 ];
 
 type Delegate = { createMany: (args: { data: unknown[]; skipDuplicates?: boolean }) => Promise<{ count: number }> };
