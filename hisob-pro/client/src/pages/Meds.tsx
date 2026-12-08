@@ -331,7 +331,7 @@ function TelegramHint() {
 }
 
 export default function MedsPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const q = useMeds();
@@ -355,6 +355,14 @@ export default function MedsPage() {
         actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => setForm({ open: true, initial: null })}>{t('medNew')}</Button>}
       />
       <TelegramHint />
+      <Link to="/food" className="food-banner" data-testid="food-banner">
+        <span className="text-3xl">🥗</span>
+        <span className="min-w-0 flex-1">
+          <b className="block text-base">{lang === 'ru' ? 'AI-здоровье: это вредно?' : 'AI-и саломатӣ: ин зарар дорад?'}</b>
+          <span className="text-sm opacity-90">{lang === 'ru' ? 'Спросите про еду, красители, E-добавки или сфотографируйте состав' : 'Дар бораи хӯрок, ранги маснуӣ, E-иловаҳо пурсед ё сурати таркибро гиред'}</span>
+        </span>
+        <span className="text-xl">→</span>
+      </Link>
       <HealthCard />
       <HabitsCard />
       <StepsCard />

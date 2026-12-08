@@ -18,7 +18,7 @@ import {
   Smartphone,
   Sun,
   Wallet,
-  X, Target, Pill, Trophy, CalendarDays } from 'lucide-react';
+  X, Target, Pill, Trophy, CalendarDays, Salad } from 'lucide-react';
 import { useInstall } from '../../lib/pwa';
 import { Logo } from './Logo';
 import { useI18n } from '../../i18n';
@@ -39,6 +39,7 @@ const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof L
       { to: '/debts', key: 'nav_debts', icon: HandCoins },
       { to: '/plans', key: 'nav_plans', icon: Target },
       { to: '/meds', key: 'nav_meds', icon: Pill },
+      { to: '/food', key: 'nav_food', icon: Salad },
       { to: '/awards', key: 'nav_awards', icon: Trophy },
     ],
   },

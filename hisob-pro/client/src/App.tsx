@@ -42,6 +42,7 @@ const History = lazy(() => import('./pages/History'));
 const Accounts = lazy(() => import('./pages/Accounts'));
 const Plans = lazy(() => import('./pages/Plans'));
 const Meds = lazy(() => import('./pages/Meds'));
+const FoodAI = lazy(() => import('./pages/FoodAI'));
 const Today = lazy(() => import('./pages/Today'));
 const Awards = lazy(() => import('./pages/Awards'));
 const CalendarPage = lazy(() => import('./pages/Calendar'));
@@ -85,6 +86,7 @@ export default function App() {
           <Route path="debts" element={<Debts />} />
           <Route path="plans" element={<Plans />} />
           <Route path="meds" element={<Meds />} />
+          <Route path="food" element={<FoodAI />} />
           <Route path="today" element={<Today />} />
           <Route path="awards" element={<Awards />} />
           <Route path="calendar" element={<CalendarPage />} />

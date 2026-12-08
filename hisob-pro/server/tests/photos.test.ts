@@ -184,4 +184,40 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
       rc.setReceiptReader(null);
     }
   });
+  it('🥗 AI-и саломатӣ: сайт ва бот (матн ва сурат)', async () => {
+    const fc = await import('../src/services/foodCheck.js');
+    expect((await A.get('/api/food').expect(200)).body.enabled).toBe(false);
+    await A.post('/api/food/check').send({ text: 'ранги маснуӣ' }).expect(503);
+    const seen: { text?: string; img: boolean; lang: string }[] = [];
+    fc.setFoodChecker(async (i) => {
+      seen.push({ text: i.text, img: !!i.image, lang: i.lang });
+      return { verdict: 'danger', title: 'Хатарнок — кӯшиш кунед нахӯред', summary: 'Рангҳои азо.', items: [{ name: 'Тартразин', code: 'E102', risk: 'high', why: 'Ба кӯдакон зарар' }], advice: ['Шарбати табиӣ нӯшед'], see_doctor: false };
+    });
+    try {
+      const r = (await A.post('/api/food/check').send({ text: 'ранги маснуӣ зарар дорад?' }).expect(200)).body;
+      expect(r).toMatchObject({ verdict: 'danger', items: [{ code: 'E102', risk: 'high' }] });
+      await A.post('/api/food/check').send({ data: `data:image/jpeg;base64,${JPEG.toString('base64')}` }).expect(200);
+      expect(seen.at(-1)).toMatchObject({ img: true, lang: 'tg' });
+      await A.post('/api/food/check').send({}).expect(400);
+      await request(app).post('/api/food/check').send({ text: 'x' }).expect(401);
+
+      const hook = (u: object) => request(app).post('/api/telegram/webhook').set('x-telegram-bot-api-secret-token', secret).send(u);
+      const before = (await A.get('/api/transactions')).body.items.length;
+      await hook({ message: { text: '? ранги маснуӣ', chat: { id: CHAT, type: 'private' } } }).expect(200);
+      expect(seen.at(-1)).toMatchObject({ text: 'ранги маснуӣ', img: false });
+      let last = String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text);
+      expect(last).toContain('E102');
+      expect(last).toContain('Хатарнок');
+      await hook({ message: { photo: [{ file_id: 'lbl', width: 900, height: 900 }], caption: '?', chat: { id: CHAT, type: 'private' } } }).expect(200);
+      expect(seen.at(-1)).toMatchObject({ img: true });
+      await hook({ message: { text: '/khurok чипс', chat: { id: CHAT, type: 'private' } } }).expect(200);
+      expect(seen.at(-1)!.text).toBe('чипс');
+      last = String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text);
+      expect(last).toContain('Тартразин');
+      // ҳеҷ хароҷот илова нашуд
+      expect((await A.get('/api/transactions')).body.items.length).toBe(before);
+    } finally {
+      fc.setFoodChecker(null);
+    }
+  });
 });

@@ -4,6 +4,7 @@
  */
 import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
 import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../receipt.js';
+import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
 import crypto from 'node:crypto';
 import { config } from '../../config.js';
 import { prisma } from '../../lib/prisma.js';
@@ -111,6 +112,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'goal', description: 'Мақсадҳои пасандоз / Цели накоплений' },
       { command: 'pul', description: 'Имрӯз чанд сарф кунам? / Сколько можно потратить' },
       { command: 'sol', description: 'Сол дар як нигоҳ / Итоги года' },
+      { command: 'khurok', description: '🥗 Хӯрок зарар дорад? / Вредно ли?' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
       { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
       { command: 'ruzho', description: 'Таваллуд ва тӯйҳо / Важные даты' },
@@ -1386,6 +1388,20 @@ export async function handleUpdate(update: TgUpdate) {
     const link = await prisma.telegramLink.findUnique({ where: { chatId } });
     if (!link) return send(chatId, T.tg.notLinked);
     const lang = await userLang(link.userId);
+    // 🥗 Сурат бо «?» / «санҷ» / «хӯрок» → AI-и саломатӣ
+    const cap = (msg.caption ?? '').trim();
+    if (link.step === 'done' && foodEnabled() && FOOD_RE.test(cap)) {
+      const best = [...msg.photo].filter((p) => (p.file_size ?? 0) <= MAX_PHOTO_BYTES).sort((a, b) => b.width * b.height - a.width * a.height)[0] ?? msg.photo[0];
+      try {
+        const data = await tgDownloadFile(best.file_id);
+        const mime = detectImageMime(data);
+        if (!mime) return send(chatId, T[lang].photoHint);
+        return foodReply(chatId, lang, cap.replace(FOOD_RE, '').trim(), { data, mime });
+      } catch (e) {
+        console.error('[telegram] food photo failed', e);
+        return send(chatId, lang === 'ru' ? '😕 Не удалось проверить. Попробуйте ещё раз.' : '😕 Санҷида нашуд. Боз кӯшиш кунед.');
+      }
+    }
     let entry = link.step === 'done' ? parseQuickEntry(msg.caption ?? '') : null;
     // 🧾 Сурат бе навишта → чекро мехонем
     const asReceipt = !entry && link.step === 'done' && receiptEnabled() && !(msg.caption ?? '').trim();
@@ -1491,6 +1507,21 @@ export async function handleUpdate(update: TgUpdate) {
   if (!link) return send(chatId, T.tg.notLinked);
   const lang = await userLang(link.userId);
   const t = T[lang];
+
+  // 🥗 «? ранги маснуӣ зарар дорад» ё /khurok … → AI-и саломатӣ
+  const foodCmd = ['khurok', 'xurok', 'food', 'salomati'].includes(cmd);
+  if (link.step === 'done' && (foodCmd || (!cmd && text.startsWith('?')))) {
+    const q = foodCmd ? args.join(' ') : text.replace(/^\?+/, '').trim();
+    if (!foodEnabled()) return send(chatId, lang === 'ru' ? '🥗 AI-помощник пока не включён.' : '🥗 AI-и саломатӣ ҳоло фаъол нест.');
+    if (!q)
+      return send(
+        chatId,
+        lang === 'ru'
+          ? '🥗 <b>Спросите о еде</b>\n\nНапишите: <code>? вредны ли искусственные красители</code>\nили отправьте фото состава с подписью <code>?</code>'
+          : '🥗 <b>Дар бораи хӯрок пурсед</b>\n\nНависед: <code>? ранги маснуӣ зарар дорад</code>\nё сурати таркиби маҳсулотро бо навиштаи <code>?</code> фиристед',
+      );
+    return foodReply(chatId, lang, q);
+  }
 
   // Саволи даромади моҳона (бе фармон)
   if (!cmd && link.step === 'monthly_income') {
@@ -1722,5 +1753,19 @@ export async function handleUpdate(update: TgUpdate) {
       return send(chatId, t.unlinked);
     default:
       return send(chatId, t.unknown);
+  }
+}
+
+
+const FOOD_RE = /^(\?|санҷ|санч|хӯрок|хурок|зарар|проверь|вредно|food)\s*/i;
+
+async function foodReply(chatId: string, lang: 'tg' | 'ru', text: string, image?: { data: Buffer; mime: string }) {
+  await send(chatId, lang === 'ru' ? '🥗 Проверяю…' : '🥗 Месанҷам…');
+  try {
+    const r = await checkFood({ text: text || undefined, image, lang });
+    return send(chatId, foodToTelegram(r, lang, esc));
+  } catch (e) {
+    console.error('[telegram] food failed', e);
+    return send(chatId, lang === 'ru' ? '😕 Не удалось получить ответ. Попробуйте ещё раз.' : '😕 Ҷавоб гирифта нашуд. Боз кӯшиш кунед.');
   }
 }

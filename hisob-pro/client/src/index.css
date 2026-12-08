@@ -583,3 +583,24 @@ li.tx-row:hover { transform: translateX(3px); }
 @media (hover: hover) { .dark .card:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 18px 40px -20px rgba(124, 58, 237, .45); } .dock-item:hover svg { transform: translateY(-2px) scale(1.08); } }
 
 @media (prefers-reduced-motion: reduce) { .ring-tip, .btn-primary::after, .wave { animation: none !important; } }
+
+/* ───────── 🥗 AI-и саломатӣ ───────── */
+.food-banner { position: relative; display: flex; align-items: center; gap: .9rem; padding: 1rem 1.1rem; border-radius: 1.25rem; color: #fff; overflow: hidden; isolation: isolate;
+  background: linear-gradient(120deg, #059669, #0d9488 35%, #7c3aed 75%, #db2777) 0 0 / 200% 100%;
+  box-shadow: 0 14px 34px -14px rgba(13, 148, 136, .7); animation: logo-flow 9s ease infinite; transition: transform .25s; }
+.food-banner::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.25) 50%, transparent 70%) -150% 0 / 250% 100% no-repeat; animation: tile-shine 4.5s ease-in-out infinite; }
+.food-banner:hover { transform: translateY(-2px); }
+.food-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .75rem; border-radius: 9999px; font-size: .75rem; font-weight: 600;
+  background: linear-gradient(135deg, rgba(16,185,129,.12), rgba(139,92,246,.12)); border: 1px solid rgba(139,92,246,.25); transition: transform .2s, box-shadow .2s; }
+.food-chip:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(139,92,246,.7); }
+.food-chip:disabled { opacity: .5; }
+.food-head { color: #fff; background: linear-gradient(120deg, var(--f1), var(--f2)); position: relative; }
+.food-head::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 80% at 100% 0, rgba(255,255,255,.25), transparent 60%); pointer-events: none; }
+.food-emoji { display: grid; place-items: center; width: 3rem; height: 3rem; flex-shrink: 0; font-size: 1.6rem; border-radius: 1rem; background: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); animation: num-pop .6s cubic-bezier(.34,1.56,.64,1) backwards .1s; }
+.food-safe { --f1: #059669; --f2: #14b8a6; }
+.food-caution { --f1: #d97706; --f2: #f59e0b; }
+.food-danger { --f1: #e11d48; --f2: #f97316; }
+.food-info { --f1: #7c3aed; --f2: #3b82f6; }
+.food-danger .food-emoji { animation: num-pop .6s cubic-bezier(.34,1.56,.64,1) backwards .1s, danger-pulse 1.6s ease-in-out .7s 3; }
+@keyframes danger-pulse { 50% { box-shadow: 0 0 0 8px rgba(255,255,255,.15), inset 0 1px 0 rgba(255,255,255,.4); } }
+@media (prefers-reduced-motion: reduce) { .food-banner, .food-banner::after, .food-emoji { animation: none !important; } }
