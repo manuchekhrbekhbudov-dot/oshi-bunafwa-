@@ -604,3 +604,6 @@ li.tx-row:hover { transform: translateX(3px); }
 .food-danger .food-emoji { animation: num-pop .6s cubic-bezier(.34,1.56,.64,1) backwards .1s, danger-pulse 1.6s ease-in-out .7s 3; }
 @keyframes danger-pulse { 50% { box-shadow: 0 0 0 8px rgba(255,255,255,.15), inset 0 1px 0 rgba(255,255,255,.4); } }
 @media (prefers-reduced-motion: reduce) { .food-banner, .food-banner::after, .food-emoji { animation: none !important; } }
+.food-day { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 2.1rem; padding: .25rem .2rem; border-radius: .7rem; color: #fff;
+  background: linear-gradient(140deg, var(--f1), var(--f2)); box-shadow: 0 4px 10px -6px var(--f1); font-size: .85rem; line-height: 1.1; }
+.food-points { font-size: 1.5rem; font-weight: 900; text-shadow: 0 2px 10px rgba(0,0,0,.25); animation: num-pop .7s cubic-bezier(.34,1.56,.64,1) backwards .25s; }

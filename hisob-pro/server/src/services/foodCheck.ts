@@ -20,6 +20,8 @@ export interface FoodInput {
   text?: string;
   image?: { data: Buffer; mime: string };
   lang: 'tg' | 'ru';
+  /** 'diary' — тамоми рӯзи хӯрокро баҳо медиҳад */
+  mode?: 'question' | 'diary';
 }
 
 type Checker = (input: FoodInput) => Promise<FoodCheck>;
@@ -78,6 +80,13 @@ const SYSTEM = (lang: 'tg' | 'ru') =>
     ? 'Answer in simple Russian.'
     : 'Answer in simple Tajik (Cyrillic script). Use everyday words; keep E-numbers and product names as they are.');
 
+const DIARY =
+  ' MODE: DAILY FOOD DIARY. The user lists what they ate today with times (and maybe today\'s purchases from their expenses — use them only as hints). ' +
+  'Judge the WHOLE DAY. verdict: "safe" = mostly healthy day; "caution" = some junk/sugar but not a lot; ' +
+  '"danger" = a lot of harmful food (several sugary drinks, energy drinks, fast food, chips, processed meat, sweets with artificial colours, very late heavy meals). ' +
+  'items: every food/drink eaten, name prefixed with its time like "13:00 — Кола" (no time → just the name), risk per item, why = one short sentence; for harmful items say plainly not to eat it. ' +
+  'title: short verdict for the day. advice: concrete tips for tomorrow (what to replace with what). Be encouraging when the day was good.';
+
 let client: Anthropic | null = null;
 
 export async function checkFood(input: FoodInput): Promise<FoodCheck> {
@@ -96,7 +105,7 @@ export async function checkFood(input: FoodInput): Promise<FoodCheck> {
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA as unknown as Record<string, unknown> } },
-    system: SYSTEM(input.lang),
+    system: SYSTEM(input.lang) + (input.mode === 'diary' ? DIARY : ''),
     messages: [{ role: 'user', content }],
   });
   if (response.stop_reason === 'refusal') throw new Error('food: refused');

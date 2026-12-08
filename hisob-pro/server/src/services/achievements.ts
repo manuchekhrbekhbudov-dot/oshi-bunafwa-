@@ -34,6 +34,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { code: 'meds_20', icon: '💊', target: 20, title: { tg: 'Табобати бонизом', ru: 'Дисциплина лечения' }, desc: { tg: '20 бор дору ба вақт хӯрда шуд', ru: '20 раз лекарство принято вовремя' } },
   { code: 'water_7', icon: '💧', target: 7, title: { tg: 'Дарёи об', ru: 'Водный баланс' }, desc: { tg: '7 рӯз пай дар пай мақсади об', ru: '7 дней подряд норма воды' } },
   { code: 'steps_10k', icon: '🚶', target: 1, title: { tg: 'Даҳ ҳазор', ru: 'Десять тысяч' }, desc: { tg: 'Дар як рӯз 10 000 қадам', ru: '10 000 шагов за день' } },
+  { code: 'food_7', icon: '🥗', target: 7, title: { tg: 'Хӯроки солим', ru: 'Здоровое питание' }, desc: { tg: '7 рӯз пай дар пай хӯроки солим (3 рӯзи зарарнок дар ҳафта — медал гирифта мешавад)', ru: '7 здоровых дней подряд (3 вредных дня за неделю — медаль снимается)' } },
   { code: 'shop_20', icon: '🛒', target: 20, title: { tg: 'Харидори доно', ru: 'Умный покупатель' }, desc: { tg: '20 чиз аз рӯйхати харид харида шуд', ru: 'Куплено 20 вещей из списка' } },
 ];
 
@@ -64,6 +65,7 @@ export async function achievementProgress(userId: string, now = new Date()) {
     prisma.shopItem.count({ where: { userId, done: true } }),
     habitsToday(userId, today),
   ]);
+  const foodSafe = await prisma.foodLog.findMany({ where: { userId, verdict: 'safe', day: { gte: shiftDay(today, -60) } }, select: { day: true } });
   const logDays = new Set([...recentTx.map((t) => formatInTimeZone(t.occurredAt, TZ, 'yyyy-MM-dd')), ...marks.map((m) => m.day)]);
   const goal = settings?.waterGoal ?? 8;
   const waterDays = new Set(water.filter((w) => w.count >= goal).map((w) => w.day));
@@ -92,6 +94,7 @@ export async function achievementProgress(userId: string, now = new Date()) {
     water_7: consecutiveDays(waterDays, today),
     steps_10k: steps10k,
     shop_20: bought,
+    food_7: consecutiveDays(new Set(foodSafe.map((f) => f.day)), today),
   };
   return values;
 }

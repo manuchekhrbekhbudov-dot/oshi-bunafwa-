@@ -5,6 +5,7 @@
 import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
 import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../receipt.js';
 import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
+import { evaluateDiary, diaryFooter, foodAskDue, todayPurchases } from '../foodDiary.js';
 import crypto from 'node:crypto';
 import { config } from '../../config.js';
 import { prisma } from '../../lib/prisma.js';
@@ -113,6 +114,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'pul', description: 'Имрӯз чанд сарф кунам? / Сколько можно потратить' },
       { command: 'sol', description: 'Сол дар як нигоҳ / Итоги года' },
       { command: 'khurok', description: '🥗 Хӯрок зарар дорад? / Вредно ли?' },
+      { command: 'khurdam', description: '🍽 Имрӯз чӣ хӯрдам / Что я ел сегодня' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
       { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
       { command: 'ruzho', description: 'Таваллуд ва тӯйҳо / Важные даты' },
@@ -998,6 +1000,7 @@ export async function runScheduledJobs(now = new Date()) {
     medicines: await safe('medicines', () => sendMedicineReminders(now)),
     events: await safe('events', () => sendEventReminders(now)),
     health: await safe('health', () => sendHealthReminders(now)),
+    food: await safe('food', () => sendFoodAsks(now)),
     habits: await safe('habits', () => sendHabitReminders(now)),
     healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
     achievements: await safe('achievements', () => sendAchievementChecks(now)),
@@ -1508,6 +1511,28 @@ export async function handleUpdate(update: TgUpdate) {
   const lang = await userLang(link.userId);
   const t = T[lang];
 
+  // 🍽 Рӯзномаи хӯрок: /khurdam … ё ҷавоб ба саволи шом
+  const diaryCmd = ['khurdam', 'xurdam', 'diary'].includes(cmd);
+  if (link.step === 'done' && (diaryCmd || (!cmd && !text.startsWith('?')))) {
+    const hs = diaryCmd ? null : await prisma.healthSettings.findUnique({ where: { userId: link.userId }, select: { foodAwaitDay: true } });
+    const today = todayKey();
+    const awaiting = !!hs?.foodAwaitDay && (hs.foodAwaitDay === today || hs.foodAwaitDay === shiftDay(today, -1));
+    if (diaryCmd || (awaiting && !parseQuickEntry(text))) {
+      const body = diaryCmd ? args.join(' ').trim() : text;
+      if (!foodEnabled()) return send(chatId, lang === 'ru' ? '🍽 AI-помощник пока не включён.' : '🍽 AI-и саломатӣ ҳоло фаъол нест.');
+      if (!body) return send(chatId, foodAskText(lang, []));
+      await send(chatId, lang === 'ru' ? '🍽 Смотрю, что вы ели…' : '🍽 Мебинам, ки чӣ хӯрдед…');
+      try {
+        const day = diaryCmd ? today : hs!.foodAwaitDay!;
+        const d = await evaluateDiary(link.userId, body, lang, day);
+        return send(chatId, foodToTelegram(d.result, lang, esc) + '\n' + diaryFooter(d, lang));
+      } catch (e) {
+        console.error('[telegram] diary failed', e);
+        return send(chatId, lang === 'ru' ? '😕 Не удалось проверить. Напишите ещё раз.' : '😕 Санҷида нашуд. Боз нависед.');
+      }
+    }
+  }
+
   // 🥗 «? ранги маснуӣ зарар дорад» ё /khurok … → AI-и саломатӣ
   const foodCmd = ['khurok', 'xurok', 'food', 'salomati'].includes(cmd);
   if (link.step === 'done' && (foodCmd || (!cmd && text.startsWith('?')))) {
@@ -1768,4 +1793,50 @@ async function foodReply(chatId: string, lang: 'tg' | 'ru', text: string, image?
     console.error('[telegram] food failed', e);
     return send(chatId, lang === 'ru' ? '😕 Не удалось получить ответ. Попробуйте ещё раз.' : '😕 Ҷавоб гирифта нашуд. Боз кӯшиш кунед.');
   }
+}
+
+
+function foodAskText(lang: 'tg' | 'ru', buys: { time: string; what: string }[]) {
+  const ru = lang === 'ru';
+  const lines = [
+    ru ? '🍽 <b>Что вы сегодня ели?</b>' : '🍽 <b>Имрӯз чӣ хӯрдед?</b>',
+    ru ? 'Напишите время и еду одним сообщением, например:' : 'Соат ва хӯрокро дар як паём нависед, масалан:',
+    ru ? '<code>08:00 хлеб, чай\n13:00 плов, кола\n19:00 чипсы</code>' : '<code>08:00 нон, чой\n13:00 палов, кола\n19:00 чипс</code>',
+  ];
+  if (buys.length) {
+    lines.push('', ru ? '🛒 Сегодня вы покупали:' : '🛒 Имрӯз харидед:');
+    for (const b of buys.slice(0, 10)) lines.push(`• ${b.time} ${esc(b.what)}`);
+  }
+  lines.push('', ru ? '🤖 AI оценит день: вредное — «лучше не есть», много вредного — минус очки и медаль.' : '🤖 AI рӯзро баҳо медиҳад: зарарнок — «нахӯред», бисёр зарарнок — хол ва медал минус.');
+  return lines.join('\n');
+}
+
+/** Ҳар дақиқа: шом (бо пешфарз 22:00) «Имрӯз чӣ хӯрдед?» — як бор дар рӯз */
+export async function sendFoodAsks(now = new Date()) {
+  if (!telegramEnabled() || !foodEnabled()) return { sent: 0 };
+  const links = await prisma.telegramLink.findMany({
+    where: { step: 'done' },
+    select: { chatId: true, userId: true, user: { select: { language: true, health: true } } },
+  });
+  let sent = 0;
+  for (const l of links) {
+    const h = l.user.health ?? { foodOn: true, foodTime: '22:00', lastFoodAskDay: null };
+    const day = foodAskDue(h, now);
+    if (!day) continue;
+    if (await prisma.foodLog.findUnique({ where: { userId_day: { userId: l.userId, day } } })) continue;
+    const claimed = l.user.health
+      ? (await prisma.healthSettings.updateMany({
+          where: { userId: l.userId, OR: [{ lastFoodAskDay: null }, { lastFoodAskDay: { not: day } }] },
+          data: { lastFoodAskDay: day, foodAwaitDay: day },
+        })).count
+      : (await prisma.healthSettings.createMany({ data: [{ userId: l.userId, lastFoodAskDay: day, foodAwaitDay: day }], skipDuplicates: true })).count;
+    if (claimed !== 1) continue;
+    const lang: Lang = l.user.language === 'ru' ? 'ru' : 'tg';
+    const buys = await todayPurchases(l.userId, day);
+    await send(l.chatId, foodAskText(lang, buys)).then(
+      () => sent++,
+      (e) => console.error('[telegram] food ask', e),
+    );
+  }
+  return { sent };
 }

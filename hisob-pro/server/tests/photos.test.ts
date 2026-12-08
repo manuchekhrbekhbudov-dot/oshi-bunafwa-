@@ -220,4 +220,63 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
       fc.setFoodChecker(null);
     }
   });
+
+  it('🍽 рӯзномаи хӯрок: саволи шом, ҷавоб, хол ва гирифтани медал', async () => {
+    const fc = await import('../src/services/foodCheck.js');
+    const userId = (await prisma.telegramLink.findUniqueOrThrow({ where: { chatId: String(CHAT) } })).userId;
+    let verdict: 'safe' | 'danger' = 'danger';
+    const seen: { text?: string; mode?: string }[] = [];
+    fc.setFoodChecker(async (i) => {
+      seen.push({ text: i.text, mode: i.mode });
+      return { verdict, title: verdict === 'danger' ? 'Рӯзи зарарнок' : 'Рӯзи солим', summary: '...', items: [{ name: '13:00 — Кола', code: null, risk: 'high', why: 'Шакари зиёд — нахӯред' }], advice: ['Ба ҷои кола об'], see_doctor: false };
+    });
+    try {
+      // 22:05 дар Душанбе → бот мепурсад
+      const at = fromZonedTime(`${day}T22:05:00`, 'Asia/Dushanbe');
+      await prisma.foodLog.deleteMany({ where: { userId } });
+      const r1 = await bot.sendFoodAsks(at);
+      expect(r1.sent).toBe(1);
+      expect((await bot.sendFoodAsks(at)).sent).toBe(0); // як бор дар рӯз
+      expect(String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text)).toContain('Имрӯз чӣ хӯрдед');
+      // 21:00 — ҳанӯз не (рӯзи дигар санҷида намешавад, чунки lastFoodAskDay = day)
+
+      const hook = (u: object) => request(app).post('/api/telegram/webhook').set('x-telegram-bot-api-secret-token', secret).send(u);
+      const before = (await A.get('/api/transactions')).body.items.length;
+      await hook({ message: { text: '08:00 нон, чой\n13:00 палов, кола\n19:00 чипс', chat: { id: CHAT, type: 'private' } } }).expect(200);
+      expect(seen.at(-1)).toMatchObject({ mode: 'diary' });
+      expect(seen.at(-1)!.text).toContain('13:00 палов, кола');
+      const last = String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text);
+      expect(last).toContain('Кола');
+      expect(last).toContain('-20');
+      expect((await A.get('/api/transactions')).body.items.length).toBe(before); // хароҷот нашуд
+      const log = await prisma.foodLog.findUniqueOrThrow({ where: { userId_day: { userId, day } } });
+      expect(log).toMatchObject({ verdict: 'danger', points: -20 });
+      // интизорӣ тамом шуд → «50 нон» боз хароҷот аст
+      expect((await prisma.healthSettings.findUnique({ where: { userId } }))!.foodAwaitDay).toBeNull();
+
+      // Сайт: рӯзнома ва танзимот
+      const d = (await A.get('/api/food/diary').expect(200)).body;
+      expect(d).toMatchObject({ total: -20, badWeek: 1, foodOn: true, foodTime: '22:00' });
+      expect((await A.put('/api/food/settings').send({ foodTime: '21:30' }).expect(200)).body.foodTime).toBe('21:30');
+      await A.put('/api/food/settings').send({ foodTime: '25:00' }).expect(400);
+
+      // Медал: 7 рӯзи солим → медал; 3 рӯзи зарарнок → гирифта мешавад
+      const { shiftDay } = await import('../src/lib/dates.js');
+      await prisma.foodLog.deleteMany({ where: { userId } });
+      for (let k = 1; k <= 6; k++)
+        await prisma.foodLog.create({ data: { userId, day: shiftDay(day, -k), text: 'x', verdict: 'safe', points: 10, result: {} } });
+      verdict = 'safe';
+      const ok = (await A.post('/api/food/diary').send({ text: 'сабзӣ, себ, об' }).expect(200)).body;
+      expect(ok).toMatchObject({ newMedal: true, points: 10, stats: { streak: 7, hasMedal: true } });
+      await prisma.foodLog.update({ where: { userId_day: { userId, day: shiftDay(day, -1) } }, data: { verdict: 'danger', points: -20 } });
+      await prisma.foodLog.update({ where: { userId_day: { userId, day: shiftDay(day, -2) } }, data: { verdict: 'danger', points: -20 } });
+      verdict = 'danger';
+      const bad = (await A.post('/api/food/diary').send({ text: 'энергетик, чипс, колбаса' }).expect(200)).body;
+      expect(bad).toMatchObject({ lostMedal: true, points: -20, stats: { badWeek: 3, hasMedal: false } });
+      await hook({ message: { text: '/khurdam кола ва чипс', chat: { id: CHAT, type: 'private' } } }).expect(200);
+      expect(String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text)).toContain('Рӯзи зарарнок');
+    } finally {
+      fc.setFoodChecker(null);
+    }
+  });
 });

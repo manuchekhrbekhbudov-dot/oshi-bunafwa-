@@ -12,6 +12,7 @@ import { useI18n } from '../i18n';
 import { Card, PageHeader } from '../components/ui/misc';
 import { Button } from '../components/ui/Button';
 import { useToast } from '../components/ui/Toast';
+import { FoodDiaryCard } from '../components/FoodDiary';
 
 type Verdict = 'safe' | 'caution' | 'danger' | 'info';
 interface FoodCheck {
@@ -27,7 +28,7 @@ interface Entry { id: number; q: string; photo: string | null; r: FoodCheck }
 const L = {
   tg: {
     title: 'AI-и саломатӣ',
-    sub: 'Пурсед: ин хӯрок, нӯшокӣ ё ранги маснуӣ зарар дорад?',
+    sub: 'Шом AI мепурсад, ки чӣ хӯрдед, ва зарарнокро мегӯяд',
     ph: 'Масалан: ранги маснуӣ дар конфет зарар дорад?',
     ask: 'Пурсидан',
     photo: 'Сурати таркиб',
@@ -40,10 +41,11 @@ const L = {
     verdict: { safe: 'Бехатар', caution: 'Эҳтиёт шавед', danger: 'Хатарнок', info: 'Маълумот' },
     risk: { low: 'кам', medium: 'миёна', high: 'баланд' },
     empty: 'Савол нависед ё сурати этикеткаро гиред — AI фавран ҷавоб медиҳад.',
+    askTitle: 'Дар бораи ягон хӯрок пурсед',
   },
   ru: {
     title: 'AI-здоровье',
-    sub: 'Спросите: вредна ли эта еда, напиток или краситель?',
+    sub: 'Вечером AI спросит, что вы ели, и подскажет, что вредно',
     ph: 'Например: вредны ли искусственные красители в конфетах?',
     ask: 'Спросить',
     photo: 'Фото состава',
@@ -56,6 +58,7 @@ const L = {
     verdict: { safe: 'Безопасно', caution: 'Осторожно', danger: 'Вредно', info: 'Информация' },
     risk: { low: 'низкий', medium: 'средний', high: 'высокий' },
     empty: 'Напишите вопрос или сфотографируйте этикетку — AI ответит сразу.',
+    askTitle: 'Спросите про любую еду',
   },
 };
 
@@ -107,7 +110,12 @@ export default function FoodAIPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title={<span className="inline-flex items-center gap-2">🥗 {l.title}</span>} subtitle={l.sub} />
+      <PageHeader title={l.title} subtitle={l.sub} />
+
+      <div className="mb-5">
+        <FoodDiaryCard enabled={!!enabled.data?.enabled} />
+      </div>
+      <p className="mb-2 px-1 text-sm font-bold">🥗 {l.askTitle}</p>
 
       <Card className="food-ask p-4 sm:p-5">
         {enabled.data && !enabled.data.enabled && <p className="mb-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-300">{l.off}</p>}

@@ -107,6 +107,7 @@ model User {
   pinHash       String?   // 🔒 PIN-и барнома (bcrypt)
   pinFails      Int       @default(0)
   passkeys      Passkey[]
+  foodLogs      FoodLog[]
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)
@@ -569,6 +570,11 @@ model HealthSettings {
   sleepOn     Boolean   @default(false)
   sleepTime   String    @default("23:00")
   lastSleepDay String?
+  // 🍽 Шом: «Имрӯз чӣ хӯрдед?» → AI баҳо медиҳад
+  foodOn      Boolean   @default(true)
+  foodTime    String    @default("22:00")
+  lastFoodAskDay String?
+  foodAwaitDay   String? // бот ҷавоби рӯзномаи хӯрокро интизор аст
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 }
@@ -664,4 +670,20 @@ model Achievement {
   seen       Boolean  @default(false) // аниматсия дар сайт нишон дода шуд
 
   @@unique([userId, code])
+}
+
+// 🍽 Рӯзномаи хӯрок: ҳар рӯз як сабт, AI баҳо медиҳад, хол илова/кам мешавад
+model FoodLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       String // 'yyyy-MM-dd'
+  text      String
+  verdict   String // safe | caution | danger | info
+  points    Int      @default(0)
+  result    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day])
 }
