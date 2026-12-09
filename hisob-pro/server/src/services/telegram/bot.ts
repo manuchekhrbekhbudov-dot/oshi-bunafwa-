@@ -6,6 +6,7 @@ import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
 import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../receipt.js';
 import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
 import { askMoney, moneyChatEnabled } from '../aiChat.js';
+import { logWeight, markWorkout, parseKg, weightAskDue, workoutDue, workoutText } from '../body.js';
 import { evaluateDiary, diaryFooter, foodAskDue, todayPurchases } from '../foodDiary.js';
 import crypto from 'node:crypto';
 import { config } from '../../config.js';
@@ -116,6 +117,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'sol', description: 'Сол дар як нигоҳ / Итоги года' },
       { command: 'khurok', description: '🥗 Хӯрок зарар дорад? / Вредно ли?' },
       { command: 'ai', description: '🤖 Савол дар бораи пул / Вопрос о деньгах' },
+      { command: 'vazn', description: '⚖️ Вазн / Вес' },
       { command: 'khurdam', description: '🍽 Имрӯз чӣ хӯрдам / Что я ел сегодня' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
       { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
@@ -1006,6 +1008,7 @@ export async function runScheduledJobs(now = new Date()) {
     events: await safe('events', () => sendEventReminders(now)),
     health: await safe('health', () => sendHealthReminders(now)),
     food: await safe('food', () => sendFoodAsks(now)),
+    body: await safe('body', () => sendBodyReminders(now)),
     habits: await safe('habits', () => sendHabitReminders(now)),
     healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
     achievements: await safe('achievements', () => sendAchievementChecks(now)),
@@ -1319,6 +1322,11 @@ export async function handleUpdate(update: TgUpdate) {
       const day = localHour(new Date()) < 6 ? shiftDay(todayKey(), -1) : todayKey();
       await prisma.sleepLog.upsert({ where: { userId_day: { userId: link.userId, day } }, create: { userId: link.userId, day }, update: {} });
       await send(chatId, T[lang].sleepOk);
+    } else if (data === 'wk:done') {
+      const b = await markWorkout(link.userId);
+      await send(chatId, lang === 'ru' ? `💪 Отлично! Тренировок подряд: <b>${b.workoutStreak}</b>` : `💪 Офарин! Машқ пай дар пай: <b>${b.workoutStreak}</b> рӯз`);
+      const { evaluateAndNotify } = await import('../achievements.js');
+      await evaluateAndNotify(link.userId).catch(() => undefined);
     } else if (data.startsWith('hb:')) {
       const [, ans, id] = data.split(':');
       if (ans === 'n') return send(chatId, T[lang].habitSkip);
@@ -1544,6 +1552,29 @@ export async function handleUpdate(update: TgUpdate) {
   if (!link) return send(chatId, T.tg.notLinked);
   const lang = await userLang(link.userId);
   const t = T[lang];
+
+  // ⚖️ Вазн: /vazn 72.5 ё ҷавоб ба саволи якшанбе
+  if (link.step === 'done' && (['vazn', 'ves', 'weight'].includes(cmd) || (!cmd && parseKg(text) !== null))) {
+    const isCmd = !!cmd;
+    const kg = parseKg(isCmd ? args.join(' ') : text);
+    let awaiting = isCmd;
+    if (!isCmd) {
+      const hs = await prisma.healthSettings.findUnique({ where: { userId: link.userId }, select: { weightAwaitDay: true } });
+      awaiting = !!hs?.weightAwaitDay && hs.weightAwaitDay >= shiftDay(todayKey(), -1);
+    }
+    if (awaiting) {
+      if (kg === null) return send(chatId, lang === 'ru' ? '⚖️ Напишите вес, например: <code>/vazn 72.5</code>' : '⚖️ Вазнро нависед, масалан: <code>/vazn 72.5</code>');
+      const b = await logWeight(link.userId, kg);
+      const ch = b.change30;
+      const lines = [
+        lang === 'ru' ? `⚖️ Записано: <b>${kg} кг</b>` : `⚖️ Сабт шуд: <b>${kg} кг</b>`,
+        ch !== null && ch !== 0 ? (lang === 'ru' ? `За месяц: ${ch > 0 ? '+' : ''}${ch} кг` : `Дар як моҳ: ${ch > 0 ? '+' : ''}${ch} кг`) : '',
+        b.goal ? (lang === 'ru' ? `🎯 До цели: ${Math.round((kg - b.goal) * 10) / 10} кг` : `🎯 То ҳадаф: ${Math.round((kg - b.goal) * 10) / 10} кг`) : '',
+        b.bmi ? `BMI: ${b.bmi}` : '',
+      ].filter(Boolean);
+      return send(chatId, lines.join('\n'));
+    }
+  }
 
   // 🤖 /ai савол дар бораи пул
   if (link.step === 'done' && ['ai', 'pul', 'puli'].includes(cmd)) {
@@ -1954,4 +1985,33 @@ async function familyMessage(chatId: string, fam: { ownerId: string; name: strin
   const owner = await prisma.telegramLink.findUnique({ where: { userId: fam.ownerId } });
   if (owner)
     await send(owner.chatId, `${who}: ${entry.type === 'INCOME' ? '+' : '−'}${entry.amount}${entry.text ? ` · ${esc(entry.text)}` : ''}`).catch(() => undefined);
+}
+
+
+/** Ҳар дақиқа: ⚖️ якшанбе вазн, 🏋️ машқи рӯзона */
+export async function sendBodyReminders(now = new Date()) {
+  if (!telegramEnabled()) return { sent: 0 };
+  const list = await prisma.healthSettings.findMany({
+    where: { OR: [{ weightAskOn: true }, { workoutOn: true }], user: { telegram: { isNot: null } } },
+    include: { user: { select: { language: true, telegram: true } } },
+  });
+  let sent = 0;
+  for (const h of list) {
+    const link = h.user.telegram;
+    if (!link) continue;
+    const lang: Lang = h.user.language === 'ru' ? 'ru' : 'tg';
+    const wd = weightAskDue(h, now);
+    if (wd) {
+      const ok = await prisma.healthSettings.updateMany({ where: { id: h.id, OR: [{ lastWeightAskDay: null }, { lastWeightAskDay: { not: wd } }] }, data: { lastWeightAskDay: wd, weightAwaitDay: wd } });
+      if (ok.count === 1)
+        await send(link.chatId, lang === 'ru' ? '⚖️ <b>Доброе утро! Сколько вы весите сегодня?</b>\nНапишите число, например: <code>72.5</code>' : '⚖️ <b>Субҳ ба хайр! Имрӯз вазнатон чанд аст?</b>\nРақамро нависед, масалан: <code>72.5</code>').then(() => sent++, (e) => console.error('[telegram] weight', e));
+    }
+    const kd = workoutDue(h, now);
+    if (kd) {
+      const ok = await prisma.healthSettings.updateMany({ where: { id: h.id, OR: [{ lastWorkoutDay: null }, { lastWorkoutDay: { not: kd } }] }, data: { lastWorkoutDay: kd } });
+      if (ok.count === 1)
+        await send(link.chatId, workoutText(kd, lang), { reply_markup: { inline_keyboard: [[{ text: lang === 'ru' ? '✅ Сделал' : '✅ Иҷро кардам', callback_data: 'wk:done' }]] } }).then(() => sent++, (e) => console.error('[telegram] workout', e));
+    }
+  }
+  return { sent };
 }

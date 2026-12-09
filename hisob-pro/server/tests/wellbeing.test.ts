@@ -197,4 +197,42 @@ describe.skipIf(!hasDb)('одатҳо, харид ва ҳисоботи сало
     expect(again.justCompleted).toBe(false);
     expect(sent.slice(n).some((m) => String(m.text).includes('Челленҷ иҷро шуд'))).toBe(false);
   });
+
+  it('⚖️ вазн ва 🏋️ машқ: сайт, бот, якшанбе, медал', async () => {
+    const { fromZonedTime } = await import('date-fns-tz');
+    const { prisma: db } = await import('../src/lib/prisma.js');
+    let b = (await A.put('/api/body/settings').send({ heightCm: 175, weightGoal: 70, weightAskOn: true, workoutOn: true, workoutTime: '07:30' }).expect(200)).body;
+    expect(b).toMatchObject({ heightCm: 175, goal: 70, weightAskOn: true, workoutOn: true });
+    b = (await A.post('/api/body/weight').send({ kg: 76.4 }).expect(200)).body;
+    expect(b).toMatchObject({ current: 76.4, bmi: 24.9 });
+    await A.post('/api/body/weight').send({ kg: 10 }).expect(400);
+    // 72 бе интизорӣ → хароҷот аст, на вазн
+    await say('72 нон');
+    expect(last()).not.toContain('кг');
+    // Якшанбе 10:05 → савол; ҷавоб «75,9»
+    const sunday = fromZonedTime('2026-12-13T10:05:00', 'Asia/Dushanbe');
+    const r = await bot.sendBodyReminders(sunday);
+    expect(r.sent).toBeGreaterThanOrEqual(1);
+    expect(sent.some((m) => m.text.includes('вазнатон чанд'))).toBe(true);
+    await say('75,9');
+    expect(last()).toContain('75.9 кг');
+    expect(last()).toContain('То ҳадаф: 5.9 кг');
+    await say('/vazn 75.5');
+    expect(last()).toContain('75.5 кг');
+    // Машқ 07:35 → матн бо тугма; «Иҷро кардам»
+    const morning = fromZonedTime('2026-12-14T07:35:00', 'Asia/Dushanbe');
+    await bot.sendBodyReminders(morning);
+    const w = sent.find((m) => m.text.includes('Машқи рӯз'));
+    expect(w).toBeTruthy();
+    expect(JSON.stringify(w!.markup)).toContain('wk:done');
+    expect((await bot.sendBodyReminders(morning)).sent).toBe(0);
+    await press('wk:done');
+    expect(last()).toContain('Офарин');
+    const { shiftDay, todayKey } = await import('../src/lib/dates.js');
+    for (let k = 1; k <= 6; k++) await db.workoutLog.create({ data: { userId, day: shiftDay(todayKey(), -k) } });
+    b = (await A.post('/api/body/workout/done').expect(200)).body;
+    expect(b).toMatchObject({ workoutDoneToday: true, workoutStreak: 7 });
+    await press('wk:done');
+    expect(await db.achievement.findFirst({ where: { userId, code: 'workout_7' } })).toBeTruthy();
+  });
 });

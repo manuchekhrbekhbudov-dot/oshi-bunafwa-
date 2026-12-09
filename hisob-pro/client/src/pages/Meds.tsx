@@ -17,6 +17,7 @@ import { Field, Input } from '../components/ui/Field';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { HealthCard } from '../components/Life';
+import { WeightCard, WorkoutCard } from '../components/BodyCards';
 import { HabitsCard, HealthReportCard, StepsCard } from '../components/Wellbeing';
 
 export interface Medicine {
@@ -365,6 +366,8 @@ export default function MedsPage() {
       </Link>
       <HealthCard />
       <HabitsCard />
+      <WeightCard />
+      <WorkoutCard />
       <StepsCard />
       <HealthReportCard />
       <Card>

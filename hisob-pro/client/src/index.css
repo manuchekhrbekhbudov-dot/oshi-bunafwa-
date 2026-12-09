@@ -626,3 +626,6 @@ li.tx-row:hover { transform: translateX(3px); }
   background: linear-gradient(120deg, #f97316, #ef4444); box-shadow: 0 6px 16px -8px #f97316; }
 .challenge-bar { height: 6px; border-radius: 9999px; background: rgba(148,163,184,.2); overflow: hidden; }
 .challenge-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b5cf6, #ec4899, #f59e0b); box-shadow: 0 0 10px #ec4899; transition: width .6s cubic-bezier(.22,1,.36,1); }
+.workout-hero { position: relative; overflow: hidden; padding: 1rem 1.1rem; border-radius: 1.25rem; color: #fff;
+  background: linear-gradient(130deg, #f97316, #ec4899 55%, #8b5cf6); box-shadow: 0 14px 30px -16px #ec4899; }
+.workout-hero::after { content: '🏋️'; position: absolute; right: -6px; bottom: -14px; font-size: 5rem; opacity: .18; transform: rotate(-12deg); }

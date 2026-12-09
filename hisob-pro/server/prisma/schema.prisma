@@ -109,6 +109,8 @@ model User {
   passkeys      Passkey[]
   foodLogs      FoodLog[]
   family        FamilyMember[] @relation("FamilyOwner")
+  weightLogs    WeightLog[]
+  workoutLogs   WorkoutLog[]
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)
@@ -576,6 +578,16 @@ model HealthSettings {
   foodTime    String    @default("22:00")
   lastFoodAskDay String?
   foodAwaitDay   String? // бот ҷавоби рӯзномаи хӯрокро интизор аст
+  // ⚖️ Вазн (ҳар якшанбе бот мепурсад)
+  weightGoal     Decimal? @db.Decimal(5, 1)
+  heightCm       Int?
+  weightAskOn    Boolean  @default(false)
+  lastWeightAskDay String?
+  weightAwaitDay   String?
+  // 🏋️ Машқи рӯзона
+  workoutOn      Boolean  @default(false)
+  workoutTime    String   @default("07:30")
+  lastWorkoutDay String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 }
@@ -703,4 +715,23 @@ model FamilyMember {
   createdAt DateTime @default(now())
 
   @@index([ownerId])
+}
+
+model WeightLog {
+  id     String  @id @default(cuid())
+  userId String
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String // 'yyyy-MM-dd'
+  kg     Decimal @db.Decimal(5, 1)
+
+  @@unique([userId, day])
+}
+
+model WorkoutLog {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String // 'yyyy-MM-dd'
+
+  @@unique([userId, day])
 }
