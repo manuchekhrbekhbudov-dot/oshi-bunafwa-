@@ -599,6 +599,8 @@ model Habit {
   icon      String   @default("⭐")
   time      String?  // 'HH:mm' — вақти пурсидан (ихтиёрӣ)
   stepsGoal Int?     // агар қадамҳо (аз iPhone) ба ин расад — одат худкор иҷро мешавад
+  targetDays  Int?      // 🏆 челленҷ: N рӯз пай дар пай
+  completedAt DateTime? // челленҷ иҷро шуд
   days      String   @default("1234567")
   active    Boolean  @default(true)
   lastRemindDay String?

@@ -624,3 +624,5 @@ li.tx-row:hover { transform: translateX(3px); }
 @keyframes typing { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-5px); opacity: 1; } }
 .kcal-badge { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .8rem; border-radius: 9999px; font-size: .85rem; font-weight: 800; color: #fff;
   background: linear-gradient(120deg, #f97316, #ef4444); box-shadow: 0 6px 16px -8px #f97316; }
+.challenge-bar { height: 6px; border-radius: 9999px; background: rgba(148,163,184,.2); overflow: hidden; }
+.challenge-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b5cf6, #ec4899, #f59e0b); box-shadow: 0 0 10px #ec4899; transition: width .6s cubic-bezier(.22,1,.36,1); }

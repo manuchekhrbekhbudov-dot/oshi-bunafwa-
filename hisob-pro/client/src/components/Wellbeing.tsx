@@ -33,6 +33,8 @@ interface Habit {
   stepsToday: number | null;
   streak: number;
   last7: { day: string; done: boolean; scheduled: boolean }[];
+  targetDays?: number | null;
+  completedAt?: string | null;
 }
 
 const ICONS = ['🏃', '📚', '🇬🇧', '🕌', '🚶', '🍬', '🧘', '💪', '🥗', '✍️', '🎸', '⭐'];
@@ -146,7 +148,7 @@ function HabitFormModal({ open, onClose, initial }: { open: boolean; onClose: ()
 }
 
 export function HabitsCard() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['habits'], queryFn: async () => (await api.get<{ habits: Habit[] }>('/habits')).habits });
@@ -155,10 +157,11 @@ export function HabitsCard() {
   const [party, setParty] = useState<{ title: string; text: string } | null>(null);
   const toggle = async (h: Habit) => {
     try {
-      const r = await api.post<{ habit: Habit }>(`/habits/${h.id}/done`, { done: !h.doneToday });
+      const r = await api.post<{ habit: Habit; justCompleted?: boolean }>(`/habits/${h.id}/done`, { done: !h.doneToday });
       qc.setQueryData<Habit[]>(['habits'], (cur) => cur?.map((x) => (x.id === h.id ? r.habit : x)));
       qc.invalidateQueries({ queryKey: ['health-report'] });
-      if (r.habit.doneToday) setParty({ title: `🔥 ${t('habitStreakN', { n: r.habit.streak })}`, text: `${h.icon} «${h.title}» ${t('habitDoneShort')}` });
+      if (r.justCompleted) setParty({ title: lang === 'ru' ? '🏆 Челлендж выполнен!' : '🏆 Челленҷ иҷро шуд!', text: `${h.icon} «${h.title}» — ${h.targetDays} ${lang === 'ru' ? 'дней подряд' : 'рӯз пай дар пай'} 🎉` });
+      else if (r.habit.doneToday) setParty({ title: `🔥 ${t('habitStreakN', { n: r.habit.streak })}`, text: `${h.icon} «${h.title}» ${t('habitDoneShort')}` });
     } catch (e) {
       toast(errText(e), 'error');
     }
@@ -174,6 +177,7 @@ export function HabitsCard() {
       />
       <div className="space-y-3 p-5" id="habits">
         {q.data && !list.length && <p className="text-sm text-slate-500">{t('habitsEmpty')}</p>}
+        <ChallengePresets have={list.map((h) => h.title)} />
         {list.map((h) => (
           <div key={h.id} className="flex items-center gap-3">
             <button
@@ -189,8 +193,12 @@ export function HabitsCard() {
               <p className="flex items-center gap-2 text-xs text-slate-500">
                 <span className={clsx('font-bold', h.streak ? 'text-orange-500' : '')}>🔥 {h.streak}</span>
                 {h.time && <span>⏰ {h.time}</span>}
+                {h.targetDays && (h.completedAt ? <span className="font-bold text-emerald-500">🏆 {lang === 'ru' ? 'выполнен' : 'иҷро шуд'}</span> : <span className="font-bold text-fuchsia-500">🏆 {Math.min(h.streak, h.targetDays)}/{h.targetDays}</span>)}
                 {h.stepsGoal && <span className="num">🚶 {(h.stepsToday ?? 0).toLocaleString('ru-RU')} / {h.stepsGoal.toLocaleString('ru-RU')}</span>}
               </p>
+              {h.targetDays && !h.completedAt && (
+                <div className="challenge-bar mt-1"><span style={{ width: `${Math.min(100, (h.streak / h.targetDays) * 100)}%` }} /></div>
+              )}
               <div className="mt-1 flex gap-1">
                 {h.last7.map((d) => (
                   <span key={d.day} title={d.day} className={clsx('h-2 w-5 rounded-full', d.done ? 'bg-emerald-500' : d.scheduled ? 'bg-slate-200 dark:bg-white/10' : 'bg-transparent ring-1 ring-inset ring-slate-200 dark:ring-white/10')} />
@@ -431,5 +439,48 @@ export function StepsCard() {
         </ol>
       </div>
     </Card>
+  );
+}
+
+/** 🏆 Челленҷҳои тайёр — бо як ламс */
+const PRESETS = [
+  { icon: '🥤', tg: 'Бе кола', ru: 'Без колы', days: 30, time: '21:00' },
+  { icon: '🍟', tg: 'Бе чипс', ru: 'Без чипсов', days: 7, time: '21:00' },
+  { icon: '🍬', tg: 'Бе ширинӣ', ru: 'Без сладкого', days: 14, time: '21:00' },
+  { icon: '💸', tg: 'Бе хариди беҳуда', ru: 'Без лишних покупок', days: 7, time: '21:30' },
+  { icon: '🚶', tg: '10 000 қадам', ru: '10 000 шагов', days: 10, time: '20:00', steps: 10000 },
+  { icon: '📵', tg: 'Телефон пеш аз хоб не', ru: 'Без телефона перед сном', days: 7, time: '22:30' },
+];
+
+function ChallengePresets({ have }: { have: string[] }) {
+  const { lang } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState('');
+  const left = PRESETS.filter((p) => !have.includes(`${p[lang]} — ${p.days} ${lang === 'ru' ? 'дн.' : 'рӯз'}`));
+  if (!left.length) return null;
+  const start = async (p: (typeof PRESETS)[number]) => {
+    setBusy(p.icon);
+    try {
+      await api.post('/habits', { title: `${p[lang]} — ${p.days} ${lang === 'ru' ? 'дн.' : 'рӯз'}`, icon: p.icon, time: p.time, targetDays: p.days, stepsGoal: p.steps ?? null });
+      await qc.invalidateQueries({ queryKey: ['habits'] });
+      toast(lang === 'ru' ? 'Челлендж начат! Бот будет спрашивать каждый вечер 💪' : 'Челленҷ сар шуд! Бот ҳар шом мепурсад 💪');
+    } catch (e) {
+      toast(errText(e), 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <div className="rounded-2xl bg-gradient-to-br from-fuchsia-500/10 to-violet-500/5 p-3">
+      <p className="mb-2 text-xs font-bold">🏆 {lang === 'ru' ? 'Челленджи — выполните и получите медаль' : 'Челленҷҳо — иҷро кунед ва медал гиред'}</p>
+      <div className="flex flex-wrap gap-2" data-testid="challenges">
+        {left.map((p) => (
+          <button key={p.icon} type="button" className="food-chip" disabled={!!busy} onClick={() => void start(p)}>
+            {p.icon} {p[lang]} · {p.days} {lang === 'ru' ? 'дн.' : 'рӯз'}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

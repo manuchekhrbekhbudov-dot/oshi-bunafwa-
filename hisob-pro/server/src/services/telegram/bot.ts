@@ -1323,7 +1323,17 @@ export async function handleUpdate(update: TgUpdate) {
       const [, ans, id] = data.split(':');
       if (ans === 'n') return send(chatId, T[lang].habitSkip);
       const h = await markHabit(link.userId, id, true);
-      if (h) await send(chatId, T[lang].habitDone(h.icon, h.title, h.streak));
+      if (h) await send(chatId, T[lang].habitDone(h.icon, h.title, h.streak) + (h.targetDays && !h.justCompleted && !h.completedAt ? `\n🏆 ${h.streak}/${h.targetDays}` : ''));
+      if (h?.justCompleted) {
+        await send(
+          chatId,
+          lang === 'ru'
+            ? `🏆🎉 <b>Челлендж выполнен!</b>\n${h.icon} «${esc(h.title)}» — ${h.targetDays} дней подряд. Вы молодец!`
+            : `🏆🎉 <b>Челленҷ иҷро шуд!</b>\n${h.icon} «${esc(h.title)}» — ${h.targetDays} рӯз пай дар пай. Офарин!`,
+        );
+        const { evaluateAndNotify } = await import('../achievements.js');
+        await evaluateAndNotify(link.userId).catch(() => undefined);
+      }
     } else if (data.startsWith('sh:')) {
       const item = await prisma.shopItem.findFirst({ where: { id: data.slice(3), userId: link.userId, done: false } });
       if (!item) return;

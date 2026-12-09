@@ -62,7 +62,13 @@ export async function markHabit(userId: string, habitId: string, done: boolean, 
     await prisma.habitLog.deleteMany({ where: { habitId, day } });
   }
   const list = await habitsToday(userId, day);
-  return list.find((x) => x.id === habitId)!;
+  const r = list.find((x) => x.id === habitId)!;
+  // 🏆 Челленҷ иҷро шуд?
+  let justCompleted = false;
+  if (done && h.targetDays && !h.completedAt && r.streak >= h.targetDays) {
+    justCompleted = (await prisma.habit.updateMany({ where: { id: h.id, completedAt: null }, data: { completedAt: new Date() } })).count > 0;
+  }
+  return { ...r, justCompleted };
 }
 
 /* ------------------------------ Рӯйхати харид ------------------------------ */

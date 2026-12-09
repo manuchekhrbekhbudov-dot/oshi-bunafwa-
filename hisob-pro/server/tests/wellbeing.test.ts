@@ -176,4 +176,25 @@ describe.skipIf(!hasDb)('одатҳо, харид ва ҳисоботи сало
       expect(last()).toContain('💧 Об');
     }
   });
+
+  it('🏆 челленҷ: 3 рӯз пай дар пай → иҷро шуд ва медал', async () => {
+    const { shiftDay, todayKey } = await import('../src/lib/dates.js');
+    const h = (await A.post('/api/habits').send({ title: 'Бе кола', icon: '🥤', targetDays: 3 }).expect(201)).body.habit;
+    expect(h).toMatchObject({ targetDays: 3, completedAt: null });
+    await A.post('/api/habits').send({ title: 'x', targetDays: 1 }).expect(400);
+    const day = todayKey();
+    const { prisma: db } = await import('../src/lib/prisma.js');
+    for (const k of [1, 2]) await db.habitLog.create({ data: { habitId: h.id, userId, day: shiftDay(day, -k), done: true } });
+    await press(`hb:y:${h.id}`);
+    const texts = sent.map((m) => String(m.text));
+    expect(texts.some((t) => t.includes('Челленҷ иҷро шуд'))).toBe(true);
+    const list = (await A.get('/api/habits')).body.habits;
+    expect(list.find((x: { id: string }) => x.id === h.id).completedAt).toBeTruthy();
+    expect(await db.achievement.findFirst({ where: { userId, code: 'challenge_1' } })).toBeTruthy();
+    // такрор — дубора табрик намешавад
+    const n = sent.length;
+    const again = (await A.post(`/api/habits/${h.id}/done`).send({ done: true }).expect(200)).body;
+    expect(again.justCompleted).toBe(false);
+    expect(sent.slice(n).some((m) => String(m.text).includes('Челленҷ иҷро шуд'))).toBe(false);
+  });
 });
