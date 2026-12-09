@@ -48,3 +48,14 @@ describe('👶 /kudak', () => {
     expect(parseKidCommand('Алӣ')).toBeNull();
   });
 });
+
+import { rateAlertText } from '../src/services/rates.js';
+describe('💱 матни огоҳии қурб', () => {
+  it('тағйирот бо аломат ва фоиз', () => {
+    const t = { source: 'nbt' as const, date: '2026-12-10', tjsPer: { TJS: '1', USD: '10.950000', RUB: '0.135000' } };
+    const m = rateAlertText(t, { USD: '10.900000', RUB: '0.136000' }, 'tg');
+    expect(m).toContain('1 USD = <b>10.95 смн</b> (+0.05, +0.46%)');
+    expect(m).toContain('🔻 100 RUB = <b>13.50 смн</b> (-0.10, -0.74%)');
+    expect(rateAlertText(t, null, 'ru')).toContain('Курс валют');
+  });
+});

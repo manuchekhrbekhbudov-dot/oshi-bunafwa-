@@ -7,6 +7,7 @@ import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../
 import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
 import { askMoney, moneyChatEnabled } from '../aiChat.js';
 import { familyBoard } from '../familyBoard.js';
+import { addReading, carWarnings, giftHint, parseTodo, vehicles } from '../extras.js';
 import { localClock } from '../routines.js';
 import { allowanceDue, kidTx, kidsList, parseKidCommand } from '../kids.js';
 import { PRAYER_NAMES, prayerDue, prayerText } from '../prayer.js';
@@ -123,6 +124,8 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'sol', description: 'Сол дар як нигоҳ / Итоги года' },
       { command: 'khurok', description: '🥗 Хӯрок зарар дорад? / Вредно ли?' },
       { command: 'ai', description: '🤖 Савол дар бораи пул / Вопрос о деньгах' },
+      { command: 'kor', description: '✅ Корҳо / Дела' },
+      { command: 'qurb', description: '💱 Қурби асъор / Курс валют' },
       { command: 'namoz', description: '🕌 Вақтҳои намоз / Время намаза' },
       { command: 'oila', description: '🏁 Мусобиқаи оила / Семейное соревнование' },
       { command: 'kudak', description: '👶 Пули ҷайбии кӯдакон / Карманные деньги' },
@@ -753,7 +756,12 @@ export async function sendEventReminders(now = new Date()) {
       due.kind === 'day'
         ? t.evToday(icon, t.evKind[e.kind] ?? '', e.title, info.years)
         : t.evBefore(icon, t.evKind[e.kind] ?? '', e.title, due.daysUntil, ddmmyyyy(due.occ), info.years, gift);
-    await send(link.chatId, text, gift ? { reply_markup: { inline_keyboard: [[{ text: t.evGiftBtn(gift), callback_data: `ev:gift:${e.id}` }]] } } : {}).then(
+    // 💍 Аз дафтари туҳфаҳо: «аз ӯ ... гирифта будед»
+    const gh = await giftHint(e.userId, e.title).catch(() => null);
+    const ghLine = gh && (Number(gh.received) > 0 || Number(gh.given) > 0)
+      ? `\n\n💍 ${lang === 'ru' ? 'Из книги подарков' : 'Аз дафтари туҳфаҳо'}: ${lang === 'ru' ? 'получили' : 'гирифтед'} <b>${fmt(gh.received, gh.currency)}</b> · ${lang === 'ru' ? 'подарили' : 'додед'} <b>${fmt(gh.given, gh.currency)}</b>`
+      : '';
+    await send(link.chatId, text + ghLine, gift ? { reply_markup: { inline_keyboard: [[{ text: t.evGiftBtn(gift), callback_data: `ev:gift:${e.id}` }]] } } : {}).then(
       () => sent++,
       (err) => console.error('[telegram] event reminder', err),
     );
@@ -1043,6 +1051,8 @@ export async function runScheduledJobs(now = new Date()) {
     body: await safe('body', () => sendBodyReminders(now)),
     kids: await safe('kids', () => sendKidAllowances(now)),
     family: await safe('family', () => sendFamilyBoards(now)),
+    todos: await safe('todos', () => sendTodoReminders(now)),
+    cars: await safe('cars', () => sendCarReminders(now)),
     habits: await safe('habits', () => sendHabitReminders(now)),
     healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
     achievements: await safe('achievements', () => sendAchievementChecks(now)),
@@ -1370,6 +1380,9 @@ export async function handleUpdate(update: TgUpdate) {
       const day = localHour(new Date()) < 6 ? shiftDay(todayKey(), -1) : todayKey();
       await prisma.sleepLog.upsert({ where: { userId_day: { userId: link.userId, day } }, create: { userId: link.userId, day }, update: {} });
       await send(chatId, T[lang].sleepOk);
+    } else if (data.startsWith('td:')) {
+      const r = await prisma.todo.updateMany({ where: { id: data.slice(3), userId: link.userId }, data: { done: true } });
+      await send(chatId, r.count ? (lang === 'ru' ? '✅ Готово!' : '✅ Иҷро шуд!') : '—');
     } else if (data === 'wk:done') {
       const b = await markWorkout(link.userId);
       await send(chatId, lang === 'ru' ? `💪 Отлично! Тренировок подряд: <b>${b.workoutStreak}</b>` : `💪 Офарин! Машқ пай дар пай: <b>${b.workoutStreak}</b> рӯз`);
@@ -1463,6 +1476,7 @@ export async function handleUpdate(update: TgUpdate) {
     if (r.status === 'not_own_contact') return send(chatId, t.regNotOwn, { reply_markup: contactKeyboard(r.language) });
     if (r.status === 'done') {
       await send(chatId, t.regDone(r.name), { reply_markup: { remove_keyboard: true } });
+      void import('../community.js').then((m) => m.announceNewUser(r.userId)).catch(() => undefined);
       await send(chatId, t.askSource, { reply_markup: sourceKeyboard(r.language) });
       return;
     }
@@ -1621,6 +1635,45 @@ export async function handleUpdate(update: TgUpdate) {
       return;
     }
     return send(chatId, [ru ? '👶 <b>Карманные деньги</b>' : '👶 <b>Пули ҷайбӣ</b>', '', ...list.map(kidLine(lang))].join('\n'));
+  }
+
+  // ✅ /kor — рӯйхат; «/kor нон харидан 18:00» — илова
+  if (link.step === 'done' && ['kor', 'todo', 'dela'].includes(cmd)) {
+    const ru = lang === 'ru';
+    const q = args.join(' ').trim();
+    if (q) {
+      const p = parseTodo(q);
+      if (!p.title) return send(chatId, ru ? '✍️ Пример: <code>/kor купить хлеб 18:00</code>' : '✍️ Масалан: <code>/kor нон харидан 18:00</code>');
+      await prisma.todo.create({ data: { userId: link.userId, title: p.title, dueAt: p.dueAt } });
+      const at = p.dueAt ? formatInTimeZone(p.dueAt, TZ, 'dd.MM HH:mm') : null;
+      return send(chatId, `✅ ${ru ? 'Добавлено' : 'Илова шуд'}: <b>${esc(p.title)}</b>${at ? ` · ⏰ ${at}` : ''}`);
+    }
+    const list = await prisma.todo.findMany({ where: { userId: link.userId, done: false }, orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }], take: 15 });
+    if (!list.length) return send(chatId, ru ? '✅ Дел нет. Добавить: <code>/kor купить хлеб 18:00</code>' : '✅ Корҳо нест. Илова: <code>/kor нон харидан 18:00</code>');
+    return send(chatId, [ru ? '✅ <b>Дела</b>' : '✅ <b>Корҳо</b>', ...list.map((x) => `▫️ ${esc(x.title)}${x.dueAt ? ` · ⏰ ${formatInTimeZone(x.dueAt, TZ, 'dd.MM HH:mm')}` : ''}`)].join('\n'), {
+      reply_markup: { inline_keyboard: list.slice(0, 8).map((x) => [{ text: `✅ ${x.title}`.slice(0, 60), callback_data: `td:${x.id}` }]) },
+    });
+  }
+
+  // 🧾 /barq 12345 · /gaz · /ob — рақами ҳисобкунак
+  if (link.step === 'done' && ['barq', 'gaz', 'ob_', 'obi'].includes(cmd)) {
+    const kind = cmd === 'barq' ? 'power' : cmd === 'gaz' ? 'gas' : 'water';
+    const ru = lang === 'ru';
+    const m = await prisma.utilityMeter.findFirst({ where: { userId: link.userId, kind }, orderBy: { createdAt: 'asc' } });
+    if (!m) return send(chatId, ru ? '🧾 Сначала добавьте счётчик на сайте: <b>Меню → Коммуналка</b>.' : '🧾 Аввал ҳисобкунакро дар сайт илова кунед: <b>Меню → Коммуналӣ</b>.');
+    const v = Number(args.join('').replace(',', '.'));
+    if (!Number.isFinite(v) || v < 0) return send(chatId, ru ? `✍️ Пример: <code>/${cmd} 12345</code>` : `✍️ Масалан: <code>/${cmd} 12345</code>`);
+    const r = await addReading(link.userId, m.id, v);
+    if ('error' in r) return send(chatId, r.error === 'LESS_THAN_PREV' ? (ru ? `❗ Меньше прошлого (${r.prev})` : `❗ Аз пештара кам аст (${r.prev})`) : '—');
+    const c = r.meter.current;
+    return send(chatId, `🧾 <b>${esc(m.name)}</b>: ${v}${c ? `\n${ru ? 'Расход' : 'Сарф'}: <b>${c.used} ${esc(m.unit)}</b> ≈ <b>${fmt(c.cost, m.currency)}</b>${r.meter.changePct !== null ? ` (${r.meter.changePct > 0 ? '+' : ''}${r.meter.changePct}%)` : ''}` : ''}`);
+  }
+
+  // 💱 /qurb — қурби имрӯз
+  if (link.step === 'done' && ['qurb', 'kurs', 'rate'].includes(cmd)) {
+    const { latestRates, rateAlertText } = await import('../rates.js');
+    const r = await latestRates();
+    return send(chatId, r ? rateAlertText(r, null, lang) : lang === 'ru' ? '💱 Курс ещё не загружен.' : '💱 Қурб ҳанӯз гирифта нашудааст.');
   }
 
   // 🕌 /namoz — вақтҳои имрӯз
@@ -2174,6 +2227,45 @@ export async function sendFamilyBoards(now = new Date()) {
     const text = familyBoardText(b, o.language === 'ru' ? 'ru' : 'tg', 'week');
     const chats = [o.telegram?.chatId, ...o.family.map((f) => f.chatId)].filter((x): x is string => !!x);
     for (const chat of chats) await send(chat, text).then(() => sent++, (e) => console.error('[telegram] family board', e));
+  }
+  return { sent };
+}
+
+
+/** Ҳар дақиқа: вақти кор расид → «⏰ …» бо тугмаи «Иҷро шуд» (як бор) */
+export async function sendTodoReminders(now = new Date()) {
+  if (!telegramEnabled()) return { sent: 0 };
+  const due = await prisma.todo.findMany({
+    where: { done: false, remindedAt: null, dueAt: { lte: now, gte: new Date(now.getTime() - 3 * 3600_000) }, user: { telegram: { isNot: null } } },
+    include: { user: { select: { language: true, telegram: { select: { chatId: true } } } } },
+    take: 200,
+  });
+  let sent = 0;
+  for (const t of due) {
+    const ok = await prisma.todo.updateMany({ where: { id: t.id, remindedAt: null }, data: { remindedAt: now } });
+    if (!ok.count || !t.user.telegram) continue;
+    const ru = t.user.language === 'ru';
+    await send(t.user.telegram.chatId, `⏰ <b>${esc(t.title)}</b>`, { reply_markup: { inline_keyboard: [[{ text: ru ? '✅ Сделано' : '✅ Иҷро шуд', callback_data: `td:${t.id}` }]] } }).then(() => sent++, () => undefined);
+  }
+  return { sent };
+}
+
+/** 09:00: мошин — равған, суғурта, техосмотр (як бор дар рӯз) */
+export async function sendCarReminders(now = new Date()) {
+  if (!telegramEnabled() || localHour(now) < MORNING_HOUR) return { sent: 0 };
+  const day = todayKey(now);
+  const owners = await prisma.vehicle.findMany({ where: { OR: [{ lastRemindDay: null }, { lastRemindDay: { not: day } }], user: { telegram: { isNot: null } } }, select: { userId: true }, distinct: ['userId'] });
+  let sent = 0;
+  for (const o of owners) {
+    const lang = await userLang(o.userId);
+    const link = await prisma.telegramLink.findUnique({ where: { userId: o.userId } });
+    if (!link) continue;
+    for (const v of await vehicles(o.userId, day)) {
+      const ok = await prisma.vehicle.updateMany({ where: { id: v.id, OR: [{ lastRemindDay: null }, { lastRemindDay: { not: day } }] }, data: { lastRemindDay: day } });
+      if (!ok.count) continue;
+      const w = carWarnings(v, lang);
+      if (w.length) await send(link.chatId, [`🚗 <b>${esc(v.name)}</b>`, ...w].join('\n')).then(() => sent++, () => undefined);
+    }
   }
   return { sent };
 }

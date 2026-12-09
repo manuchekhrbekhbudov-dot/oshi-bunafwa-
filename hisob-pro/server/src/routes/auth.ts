@@ -18,6 +18,7 @@ import {
   verifyPassword,
 } from '../services/auth.js';
 import { createUserDefaults } from '../services/defaults.js';
+import { announceNewUser, referrerByCode } from '../services/community.js';
 import { codeHash, issueResetCode, RESET_CODE_MAX_ATTEMPTS, RESET_CODE_TTL_MIN } from '../services/passwordReset.js';
 import { sendMail } from '../services/mail.js';
 import { currencySchema } from '../lib/validators.js';
@@ -102,7 +103,7 @@ router.post(
     const policy = await registrationPolicy();
     if (!policy.email) throw policy.telegram ? telegramRequired() : registrationClosed();
     const body = parse(
-      z.object({ name: nameSchema, email: emailSchema, password: passwordSchema, language: z.enum(['tg', 'ru']).optional() }),
+      z.object({ name: nameSchema, email: emailSchema, password: passwordSchema, language: z.enum(['tg', 'ru']).optional(), ref: z.string().max(20).optional() }),
       req.body,
     );
     const passwordHash = await hashPassword(body.password);
@@ -115,7 +116,7 @@ router.post(
       const exists = await tx.user.findUnique({ where: { email: body.email } });
       if (exists) throw conflict('EMAIL_TAKEN', 'Ин email аллакай сабт шудааст');
       const u = await tx.user.create({
-        data: { name: body.name, email: body.email, passwordHash, language: body.language ?? 'tg' },
+        data: { name: body.name, email: body.email, passwordHash, language: body.language ?? 'tg', referredById: await referrerByCode(body.ref) },
         select: publicUser,
       });
       await createUserDefaults(tx, u.id);
@@ -123,6 +124,7 @@ router.post(
     });
     const s = await createSession(user.id, { userAgent: req.get('user-agent'), ip: req.ip });
     setSessionCookie(res, s.token, s.expiresAt);
+    void announceNewUser(user.id).catch(() => undefined);
     res.status(201).json({ user });
   }),
 );
@@ -140,6 +142,7 @@ router.post(
         email: z.union([emailSchema, z.literal(''), z.null()]).optional(),
         password: passwordSchema,
         language: z.enum(['tg', 'ru']).optional(),
+        ref: z.string().max(20).optional(),
       }),
       req.body,
     );
@@ -154,6 +157,7 @@ router.post(
       email,
       passwordHash: await hashPassword(body.password),
       language: body.language ?? 'tg',
+      referredById: await referrerByCode(body.ref),
     });
     res.status(201).json({ url: `https://t.me/${bot}?start=reg_${code}`, pollToken, expiresInMinutes: PENDING_TTL_MIN });
   }),
@@ -191,6 +195,7 @@ router.post(
     const user = await findUserByLogin((body.login || body.email)!);
     const ok = await verifyPassword(body.password, user?.passwordHash ?? (await getDummyHash()));
     if (!user || !ok) throw unauthorized('Рақам/email ё парол нодуруст аст');
+    if (user.blockedAt) throw unauthorized('Ҳисоби шумо баста шудааст');
     if (needsRehash(user.passwordHash)) {
       await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(body.password) } }).catch(() => undefined);
     }

@@ -1,0 +1,67 @@
+/** 👑 Панели админ (танҳо соҳиби платформа) ва 🎁 даъвати дӯстон */
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma.js';
+import { asyncHandler, parse, uid } from '../lib/http.js';
+import { HttpError, badRequest, notFound } from '../lib/errors.js';
+import { config } from '../config.js';
+import { ownerId } from '../services/registration.js';
+import { adminStats, adminUsers, ensureRefCode } from '../services/community.js';
+
+export const adminRouter = Router();
+
+async function requireOwner(req: Request, _res: Response, next: NextFunction) {
+  try {
+    if ((await ownerId()) !== uid(req)) throw new HttpError(403, 'FORBIDDEN', 'Танҳо барои соҳиби платформа');
+    next();
+  } catch (e) {
+    next(e);
+  }
+}
+adminRouter.use(requireOwner);
+
+adminRouter.get('/stats', asyncHandler(async (_req, res) => res.json(await adminStats())));
+
+adminRouter.get(
+  '/users',
+  asyncHandler(async (req, res) => {
+    const { q } = parse(z.object({ q: z.string().max(100).optional() }), req.query);
+    res.json({ users: await adminUsers(q) });
+  }),
+);
+
+adminRouter.post(
+  '/users/:id/block',
+  asyncHandler(async (req, res) => {
+    const { blocked } = parse(z.object({ blocked: z.boolean() }), req.body);
+    if (req.params.id === uid(req)) throw badRequest('SELF', 'Худатонро баста наметавонед');
+    const r = await prisma.user.updateMany({ where: { id: req.params.id }, data: { blockedAt: blocked ? new Date() : null } });
+    if (!r.count) throw notFound('Корбар ёфт нашуд');
+    if (blocked) await prisma.session.deleteMany({ where: { userId: req.params.id } });
+    res.json({ ok: true });
+  }),
+);
+
+adminRouter.delete(
+  '/users/:id',
+  asyncHandler(async (req, res) => {
+    if (req.params.id === uid(req)) throw badRequest('SELF', 'Худатонро нест карда наметавонед');
+    const r = await prisma.user.deleteMany({ where: { id: req.params.id } });
+    if (!r.count) throw notFound('Корбар ёфт нашуд');
+    res.json({ ok: true });
+  }),
+);
+
+export const referralRouter = Router();
+
+referralRouter.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const code = await ensureRefCode(uid(req));
+    const [count, friends] = await Promise.all([
+      prisma.user.count({ where: { referredById: uid(req) } }),
+      prisma.user.findMany({ where: { referredById: uid(req) }, select: { name: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 }),
+    ]);
+    res.json({ code, url: `${config.appUrl.replace(/\/$/, '')}/register?ref=${code}`, count, friends });
+  }),
+);

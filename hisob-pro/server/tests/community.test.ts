@@ -1,0 +1,62 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import type { Express } from 'express';
+
+const hasDb = !!process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', () => {
+  let app: Express;
+  let prisma: (typeof import('../src/lib/prisma.js'))['prisma'];
+  let O: ReturnType<typeof request.agent>;
+  let U: ReturnType<typeof request.agent>;
+  let uId = '';
+  beforeAll(async () => {
+    process.env.REGISTRATION = 'open';
+    ({ prisma } = await import('../src/lib/prisma.js'));
+    const { createApp } = await import('../src/app.js');
+    await prisma.$executeRawUnsafe('TRUNCATE "User" CASCADE');
+    app = createApp();
+    O = request.agent(app);
+    U = request.agent(app);
+    await O.post('/api/auth/register').send({ name: 'Соҳиб', email: 'owner@test.tj', password: 'parol1234' }).expect(201);
+  });
+  afterAll(async () => {
+    delete process.env.REGISTRATION;
+    await prisma?.$disconnect();
+  });
+
+  it('даъват: код, сабти ном бо ref, шумора', async () => {
+    const r = (await O.get('/api/referral').expect(200)).body;
+    expect(r.code).toMatch(/^[A-Za-z0-9]{8}$/);
+    expect(r.url).toContain(`/register?ref=${r.code}`);
+    expect((await O.get('/api/referral')).body.code).toBe(r.code); // устувор
+    const u = (await U.post('/api/auth/register').send({ name: 'Дӯст', email: 'friend@test.tj', password: 'parol1234', ref: r.code }).expect(201)).body.user;
+    uId = u.id;
+    expect((await O.get('/api/referral')).body).toMatchObject({ count: 1, friends: [{ name: 'Дӯст' }] });
+    // коди нодуруст — сабти ном мегузарад, бе даъваткунанда
+    await request(app).post('/api/auth/register').send({ name: 'Се', email: 'third@test.tj', password: 'parol1234', ref: 'zzzzzzzz' }).expect(201);
+    expect((await O.get('/api/referral')).body.count).toBe(1);
+  });
+
+  it('админ: танҳо соҳиб; рӯйхат, омор, бастан, нест кардан', async () => {
+    await U.get('/api/admin/users').expect(403);
+    await U.get('/api/admin/stats').expect(403);
+    const st = (await O.get('/api/admin/stats').expect(200)).body;
+    expect(st.total).toBe(3);
+    const list = (await O.get('/api/admin/users').expect(200)).body.users;
+    expect(list.map((x: { name: string }) => x.name)).toContain('Дӯст');
+    expect((await O.get('/api/admin/users?q=Дӯст')).body.users).toHaveLength(1);
+    // бастан → сессия ва воридшавӣ рад
+    await O.post(`/api/admin/users/${uId}/block`).send({ blocked: true }).expect(200);
+    await U.get('/api/accounts').expect(401);
+    await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(401);
+    await O.post(`/api/admin/users/${uId}/block`).send({ blocked: false }).expect(200);
+    await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(200);
+    // худашро не
+    const me = (await O.get('/api/auth/me')).body.user.id;
+    await O.post(`/api/admin/users/${me}/block`).send({ blocked: true }).expect(400);
+    await O.delete(`/api/admin/users/${me}`).expect(400);
+    await O.delete(`/api/admin/users/${uId}`).expect(200);
+    expect(await prisma.user.findUnique({ where: { id: uId } })).toBeNull();
+  });
+});

@@ -38,6 +38,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { code: 'challenge_1', icon: '🏅', target: 1, title: { tg: 'Ғолиби челленҷ', ru: 'Победитель челленджа' }, desc: { tg: 'Аввалин челленҷ иҷро шуд', ru: 'Первый челлендж выполнен' } },
   { code: 'challenge_3', icon: '👑', target: 3, title: { tg: 'Устоди челленҷ', ru: 'Мастер челленджей' }, desc: { tg: '3 челленҷ иҷро шуд', ru: 'Выполнено 3 челленджа' } },
   { code: 'workout_7', icon: '🏋️', target: 7, title: { tg: 'Варзишгар', ru: 'Спортсмен' }, desc: { tg: '7 рӯз пай дар пай машқ', ru: '7 дней тренировок подряд' } },
+  { code: 'ref_1', icon: '🤝', target: 1, title: { tg: 'Дӯсти хуб', ru: 'Хороший друг' }, desc: { tg: 'Аввалин дӯстатонро даъват кардед', ru: 'Пригласили первого друга' } },
+  { code: 'ref_5', icon: '🌟', target: 5, title: { tg: 'Сафир', ru: 'Амбассадор' }, desc: { tg: '5 дӯст тавассути шумо ҳамроҳ шуданд', ru: '5 друзей присоединились по вашей ссылке' } },
   { code: 'shop_20', icon: '🛒', target: 20, title: { tg: 'Харидори доно', ru: 'Умный покупатель' }, desc: { tg: '20 чиз аз рӯйхати харид харида шуд', ru: 'Куплено 20 вещей из списка' } },
 ];
 
@@ -69,6 +71,7 @@ export async function achievementProgress(userId: string, now = new Date()) {
     habitsToday(userId, today),
   ]);
   const workoutDays = await prisma.workoutLog.findMany({ where: { userId, day: { gte: shiftDay(today, -60) } }, select: { day: true } });
+  const referred = await prisma.user.count({ where: { referredById: userId } });
   const challengesDone = await prisma.habit.count({ where: { userId, completedAt: { not: null } } });
   const foodSafe = await prisma.foodLog.findMany({ where: { userId, verdict: 'safe', day: { gte: shiftDay(today, -60) } }, select: { day: true } });
   const logDays = new Set([...recentTx.map((t) => formatInTimeZone(t.occurredAt, TZ, 'yyyy-MM-dd')), ...marks.map((m) => m.day)]);
@@ -100,6 +103,8 @@ export async function achievementProgress(userId: string, now = new Date()) {
     steps_10k: steps10k,
     shop_20: bought,
     workout_7: consecutiveDays(new Set(workoutDays.map((w) => w.day)), today),
+    ref_1: referred,
+    ref_5: referred,
     challenge_1: challengesDone,
     challenge_3: challengesDone,
     food_7: consecutiveDays(new Set(foodSafe.map((f) => f.day)), today),

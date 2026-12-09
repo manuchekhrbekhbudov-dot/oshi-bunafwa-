@@ -70,6 +70,7 @@ export async function createPendingRegistration(data: {
   email: string | null;
   passwordHash: string;
   language: Language;
+  referredById?: string | null;
 }) {
   const code = crypto.randomBytes(18).toString('base64url'); // 24 аломат — барои /start
   const pollToken = randomToken();
@@ -137,7 +138,7 @@ export async function completeRegistrationFromContact(
   try {
     const user = await prisma.$transaction(async (tx) => {
       const u = await tx.user.create({
-        data: { name: p.name, email: p.email, passwordHash: p.passwordHash, language, phone, telegramUserId: fromId },
+        data: { name: p.name, email: p.email, passwordHash: p.passwordHash, language, phone, telegramUserId: fromId, referredById: p.referredById },
         select: { id: true, name: true },
       });
       await createUserDefaults(tx, u.id);

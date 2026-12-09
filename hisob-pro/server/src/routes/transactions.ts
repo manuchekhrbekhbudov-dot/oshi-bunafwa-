@@ -39,6 +39,8 @@ const createSchema = z.object({
   purpose: optionalText(200),
   paymentMethod: paymentMethod.optional().nullable(),
   note: optionalText(1000),
+  /** 📴 Сабти офлайн: ҳамон clientId дубора сабт намешавад */
+  clientId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
 });
 
 /* --------------------------- Филтрҳо --------------------------- */
@@ -156,7 +158,12 @@ router.post(
   asyncHandler(async (req, res) => {
     const userId = uid(req);
     const body = parse(createSchema, req.body);
+    if (body.clientId) {
+      const dup = await prisma.transaction.findUnique({ where: { userId_clientId: { userId, clientId: body.clientId } }, include: txInclude });
+      if (dup) return res.status(200).json({ transaction: serializeTx(dup), duplicate: true });
+    }
     const acc = await validateRefs(userId, body);
+    let raced = false;
     const t = await prisma.transaction.create({
       data: {
         userId,
@@ -170,9 +177,21 @@ router.post(
         purpose: body.type === 'EXPENSE' ? body.purpose : null,
         paymentMethod: body.paymentMethod ?? null,
         note: body.note,
+        clientId: body.clientId ?? null,
       },
       include: txInclude,
+    }).catch(async (e: unknown) => {
+      // ду дархости ҳамзамон бо як clientId → якумаш
+      if (body.clientId && (e as { code?: string }).code === 'P2002') {
+        const dup = await prisma.transaction.findUnique({ where: { userId_clientId: { userId, clientId: body.clientId } }, include: txInclude });
+        if (dup) {
+          raced = true;
+          return dup;
+        }
+      }
+      throw e;
     });
+    if (raced) return res.status(200).json({ transaction: serializeTx(t), duplicate: true });
     if (t.type === 'EXPENSE') alertLater(userId);
     res.status(201).json({ transaction: serializeTx(t) });
   }),
@@ -187,7 +206,7 @@ router.patch(
     if (existing.type !== 'INCOME' && existing.type !== 'EXPENSE') {
       throw conflict('NOT_EDITABLE', 'Интиқол ва қарзҳо дар саҳифаҳои худ таҳрир мешаванд');
     }
-    const body = parse(createSchema.omit({ type: true }).partial(), req.body);
+    const body = parse(createSchema.omit({ type: true, clientId: true }).partial(), req.body);
     const merged = {
       type: existing.type,
       accountId: body.accountId ?? existing.accountId,

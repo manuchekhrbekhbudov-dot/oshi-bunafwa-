@@ -9,7 +9,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   try {
     const token = req.cookies?.[config.sessionCookie];
     if (!token || typeof token !== 'string') throw unauthorized();
-    const session = await prisma.session.findUnique({ where: { tokenHash: hashToken(token) } });
+    const session = await prisma.session.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: { select: { blockedAt: true } } } });
+    if (session?.user.blockedAt) {
+      await prisma.session.deleteMany({ where: { userId: session.userId } });
+      clearSessionCookie(res);
+      throw unauthorized('Ҳисоби шумо баста шудааст');
+    }
     if (!session || session.expiresAt < new Date()) {
       if (session) await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
       clearSessionCookie(res);

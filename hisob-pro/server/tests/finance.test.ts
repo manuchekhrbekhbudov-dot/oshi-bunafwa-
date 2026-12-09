@@ -160,4 +160,15 @@ describe.skipIf(!hasDb)('💰 дурустии ҳисобҳо (integration)', ()
     expect((await A.post('/api/transfers').send({ fromAccountId: accs.cash.id, toAccountId: accs.cash.id, amount: '10', occurredAt: `${today}T09:00` })).status).toBe(400);
     expect((await A.post('/api/transfers').send({ fromAccountId: accs.cash.id, toAccountId: accs.usd.id, amount: '10', occurredAt: `${today}T09:00` })).status).toBe(400);
   });
+
+  it('📴 clientId: такрори офлайн ва ҳамзамон — танҳо як сабт', async () => {
+    const before = (await A.get('/api/transactions?pageSize=100')).body.total;
+    const body = { type: 'EXPENSE', amount: '12.34', accountId: accs.cash.id, occurredAt: `${today}T12:00`, clientId: 'offline-abc12345' };
+    const [r1, r2] = await Promise.all([A.post('/api/transactions').send(body), A.post('/api/transactions').send(body)]);
+    expect([r1.status, r2.status].sort()).toEqual([200, 201].sort());
+    const r3 = await A.post('/api/transactions').send(body).expect(200);
+    expect(r3.body.duplicate).toBe(true);
+    expect((await A.get('/api/transactions?pageSize=100')).body.total).toBe(before + 1);
+    await A.post('/api/transactions').send({ ...body, clientId: 'bad id!' }).expect(400);
+  });
 });

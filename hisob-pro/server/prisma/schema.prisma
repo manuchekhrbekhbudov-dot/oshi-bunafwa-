@@ -23,10 +23,10 @@ enum Language {
 }
 
 enum AccountType {
-  CASH     // Пули нақд
-  CARD     // Корти бонкӣ
-  BANK     // Ҳисоби бонкӣ
-  EWALLET  // Ҳамёни электронӣ
+  CASH // Пули нақд
+  CARD // Корти бонкӣ
+  BANK // Ҳисоби бонкӣ
+  EWALLET // Ҳамёни электронӣ
 }
 
 enum PaymentMethod {
@@ -43,19 +43,19 @@ enum CategoryKind {
 // Намуди амалиёт. Танҳо INCOME ва EXPENSE дар ҳисоботи фоида/зарар ҳисоб мешаванд.
 // Интиқолҳо ва амалиётҳои қарзӣ танҳо ба баланси ҳисоб таъсир мерасонанд.
 enum TxType {
-  INCOME          // + Даромад
-  EXPENSE         // − Хароҷот
-  TRANSFER_IN     // + Интиқол ба ҳисоб
-  TRANSFER_OUT    // − Интиқол аз ҳисоб
-  DEBT_LENT       // − Қарз додам
-  DEBT_BORROWED   // + Қарз гирифтам
-  DEBT_COLLECTED  // + Қарзи додашуда баргашт
-  DEBT_REPAID     // − Қарзи гирифташударо пардохтам
+  INCOME // + Даромад
+  EXPENSE // − Хароҷот
+  TRANSFER_IN // + Интиқол ба ҳисоб
+  TRANSFER_OUT // − Интиқол аз ҳисоб
+  DEBT_LENT // − Қарз додам
+  DEBT_BORROWED // + Қарз гирифтам
+  DEBT_COLLECTED // + Қарзи додашуда баргашт
+  DEBT_REPAID // − Қарзи гирифташударо пардохтам
 }
 
 enum DebtDirection {
-  LENT      // Ман ба касе қарз додам
-  BORROWED  // Ман аз касе қарз гирифтам
+  LENT // Ман ба касе қарз додам
+  BORROWED // Ман аз касе қарз гирифтам
 }
 
 model User {
@@ -64,55 +64,65 @@ model User {
   phone          String?  @unique // рақами тасдиқшуда аз Telegram (+992...) — як ҳисоб барои як рақам
   telegramUserId String?  @unique // id-и корбар дар Telegram — як ҳисоб барои як Telegram
   name           String
-  passwordHash String
-  language     Language @default(tg)
-  baseCurrency Currency @default(TJS)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  passwordHash   String
+  language       Language @default(tg)
+  baseCurrency   Currency @default(TJS)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  sessions      Session[]
-  resetTokens   PasswordResetToken[]
-  accounts      Account[]
-  categories    Category[]
-  transactions  Transaction[]
-  transfers     Transfer[]
-  debts         Debt[]
-  debtPayments  DebtPayment[]
-  exchangeRates ExchangeRate[]
-  telegram      TelegramLink?
-  telegramCodes TelegramLinkCode[]
-  photos        TransactionPhoto[]
-  routines      Routine[]
-  routinesAskedAt DateTime? // саволи «пулро дар куҷо сарф мекунед?» пурсида шуд
-  autoRates     Boolean   @default(true) // қурби асъор худкор аз Бонки миллии Тоҷикистон
-  goals         Goal[]
+  sessions          Session[]
+  resetTokens       PasswordResetToken[]
+  accounts          Account[]
+  categories        Category[]
+  transactions      Transaction[]
+  transfers         Transfer[]
+  debts             Debt[]
+  debtPayments      DebtPayment[]
+  exchangeRates     ExchangeRate[]
+  telegram          TelegramLink?
+  telegramCodes     TelegramLinkCode[]
+  photos            TransactionPhoto[]
+  routines          Routine[]
+  routinesAskedAt   DateTime? // саволи «пулро дар куҷо сарф мекунед?» пурсида шуд
+  autoRates         Boolean              @default(true) // қурби асъор худкор аз Бонки миллии Тоҷикистон
+  goals             Goal[]
   goalContributions GoalContribution[]
-  recurring     RecurringPayment[]
-  budgets       Budget[]
-  medicines     Medicine[]
-  medicineDoses MedicineDose[]
-  dayMarks      DayMark[]
-  events        Event[]
-  health        HealthSettings?
-  waterLogs     WaterLog[]
-  habits        Habit[]
-  habitLogs     HabitLog[]
-  shopItems     ShopItem[]
-  sleepLogs     SleepLog[]
-  stepLogs      StepLog[]
-  achievements  Achievement[]
-  stepsKeyHash  String?   @unique // калиди шахсӣ барои «Команды» (iPhone) — танҳо hash
-  payday        Int?      // рӯзи маош (1–31) — барои «Имрӯз чанд сарф кунам?»
-  spendReserve  Decimal   @default(0) @db.Decimal(18, 2) // маблағе, ки дастнохӯрда мемонад
-  pinHash       String?   // 🔒 PIN-и барнома (bcrypt)
-  pinFails      Int       @default(0)
-  passkeys      Passkey[]
-  foodLogs      FoodLog[]
-  family        FamilyMember[] @relation("FamilyOwner")
-  weightLogs    WeightLog[]
-  workoutLogs   WorkoutLog[]
-  kids          Kid[]
+  recurring         RecurringPayment[]
+  budgets           Budget[]
+  medicines         Medicine[]
+  medicineDoses     MedicineDose[]
+  dayMarks          DayMark[]
+  events            Event[]
+  health            HealthSettings?
+  waterLogs         WaterLog[]
+  habits            Habit[]
+  habitLogs         HabitLog[]
+  shopItems         ShopItem[]
+  sleepLogs         SleepLog[]
+  stepLogs          StepLog[]
+  achievements      Achievement[]
+  stepsKeyHash      String?              @unique // калиди шахсӣ барои «Команды» (iPhone) — танҳо hash
+  payday            Int? // рӯзи маош (1–31) — барои «Имрӯз чанд сарф кунам?»
+  spendReserve      Decimal              @default(0) @db.Decimal(18, 2) // маблағе, ки дастнохӯрда мемонад
+  pinHash           String? // 🔒 PIN-и барнома (bcrypt)
+  pinFails          Int                  @default(0)
+  passkeys          Passkey[]
+  foodLogs          FoodLog[]
+  family            FamilyMember[]       @relation("FamilyOwner")
+  weightLogs        WeightLog[]
+  workoutLogs       WorkoutLog[]
+  kids              Kid[]
   lastFamilyWeekKey String? // мусобиқаи оила — душанбеи ҳафта
+  blockedAt         DateTime? // 👑 админ баст
+  refCode           String?              @unique // 🎁 коди даъват
+  referredById      String?
+  rateAlertOn       Boolean              @default(false) // 💱 огоҳии қурб
+  rateAlertLast     Json?
+  wishes            WishItem[]
+  gifts             GiftEntry[]
+  meters            UtilityMeter[]
+  vehicles          Vehicle[]
+  todos             Todo[]
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)
@@ -169,12 +179,12 @@ model Account {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  transactions   Transaction[]
-  transfersFrom  Transfer[]    @relation("TransferFrom")
-  transfersTo    Transfer[]    @relation("TransferTo")
-  debts          Debt[]
-  debtPayments   DebtPayment[]
-  recurring      RecurringPayment[]
+  transactions  Transaction[]
+  transfersFrom Transfer[]         @relation("TransferFrom")
+  transfersTo   Transfer[]         @relation("TransferTo")
+  debts         Debt[]
+  debtPayments  DebtPayment[]
+  recurring     RecurringPayment[]
 
   @@index([userId])
 }
@@ -200,35 +210,37 @@ model Category {
 }
 
 model Transaction {
-  id            String         @id @default(cuid())
+  id            String            @id @default(cuid())
   userId        String
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   accountId     String
-  account       Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  account       Account           @relation(fields: [accountId], references: [id], onDelete: Restrict)
   type          TxType
-  amount        Decimal        @db.Decimal(18, 2) // ҳамеша мусбат; аломат аз type муайян мешавад
+  amount        Decimal           @db.Decimal(18, 2) // ҳамеша мусбат; аломат аз type муайян мешавад
   currency      Currency
   categoryId    String?
-  category      Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  category      Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   occurredAt    DateTime
-  source        String?        // Манбаи даромад
-  purpose       String?        // Барои чӣ сарф шуд
+  source        String? // Манбаи даромад
+  purpose       String? // Барои чӣ сарф шуд
   paymentMethod PaymentMethod?
   note          String?
   transferId    String?
-  transfer      Transfer?      @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  transfer      Transfer?         @relation(fields: [transferId], references: [id], onDelete: Cascade)
   debtId        String?
-  debt          Debt?          @relation(fields: [debtId], references: [id], onDelete: Cascade)
-  debtPaymentId String?        @unique
-  debtPayment   DebtPayment?   @relation(fields: [debtPaymentId], references: [id], onDelete: Cascade)
+  debt          Debt?             @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  debtPaymentId String?           @unique
+  debtPayment   DebtPayment?      @relation(fields: [debtPaymentId], references: [id], onDelete: Cascade)
   photo         TransactionPhoto?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   // 👨‍👩‍👧 кадом аъзои оила навишт (null — худи соҳиб)
+  clientId       String? // 📴 сабти офлайн — барои такрор нашудан
   familyMemberId String?
   familyMember   FamilyMember? @relation(fields: [familyMemberId], references: [id], onDelete: SetNull)
 
+  @@unique([userId, clientId])
   @@index([userId, occurredAt])
   @@index([userId, type, occurredAt])
   @@index([accountId])
@@ -258,11 +270,11 @@ model Debt {
   userId       String
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   direction    DebtDirection
-  counterparty String        // Ба кӣ / аз кӣ
+  counterparty String // Ба кӣ / аз кӣ
   phone        String?
   amount       Decimal       @db.Decimal(18, 2)
   currency     Currency
-  accountId    String?       // ҳисобе, ки пул аз он баромад / ба он даромад (ихтиёрӣ)
+  accountId    String? // ҳисобе, ки пул аз он баромад / ба он даромад (ихтиёрӣ)
   account      Account?      @relation(fields: [accountId], references: [id], onDelete: Restrict)
   issuedAt     DateTime
   dueDate      DateTime?
@@ -277,17 +289,17 @@ model Debt {
 }
 
 model DebtPayment {
-  id        String    @id @default(cuid())
+  id        String   @id @default(cuid())
   userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   debtId    String
-  debt      Debt      @relation(fields: [debtId], references: [id], onDelete: Cascade)
-  amount    Decimal   @db.Decimal(18, 2)
+  debt      Debt     @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  amount    Decimal  @db.Decimal(18, 2)
   accountId String?
-  account   Account?  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: Restrict)
   paidAt    DateTime
   note      String?
-  createdAt DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   transaction Transaction?
 
@@ -312,32 +324,32 @@ model ExchangeRate {
 
 // Пайванди ҳисоби HISOB PRO бо чати Telegram
 model TelegramLink {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  chatId        String   @unique
-  username      String?
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chatId            String    @unique
+  username          String?
   // Саволҳои аввал: манбаи даромад ва даромади моҳона → меъёри рӯзона
-  step          String   @default("income_source") // income_source | monthly_income | done
-  incomeSource  String?
-  monthlyIncome Decimal? @db.Decimal(18, 2)
-  dailyLimit    Decimal? @db.Decimal(18, 2) // агар холӣ бошад — аз даромади моҳона ё миёнаи 30 рӯз
-  notifyDaily   Boolean  @default(true)
-  lastDailyDay  String?  // 'yyyy-MM-dd' — ҳисоботи рӯз фиристода шуд
-  lastAlertDay  String?  // огоҳии "хароҷоти зиёд" — як бор дар рӯз
-  lastReminderDay String? // ёдраскунии қарзҳо (09:00)
-  lastWeeklyKey   String? // ҳисоботи ҳафтаина — душанбеи ҳафта
-  lastMonthlyKey  String? // ҳисоботи моҳона — 'yyyy-MM'
-  lastBackupDay   String? // нусхаи эҳтиётӣ
+  step              String    @default("income_source") // income_source | monthly_income | done
+  incomeSource      String?
+  monthlyIncome     Decimal?  @db.Decimal(18, 2)
+  dailyLimit        Decimal?  @db.Decimal(18, 2) // агар холӣ бошад — аз даромади моҳона ё миёнаи 30 рӯз
+  notifyDaily       Boolean   @default(true)
+  lastDailyDay      String? // 'yyyy-MM-dd' — ҳисоботи рӯз фиристода шуд
+  lastAlertDay      String? // огоҳии "хароҷоти зиёд" — як бор дар рӯз
+  lastReminderDay   String? // ёдраскунии қарзҳо (09:00)
+  lastWeeklyKey     String? // ҳисоботи ҳафтаина — душанбеи ҳафта
+  lastMonthlyKey    String? // ҳисоботи моҳона — 'yyyy-MM'
+  lastBackupDay     String? // нусхаи эҳтиётӣ
   // Пас аз ёдраскунии ҷадвал: ҷавоби танҳо бо рақам ("25") ба ҳамин ҷой/категория сабт мешавад
-  pendingRoutineId String?
-  pendingRoutineAt DateTime?
+  pendingRoutineId  String?
+  pendingRoutineAt  DateTime?
   // Амали нотамом (масалан «К:200:Алӣ» → самти қарз пурсида мешавад), JSON
-  pendingAction  String?
-  lastEmptyAskDay String? // 'yyyy-MM-dd' — «имрӯз хароҷот набуд?» пурсида шуд
+  pendingAction     String?
+  lastEmptyAskDay   String? // 'yyyy-MM-dd' — «имрӯз хароҷот набуд?» пурсида шуд
   lastHealthWeekKey String? // ҳисоботи саломатии ҳафта — душанбеи ҳафта
-  linkedAt      DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  linkedAt          DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 }
 
 // Коди яккаратаи пайвастшавӣ (t.me/bot?start=CODE), 15 дақиқа эътибор дорад
@@ -364,7 +376,7 @@ model TransactionPhoto {
   mime           String
   size           Int
   data           Bytes
-  telegramFileId String?     // агар аз Telegram омада бошад — бе боргирии дубора фиристода мешавад
+  telegramFileId String? // агар аз Telegram омада бошад — бе боргирии дубора фиристода мешавад
   createdAt      DateTime    @default(now())
 
   @@index([userId, createdAt])
@@ -385,6 +397,7 @@ model PendingRegistration {
   completedUserId String?
   error           String?
   expiresAt       DateTime
+  referredById    String?
   createdAt       DateTime @default(now())
 
   @@index([chatId])
@@ -400,20 +413,20 @@ model AppSetting {
 /// Ҷадвали рӯз: ҷойҳое, ки корбар ҳар рӯз меравад (масалан «Иловагӣ»: даромадан 16:00, баромадан 18:00).
 /// Бот 5 дақиқа пеш аз баромадан хабар медиҳад: «лутфан пардохти хароҷотро сабт кунед».
 model Routine {
-  id            String    @id @default(cuid())
-  userId        String
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title         String
-  categoryId    String?
-  category      Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  days          String    @default("1234567") // рӯзҳои ҳафта: 1 = душанбе … 7 = якшанбе
-  arriveTime    String?   // соати даромадан 'HH:mm' (Asia/Dushanbe)
-  leaveTime     String    // соати баромадан — хабар N дақиқа пеш аз он
-  remindBefore  Int       @default(5) // дақиқа
-  active        Boolean   @default(true)
-  lastLeaveDay  String?   // 'yyyy-MM-dd' — хабари имрӯза фиристода шуд
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  categoryId   String?
+  category     Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  days         String    @default("1234567") // рӯзҳои ҳафта: 1 = душанбе … 7 = якшанбе
+  arriveTime   String? // соати даромадан 'HH:mm' (Asia/Dushanbe)
+  leaveTime    String // соати баромадан — хабар N дақиқа пеш аз он
+  remindBefore Int       @default(5) // дақиқа
+  active       Boolean   @default(true)
+  lastLeaveDay String? // 'yyyy-MM-dd' — хабари имрӯза фиристода шуд
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([userId])
 }
@@ -455,24 +468,24 @@ model GoalContribution {
 /// Пардохти доимӣ (ҳар моҳ): иҷора, интернет, телефон… ё даромади доимӣ (маош).
 /// Дар рӯзи муайян бот ёдрас мекунад; бо тугмаи «✅» амалиёт сабт мешавад.
 model RecurringPayment {
-  id            String        @id @default(cuid())
+  id            String       @id @default(cuid())
   userId        String
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   title         String
-  type          CategoryKind  @default(EXPENSE)
-  amount        Decimal       @db.Decimal(18, 2)
-  currency      Currency      @default(TJS)
+  type          CategoryKind @default(EXPENSE)
+  amount        Decimal      @db.Decimal(18, 2)
+  currency      Currency     @default(TJS)
   accountId     String?
-  account       Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  account       Account?     @relation(fields: [accountId], references: [id], onDelete: SetNull)
   categoryId    String?
-  category      Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  dayOfMonth    Int           // 1–31 (агар моҳ кӯтоҳ бошад — рӯзи охир)
-  active        Boolean       @default(true)
-  lastRemindKey String?       // 'yyyy-MM' — ёдраскунии ин моҳ фиристода шуд
-  lastPaidKey   String?       // 'yyyy-MM' — ин моҳ сабт шуд
-  lastSkipKey   String?       // 'yyyy-MM' — ин моҳ гузаронида шуд
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  category      Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  dayOfMonth    Int // 1–31 (агар моҳ кӯтоҳ бошад — рӯзи охир)
+  active        Boolean      @default(true)
+  lastRemindKey String? // 'yyyy-MM' — ёдраскунии ин моҳ фиристода шуд
+  lastPaidKey   String? // 'yyyy-MM' — ин моҳ сабт шуд
+  lastSkipKey   String? // 'yyyy-MM' — ин моҳ гузаронида шуд
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   @@index([userId])
 }
@@ -480,16 +493,16 @@ model RecurringPayment {
 /// Буҷети моҳона барои категорияи хароҷот (дар асъори асосии корбар).
 /// Дар 80% ва 100% бот як бор дар моҳ огоҳ мекунад.
 model Budget {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  categoryId String   @unique
-  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  amount     Decimal  @db.Decimal(18, 2)
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId  String   @unique
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  amount      Decimal  @db.Decimal(18, 2)
   alert80Key  String? // 'yyyy-MM' — огоҳии 80% фиристода шуд
   alert100Key String? // 'yyyy-MM' — огоҳии 100% фиристода шуд
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([userId])
 }
@@ -501,11 +514,11 @@ model Medicine {
   userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name       String
-  dose       String?  // «1 таблетка», «10 мл»
-  times      String   // '08:00,20:00' (Asia/Dushanbe)
-  startDay   String   // 'yyyy-MM-dd'
-  courseDays Int?     // чанд рӯз (null — доимӣ)
-  purpose    String?  // барои чӣ
+  dose       String? // «1 таблетка», «10 мл»
+  times      String // '08:00,20:00' (Asia/Dushanbe)
+  startDay   String // 'yyyy-MM-dd'
+  courseDays Int? // чанд рӯз (null — доимӣ)
+  purpose    String? // барои чӣ
   mandatory  Boolean  @default(true) // 100% ҳатмӣ
   active     Boolean  @default(true)
   createdAt  DateTime @default(now())
@@ -523,8 +536,8 @@ model MedicineDose {
   medicine     Medicine  @relation(fields: [medicineId], references: [id], onDelete: Cascade)
   userId       String
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day          String    // 'yyyy-MM-dd'
-  time         String    // 'HH:mm'
+  day          String // 'yyyy-MM-dd'
+  time         String // 'HH:mm'
   status       String    @default("pending") // pending | taken | missed
   remindCount  Int       @default(0)
   lastRemindAt DateTime?
@@ -540,7 +553,7 @@ model DayMark {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day       String   // 'yyyy-MM-dd'
+  day       String // 'yyyy-MM-dd'
   noSpend   Boolean  @default(true)
   createdAt DateTime @default(now())
 
@@ -549,56 +562,56 @@ model DayMark {
 
 /// Рӯзҳои муҳим: таваллуд, тӯй ва ғайра. Бот N рӯз пеш ва дар худи рӯз ёдрас мекунад.
 model Event {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title      String   // «Алӣ», «Тӯйи Фарҳод»
-  kind       String   @default("birthday") // birthday | wedding | other
-  date       String   // 'yyyy-MM-dd' (соли аввал — барои ҳисоби синну сол)
-  yearly     Boolean  @default(true)
-  giftBudget Decimal? @db.Decimal(18, 2)
-  remindDays Int      @default(3)
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String // «Алӣ», «Тӯйи Фарҳод»
+  kind          String   @default("birthday") // birthday | wedding | other
+  date          String // 'yyyy-MM-dd' (соли аввал — барои ҳисоби синну сол)
+  yearly        Boolean  @default(true)
+  giftBudget    Decimal? @db.Decimal(18, 2)
+  remindDays    Int      @default(3)
   lastBeforeKey String? // санаи ҳодиса, ки барои он ёдраскунии «N рӯз пеш» фиристода шуд
   lastDayKey    String? // санаи ҳодиса, ки «имрӯз» фиристода шуд
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([userId])
 }
 
 /// Об ва хоб
 model HealthSettings {
-  id          String    @id @default(cuid())
-  userId      String    @unique
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  waterOn     Boolean   @default(false)
-  waterGoal   Int       @default(8) // стакан дар рӯз
-  waterStart  String    @default("08:00")
-  waterEnd    String    @default("22:00")
-  lastWaterAt DateTime?
-  sleepOn     Boolean   @default(false)
-  sleepTime   String    @default("23:00")
-  lastSleepDay String?
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  waterOn          Boolean   @default(false)
+  waterGoal        Int       @default(8) // стакан дар рӯз
+  waterStart       String    @default("08:00")
+  waterEnd         String    @default("22:00")
+  lastWaterAt      DateTime?
+  sleepOn          Boolean   @default(false)
+  sleepTime        String    @default("23:00")
+  lastSleepDay     String?
   // 🍽 Шом: «Имрӯз чӣ хӯрдед?» → AI баҳо медиҳад
-  foodOn      Boolean   @default(true)
-  foodTime    String    @default("22:00")
-  lastFoodAskDay String?
-  foodAwaitDay   String? // бот ҷавоби рӯзномаи хӯрокро интизор аст
+  foodOn           Boolean   @default(true)
+  foodTime         String    @default("22:00")
+  lastFoodAskDay   String?
+  foodAwaitDay     String? // бот ҷавоби рӯзномаи хӯрокро интизор аст
   // ⚖️ Вазн (ҳар якшанбе бот мепурсад)
-  weightGoal     Decimal? @db.Decimal(5, 1)
-  heightCm       Int?
-  weightAskOn    Boolean  @default(false)
+  weightGoal       Decimal?  @db.Decimal(5, 1)
+  heightCm         Int?
+  weightAskOn      Boolean   @default(false)
   lastWeightAskDay String?
   weightAwaitDay   String?
   // 🏋️ Машқи рӯзона
-  workoutOn      Boolean  @default(false)
-  workoutTime    String   @default("07:30")
-  lastWorkoutDay String?
+  workoutOn        Boolean   @default(false)
+  workoutTime      String    @default("07:30")
+  lastWorkoutDay   String?
   // 🕌 Вақтҳои намоз (Душанбе)
-  prayerOn       Boolean  @default(false)
-  lastPrayerKey  String?  // 'yyyy-MM-dd:fajr'
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  prayerOn         Boolean   @default(false)
+  lastPrayerKey    String? // 'yyyy-MM-dd:fajr'
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 }
 
 model WaterLog {
@@ -613,20 +626,20 @@ model WaterLog {
 
 /// Одати ҳаррӯза: варзиш, китоб, забономӯзӣ… Бот дар вақташ мепурсад «кардед?»
 model Habit {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title     String
-  icon      String   @default("⭐")
-  time      String?  // 'HH:mm' — вақти пурсидан (ихтиёрӣ)
-  stepsGoal Int?     // агар қадамҳо (аз iPhone) ба ин расад — одат худкор иҷро мешавад
-  targetDays  Int?      // 🏆 челленҷ: N рӯз пай дар пай
-  completedAt DateTime? // челленҷ иҷро шуд
-  days      String   @default("1234567")
-  active    Boolean  @default(true)
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  icon          String    @default("⭐")
+  time          String? // 'HH:mm' — вақти пурсидан (ихтиёрӣ)
+  stepsGoal     Int? // агар қадамҳо (аз iPhone) ба ин расад — одат худкор иҷро мешавад
+  targetDays    Int? // 🏆 челленҷ: N рӯз пай дар пай
+  completedAt   DateTime? // челленҷ иҷро шуд
+  days          String    @default("1234567")
+  active        Boolean   @default(true)
   lastRemindDay String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   logs HabitLog[]
 
@@ -639,7 +652,7 @@ model HabitLog {
   habit   Habit   @relation(fields: [habitId], references: [id], onDelete: Cascade)
   userId  String
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day     String  // 'yyyy-MM-dd'
+  day     String // 'yyyy-MM-dd'
   done    Boolean @default(true)
 
   @@unique([habitId, day])
@@ -714,14 +727,14 @@ model FoodLog {
 
 // 👨‍👩‍👧 Аъзои оила: аз Telegram-и худ ба ҳисоби соҳиб хароҷот/даромад менависанд
 model FamilyMember {
-  id        String   @id @default(cuid())
-  ownerId   String
-  owner     User     @relation("FamilyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  name      String
-  chatId    String?  @unique // пас аз пайвастшавӣ
-  codeHash  String?  @unique // коди даъват (яккарата)
-  expiresAt DateTime?
-  createdAt DateTime @default(now())
+  id           String        @id @default(cuid())
+  ownerId      String
+  owner        User          @relation("FamilyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  name         String
+  chatId       String?       @unique // пас аз пайвастшавӣ
+  codeHash     String?       @unique // коди даъват (яккарата)
+  expiresAt    DateTime?
+  createdAt    DateTime      @default(now())
   transactions Transaction[]
 
   @@index([ownerId])
@@ -756,7 +769,7 @@ model Kid {
   currency         Currency  @default(TJS)
   allowance        Decimal?  @db.Decimal(18, 2) // ҳар ҳафта
   allowanceDay     Int       @default(1) // 1 = душанбе … 7 = якшанбе
-  lastAllowanceKey String?   // 'yyyy-MM-dd'
+  lastAllowanceKey String? // 'yyyy-MM-dd'
   goalTitle        String?
   goalAmount       Decimal?  @db.Decimal(18, 2)
   goalReachedAt    DateTime?
@@ -781,4 +794,110 @@ model KidTx {
 model SystemFlag {
   key       String   @id
   createdAt DateTime @default(now())
+}
+
+// 🎁 Рӯйхати орзуҳо
+model WishItem {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  price     Decimal   @db.Decimal(18, 2)
+  currency  Currency  @default(TJS)
+  url       String?
+  priority  Int       @default(2) // 1 баланд … 3 паст
+  boughtAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// 💍 Дафтари тӯйҳо ва туҳфаҳо
+model GiftEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  direction String // RECEIVED | GIVEN
+  person    String
+  event     String?
+  amount    Decimal  @db.Decimal(18, 2)
+  currency  Currency @default(TJS)
+  day       String // 'yyyy-MM-dd'
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, person])
+}
+
+// 🧾 Ҳисобкунакҳои коммуналӣ
+model UtilityMeter {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // power | gas | water | other
+  name      String
+  unit      String           @default("кВт·с")
+  tariff    Decimal          @db.Decimal(18, 4)
+  currency  Currency         @default(TJS)
+  createdAt DateTime         @default(now())
+  readings  UtilityReading[]
+
+  @@index([userId])
+}
+
+model UtilityReading {
+  id      String       @id @default(cuid())
+  meterId String
+  meter   UtilityMeter @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  day     String
+  value   Decimal      @db.Decimal(18, 2)
+
+  @@unique([meterId, day])
+}
+
+// 🚗 Мошин
+model Vehicle {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  odometer        Int      @default(0)
+  oilEveryKm      Int      @default(8000)
+  insuranceUntil  String?
+  inspectionUntil String?
+  lastRemindDay   String?
+  createdAt       DateTime @default(now())
+  logs            CarLog[]
+
+  @@index([userId])
+}
+
+model CarLog {
+  id        String   @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  kind      String // fuel | repair | oil | insurance | inspection | other
+  amount    Decimal  @db.Decimal(18, 2)
+  currency  Currency @default(TJS)
+  liters    Decimal? @db.Decimal(10, 2)
+  odometer  Int?
+  day       String
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([vehicleId])
+}
+
+// ✅ Корҳои рӯз
+model Todo {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  dueAt      DateTime?
+  done       Boolean   @default(false)
+  remindedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, done])
 }

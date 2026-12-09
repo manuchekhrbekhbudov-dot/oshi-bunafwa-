@@ -10,13 +10,14 @@ const router = Router();
 
 async function ratesPayload(userId: string) {
   const [user, rates, latest] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { baseCurrency: true, autoRates: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { baseCurrency: true, autoRates: true, rateAlertOn: true } }),
     prisma.exchangeRate.findMany({ where: { userId } }),
     latestRates(),
   ]);
   return {
     base: user.baseCurrency,
     autoRates: user.autoRates,
+    rateAlertOn: user.rateAlertOn,
     // охирин қурби худкор: манбаъ (nbt — Бонки миллӣ) ва сана
     auto: latest ? { source: latest.source, date: latest.date } : null,
     rates: rates.map((r) => ({ currency: r.currency, rate: r.rate.toFixed(6), source: r.source, updatedAt: r.updatedAt })),
@@ -46,6 +47,17 @@ router.put(
 );
 
 /** «Навсозӣ»: қурбҳои имрӯзаро аз нав мегирад */
+// 💱 Огоҳии қурб дар Telegram
+router.put(
+  '/alert',
+  asyncHandler(async (req, res) => {
+    const { on } = parse(z.object({ on: z.boolean() }), req.body);
+    const t = await latestRates();
+    await prisma.user.update({ where: { id: uid(req) }, data: { rateAlertOn: on, ...(on && t ? { rateAlertLast: { USD: t.tjsPer.USD, RUB: t.tjsPer.RUB } } : {}) } });
+    res.json(await ratesPayload(uid(req)));
+  }),
+);
+
 router.post(
   '/refresh',
   asyncHandler(async (req, res) => {

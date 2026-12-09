@@ -107,8 +107,50 @@ export async function updateAutoRates(opts: { force?: boolean; now?: Date } = {}
   const t = await fetchTjsRates(day);
   await setSetting('rates:latest', JSON.stringify(t));
   await setSetting('rates:lastDay', day);
+  await sendRateAlerts(t).catch((e) => console.error('[rates] alerts', e));
   const users = await prisma.user.findMany({ where: { autoRates: true }, select: { id: true, baseCurrency: true } });
   for (const u of users) await applyRatesToUser(u.id, u.baseCurrency, t);
   console.log(`[rates] ${t.source} ${day}: 1 USD = ${t.tjsPer.USD} TJS, 1 RUB = ${t.tjsPer.RUB} TJS → ${users.length} корбар`);
   return { updated: users.length, rates: t };
+}
+
+
+/* ------------------------------ 💱 Огоҳии қурб ------------------------------ */
+
+const ALERT_MIN_PCT = 0.3; // тағйироти камтар аз 0.3% — хабар намедиҳем
+
+export function rateAlertText(t: TjsRates, last: Partial<Record<'USD' | 'RUB', string>> | null, lang: 'tg' | 'ru') {
+  const line = (cur: 'USD' | 'RUB', mult: number) => {
+    const now = new Decimal(t.tjsPer[cur]).times(mult);
+    const prev = last?.[cur] ? new Decimal(last[cur]!).times(mult) : null;
+    const diff = prev ? now.minus(prev) : null;
+    const pct = prev && !prev.isZero() ? diff!.div(prev).times(100) : null;
+    const arrow = !diff || diff.isZero() ? '•' : diff.gt(0) ? '🔺' : '🔻';
+    return `${arrow} ${mult === 1 ? '1' : mult} ${cur} = <b>${now.toFixed(2)} смн</b>${diff && !diff.isZero() ? ` (${diff.gt(0) ? '+' : ''}${diff.toFixed(2)}, ${pct!.gt(0) ? '+' : ''}${pct!.toFixed(2)}%)` : ''}`;
+  };
+  return [
+    lang === 'ru' ? `💱 <b>Курс валют</b> (${t.source === 'nbt' ? 'Нацбанк' : 'рынок'}, ${t.date})` : `💱 <b>Қурби асъор</b> (${t.source === 'nbt' ? 'Бонки миллӣ' : 'бозор'}, ${t.date})`,
+    line('USD', 1),
+    line('RUB', 100),
+  ].join('\n');
+}
+
+/** Ба корбароне, ки огоҳиро фаъол кардаанд — вақте USD ё RUB ≥ 0.3% тағйир ёфт */
+export async function sendRateAlerts(t: TjsRates) {
+  const { telegramEnabled, send } = await import('./telegram/transport.js');
+  if (!telegramEnabled()) return { sent: 0 };
+  const users = await prisma.user.findMany({ where: { rateAlertOn: true, telegram: { isNot: null } }, select: { id: true, language: true, rateAlertLast: true, telegram: { select: { chatId: true } } } });
+  let sent = 0;
+  for (const u of users) {
+    const last = (u.rateAlertLast as Partial<Record<'USD' | 'RUB', string>> | null) ?? null;
+    const changed = (['USD', 'RUB'] as const).some((c) => {
+      if (!last?.[c]) return true;
+      const prev = new Decimal(last[c]!);
+      return prev.isZero() || new Decimal(t.tjsPer[c]).minus(prev).abs().div(prev).times(100).gte(ALERT_MIN_PCT);
+    });
+    if (!changed) continue;
+    await prisma.user.update({ where: { id: u.id }, data: { rateAlertLast: { USD: t.tjsPer.USD, RUB: t.tjsPer.RUB } } });
+    if (u.telegram) await send(u.telegram.chatId, rateAlertText(t, last, u.language === 'ru' ? 'ru' : 'tg')).then(() => sent++, () => undefined);
+  }
+  return { sent };
 }

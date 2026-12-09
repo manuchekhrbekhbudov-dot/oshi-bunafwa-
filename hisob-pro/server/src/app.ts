@@ -34,6 +34,9 @@ import aiRouter from './routes/ai.js';
 import familyRouter from './routes/family.js';
 import bodyRouter from './routes/body.js';
 import kidsRouter from './routes/kids.js';
+import { adminRouter, referralRouter } from './routes/community.js';
+import { carRouter, giftRouter, todoRouter, utilityRouter, wishRouter } from './routes/extras.js';
+import voiceRouter from './routes/voice.js';
 
 export function createApp() {
   const app = express();
@@ -60,7 +63,7 @@ export function createApp() {
   // Суратҳо (base64) калонтаранд — танҳо барои роути сурат ҳудуди 8 MB
   const jsonSmall = express.json({ limit: '200kb' });
   const jsonPhoto = express.json({ limit: '8mb' });
-  app.use((req, res, next) => (/^\/api\/(transactions\/[^/]+\/photo|receipt\/read|food\/check)$/.test(req.path) ? jsonPhoto : jsonSmall)(req, res, next));
+  app.use((req, res, next) => (/^\/api\/(transactions\/[^/]+\/photo|receipt\/read|food\/check|voice)$/.test(req.path) ? jsonPhoto : jsonSmall)(req, res, next));
   app.use(cookieParser());
 
   // Ҷамъиятӣ ва бехатар: саҳифаи github.io месанҷад, ки сервер бедор аст (бе маълумоти корбар)
@@ -103,6 +106,14 @@ export function createApp() {
   api.use('/family', requireAuth, familyRouter);
   api.use('/body', requireAuth, bodyRouter);
   api.use('/kids', requireAuth, kidsRouter);
+  api.use('/admin', requireAuth, adminRouter);
+  api.use('/referral', requireAuth, referralRouter);
+  api.use('/wishes', requireAuth, wishRouter);
+  api.use('/gifts', requireAuth, giftRouter);
+  api.use('/utilities', requireAuth, utilityRouter);
+  api.use('/cars', requireAuth, carRouter);
+  api.use('/todos', requireAuth, todoRouter);
+  api.use('/voice', requireAuth, voiceRouter);
   api.use('/integrations', integrationsRouter); // қадамҳо аз iPhone: бо калиди шахсӣ
   api.use('/telegram', telegramRoutes); // webhook ва tick — ҷамъиятӣ; танзимот — бо requireAuth
   api.use(notFoundHandler);
