@@ -776,3 +776,9 @@ model KidTx {
 
   @@index([kidId])
 }
+
+// Парчамҳои системавӣ (бе корбар): масалан «тоза кардани ҳамаи корбарон» аллакай иҷро шуд
+model SystemFlag {
+  key       String   @id
+  createdAt DateTime @default(now())
+}

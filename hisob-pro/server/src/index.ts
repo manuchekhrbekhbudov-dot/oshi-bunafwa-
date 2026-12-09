@@ -3,6 +3,7 @@ import { config } from './config.js';
 import { prisma } from './lib/prisma.js';
 import { updateAutoRates } from './services/rates.js';
 import { copyFromOldDatabase } from './services/dbCopy.js';
+import { wipeAllUsersOnce } from './services/wipe.js';
 import { runScheduledJobs, sendHabitReminders, sendHealthReminders, sendMedicineReminders, sendRoutineReminders, setupWebhook, telegramEnabled } from './services/telegram/bot.js';
 
 // Гузариш ба базаи нав: агар OLD_DATABASE_URL бошад ва базаи нав холӣ — ҳама маълумот нусха мешавад
@@ -11,6 +12,17 @@ if (process.env.OLD_DATABASE_URL?.trim() && process.env.OLD_DATABASE_URL.trim() 
     await copyFromOldDatabase(process.env.OLD_DATABASE_URL.trim());
   } catch (e) {
     console.error('[db-copy] хатогӣ — маълумот кӯчонида нашуд:', (e as Error).message);
+  }
+}
+
+// 🧹 Платформа аз сифр: WIPE_ALL_USERS=DELETE-ALL-YYYY-MM-DD (як бор)
+if (process.env.WIPE_ALL_USERS?.trim()) {
+  try {
+    const r = await wipeAllUsersOnce(process.env.WIPE_ALL_USERS);
+    if (r.done) console.log(`[wipe] ҳамаи корбарон нест карда шуданд (${r.users} нафар). Акнун WIPE_ALL_USERS-ро аз Render хориҷ кунед.`);
+    else console.log(`[wipe] иҷро нашуд: ${r.reason}`);
+  } catch (e) {
+    console.error('[wipe] хатогӣ:', (e as Error).message);
   }
 }
 
