@@ -113,6 +113,11 @@ describe.skipIf(!hasDb)('ҷадвали Telegram: ёдраскунӣ, ҳафта
     expect(m).not.toContain('Пардохтшуда');
     // муҳлатгузаштаҳо аввал
     expect(m.indexOf('Ҳасан')).toBeLessThan(m.indexOf('Карим'));
+    // 📩 паёми тайёр барои қарздорони дер (на «пагоҳ», на қарзи худам)
+    expect(m).toContain('Салом, Ҳасан! Ёдрас мекунам: қарзи 300.00 смн');
+    expect(m).toContain('Салом, Ваҳоб!');
+    expect(m).not.toContain('Салом, Карим');
+    expect(m).not.toContain('Салом, Барака');
     expect((await bot.sendDebtReminders(at('2026-11-22T15:00:00'))).sent).toBe(0);
   });
 

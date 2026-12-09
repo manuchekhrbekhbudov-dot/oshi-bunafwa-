@@ -25,3 +25,16 @@ describe('🔍 ёфтани пардохтҳои такрорӣ', () => {
     expect(detectRecurring(list, [{ categoryId: 'c2', amount: 1500, title: 'Хона' }]).map((x) => x.title)).toEqual(['Интернет 11']);
   });
 });
+
+import { debtorButtons, waPhone } from '../src/services/telegram/insights.js';
+describe('📩 ёдраскунӣ ба қарздор', () => {
+  it('рақам ва тугмаҳо', () => {
+    expect(waPhone('93 123 45 67')).toBe('992931234567');
+    expect(waPhone('+992 93 123 4567')).toBe('992931234567');
+    expect(waPhone('12')).toBeNull();
+    const b = debtorButtons('Салом!', '931234567', 'tg').inline_keyboard[0];
+    expect(b[0].url).toBe('https://wa.me/992931234567?text=%D0%A1%D0%B0%D0%BB%D0%BE%D0%BC!');
+    expect(b[1].url).toContain('t.me/share/url');
+    expect(debtorButtons('x', null, 'tg').inline_keyboard[0]).toHaveLength(1);
+  });
+});

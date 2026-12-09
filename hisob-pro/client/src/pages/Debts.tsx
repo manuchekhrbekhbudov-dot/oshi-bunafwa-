@@ -152,6 +152,7 @@ export default function DebtsPage() {
                 {d.status !== 'PAID' && (
                   <Button size="sm" variant="success" onClick={() => setPaying(d)} icon={<Plus className="h-3.5 w-3.5" />}>{t('addPayment')}</Button>
                 )}
+                {d.status !== 'PAID' && d.direction === 'LENT' && <NudgeButton name={d.counterparty} amount={formatMoney(d.remaining, d.currency)} phone={d.phone} due={d.dueDate ? formatDate(d.dueDate) : null} />}
                 <button onClick={() => setExpanded(expanded === d.id ? null : d.id)} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/[0.05]">
                   {t('payments')} ({d.payments.length})
                   <ChevronDown className={clsx('h-3.5 w-3.5 transition', expanded === d.id && 'rotate-180')} />
@@ -216,6 +217,48 @@ export default function DebtsPage() {
           setDelPay(null);
         }}
       />
+    </div>
+  );
+}
+
+/** 📩 Ёдраскунии мулоим ба қарздор: WhatsApp, Telegram, SMS ё «Фиристодан» */
+function NudgeButton({ name, amount, phone, due }: { name: string; amount: string; phone?: string | null; due: string | null }) {
+  const { lang } = useI18n();
+  const ru = lang === 'ru';
+  const [open, setOpen] = useState(false);
+  const text = ru
+    ? `Здравствуйте, ${name}! Напоминаю про долг ${amount}${due ? ` (срок: ${due})` : ''}. Когда сможете вернуть? Спасибо 🙏`
+    : `Салом, ${name}! Ёдрас мекунам: қарзи ${amount}${due ? ` (мӯҳлат: ${due})` : ''}. Кай баргардонида метавонед? Ташаккур 🙏`;
+  const digits = (phone ?? '').replace(/\D/g, '');
+  const wa = digits.length === 9 ? `992${digits}` : digits.length >= 10 ? digits : '';
+  const enc = encodeURIComponent(text);
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen((v) => !v)} className="food-chip" data-testid="debt-nudge">📩 {ru ? 'Напомнить' : 'Ёдрас'}</button>
+      {open && (
+        <div className="absolute bottom-full left-0 z-20 mb-2 w-64 rounded-2xl border border-white/10 bg-white p-3 text-xs shadow-2xl dark:bg-ink-900" data-testid="nudge-menu">
+          <p className="mb-2 rounded-xl bg-slate-500/10 p-2 italic">{text}</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {wa && <a className="btn-glass rounded-lg px-2 py-1.5 text-center font-semibold" target="_blank" rel="noreferrer" href={`https://wa.me/${wa}?text=${enc}`}>WhatsApp</a>}
+            <a className="btn-glass rounded-lg px-2 py-1.5 text-center font-semibold" target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=%20&text=${enc}`}>Telegram</a>
+            {digits && <a className="btn-glass rounded-lg px-2 py-1.5 text-center font-semibold" href={`sms:${digits}?body=${enc}`}>SMS</a>}
+            <button
+              className="btn-glass rounded-lg px-2 py-1.5 font-semibold"
+              onClick={async () => {
+                try {
+                  if (navigator.share) await navigator.share({ text });
+                  else await navigator.clipboard.writeText(text);
+                } catch {
+                  /* бекор шуд */
+                }
+                setOpen(false);
+              }}
+            >
+              {ru ? 'Ещё…' : 'Дигар…'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

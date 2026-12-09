@@ -883,3 +883,28 @@ export function adviceBlock(a: { grade: Grade | null; savingsRate: number | null
   }
   return lines;
 }
+
+
+/* ------------------------------ 📩 Ёдраскунӣ ба қарздор ------------------------------ */
+
+/** Рақами телефон барои wa.me (бе +). 9 рақам → 992… (Тоҷикистон) */
+export function waPhone(phone: string | null | undefined): string | null {
+  const d = (phone ?? '').replace(/\D/g, '');
+  if (d.length === 9) return `992${d}`;
+  return d.length >= 10 && d.length <= 15 ? d : null;
+}
+
+/** Матни мулоими ёдраскунӣ ба касе, ки аз шумо қарз гирифтааст */
+export function debtorText(name: string, amount: string, lang: Lang, due?: string | null) {
+  return lang === 'ru'
+    ? `Здравствуйте, ${name}! Напоминаю про долг ${amount}${due ? ` (срок: ${due})` : ''}. Когда сможете вернуть? Спасибо 🙏`
+    : `Салом, ${name}! Ёдрас мекунам: қарзи ${amount}${due ? ` (мӯҳлат: ${due})` : ''}. Кай баргардонида метавонед? Ташаккур 🙏`;
+}
+
+export function debtorButtons(text: string, phone: string | null | undefined, lang: Lang) {
+  const row: { text: string; url: string }[] = [];
+  const wa = waPhone(phone);
+  if (wa) row.push({ text: 'WhatsApp', url: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` });
+  row.push({ text: lang === 'ru' ? 'Telegram' : 'Telegram', url: `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(text)}` });
+  return { inline_keyboard: [row] };
+}

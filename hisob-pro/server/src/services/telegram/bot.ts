@@ -51,6 +51,8 @@ import {
   dayLabel,
   monthlyReportMessage,
   reminderMessage,
+  debtorText,
+  debtorButtons,
   weeklyMessage,
   type PeriodCompare,
   type ReminderItem,
@@ -369,23 +371,32 @@ export async function sendDebtReminders(now = new Date()) {
   for (const link of await dueLinks('lastReminderDay', today)) {
     const debts = await prisma.debt.findMany({ where: { userId: link.userId, dueDate: { not: null } }, include: { payments: true } });
     const items: ReminderItem[] = [];
+    const nudges: { name: string; amount: string; phone: string | null; due: string }[] = [];
     for (const d of debts) {
       const st = debtState(d, d.payments, now);
       if (st.status === 'PAID') continue;
       const due = dayKey(d.dueDate!);
       const base = { direction: d.direction, name: d.counterparty, amount: fmt(st.remaining, d.currency) };
+      const before = items.length;
       if (due === tomorrow) items.push({ ...base, kind: 'tomorrow' });
       else if (due === today) items.push({ ...base, kind: 'today' });
       else if (due < today) {
         const days = daysBetween(due, today).length - 1;
         if (days === 1 || (days - 1) % 7 === 0) items.push({ ...base, kind: 'overdue', days });
       }
+      if (items.length > before && d.direction === 'LENT' && due <= today) nudges.push({ name: d.counterparty, amount: base.amount, phone: d.phone, due: dayLabel(due, 'tg') });
     }
     if (!(await claim(link.id, 'lastReminderDay', today))) continue;
     if (!items.length) continue;
     try {
-      await send(link.chatId, reminderMessage(items, await userLang(link.userId)));
+      const lang = await userLang(link.userId);
+      await send(link.chatId, reminderMessage(items, lang));
       sent++;
+      // 📩 Паёми тайёр барои қарздор — бо як ламс ба WhatsApp ё Telegram-и ӯ
+      for (const n of nudges.slice(0, 5)) {
+        const txt = debtorText(n.name, n.amount, lang);
+        await send(link.chatId, `${lang === 'ru' ? '📩 Напомнить' : '📩 Ба'} <b>${esc(n.name)}</b>${lang === 'ru' ? ':' : ' ёдрас кунед:'}\n\n<i>${esc(txt)}</i>`, { reply_markup: debtorButtons(txt, n.phone, lang) }).catch((e) => console.error('[telegram] nudge', e));
+      }
     } catch (e) {
       await release(link.id, 'lastReminderDay', link.lastReminderDay);
       console.error('[telegram] reminders failed', e);
