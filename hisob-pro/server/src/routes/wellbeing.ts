@@ -30,7 +30,7 @@ const serializeHabit = (h: Awaited<ReturnType<typeof habitsToday>>[number]) => (
 
 const habitBody = z.object({
   title: z.string().trim().min(1, 'Номро нависед').max(60),
-  icon: z.string().trim().min(1).max(8).default('⭐'),
+  icon: z.string().trim().min(1).max(8).regex(/^[^<>&]+$/, 'Нишона нодуруст').default('⭐'),
   time: z.string().regex(TIME_RE, 'Вақт ҳамчун 08:00').nullable().optional(),
   days: z.string().transform(normalizeDays).refine((d) => d.length > 0, 'Ақаллан як рӯз').default('1234567'),
   active: z.boolean().default(true),

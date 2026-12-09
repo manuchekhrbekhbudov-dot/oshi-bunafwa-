@@ -38,10 +38,26 @@ router.post(
  * Ҳисоботи ҳаррӯза. GitHub Actions ҳар бегоҳ инро даъват мекунад (сервери ройгон "хоб" мекунад).
  * Бехатар: пеш аз 21:00 ҳеҷ чиз намефиристад ва ба ҳар корбар танҳо як бор дар рӯз.
  */
+// Ҷамъиятӣ аст (GitHub Actions) → ҳимоя аз даъватҳои бисёр: дархостҳои ҳамзамон як иҷро мешаванд,
+// ва дар 30 сония на бештар аз як бор (корҳо худ идемпотентанд, вале бори DB-ро маҳдуд мекунем)
+let tickRunning: Promise<unknown> | null = null;
+let lastTickAt = 0;
+export function resetTickThrottle() {
+  tickRunning = null;
+  lastTickAt = 0;
+}
 router.all(
   '/tick',
   asyncHandler(async (_req, res) => {
-    res.json(await runScheduledJobs());
+    if (tickRunning) return res.json({ skipped: 'running', result: await tickRunning.catch(() => null) });
+    if (Date.now() - lastTickAt < 30_000) return res.json({ skipped: 'throttled' });
+    lastTickAt = Date.now();
+    tickRunning = runScheduledJobs();
+    try {
+      res.json(await tickRunning);
+    } finally {
+      tickRunning = null;
+    }
   }),
 );
 

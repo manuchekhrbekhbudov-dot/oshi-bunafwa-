@@ -2046,7 +2046,7 @@ async function familyMessage(chatId: string, fam: { id: string; ownerId: string;
   await quickAdd(chatId, fam.ownerId, lang, { ...entry, text: [entry.text, `(${who})`].filter(Boolean).join(' ').slice(0, 200) }, undefined, fam.id);
   const owner = await prisma.telegramLink.findUnique({ where: { userId: fam.ownerId } });
   if (owner)
-    await send(owner.chatId, `${who}: ${entry.type === 'INCOME' ? '+' : '−'}${entry.amount}${entry.text ? ` · ${esc(entry.text)}` : ''}`).catch(() => undefined);
+    await send(owner.chatId, `${esc(who)}: ${entry.type === 'INCOME' ? '+' : '−'}${entry.amount}${entry.text ? ` · ${esc(entry.text)}` : ''}`).catch(() => undefined);
 }
 
 

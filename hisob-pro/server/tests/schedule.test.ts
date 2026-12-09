@@ -224,6 +224,11 @@ describe.skipIf(!hasDb)('ҷадвали Telegram: ёдраскунӣ, ҳафта
   it('runScheduledJobs ва /tick', async () => {
     const r = await bot.runScheduledJobs(at('2026-11-24T12:00:00'));
     expect(Object.keys(r).sort()).toEqual(['achievements', 'backups', 'body', 'daily', 'emptyDay', 'events', 'family', 'food', 'habits', 'health', 'healthWeekly', 'kids', 'medicines', 'monthly', 'recurring', 'reminders', 'routines', 'weekly']);
-    await request(app).post('/api/telegram/tick').expect(200);
+    const { resetTickThrottle } = await import('../src/routes/telegram.js');
+    resetTickThrottle();
+    const [r1, r2] = await Promise.all([request(app).post('/api/telegram/tick').expect(200), request(app).post('/api/telegram/tick').expect(200)]);
+    // ду дархости ҳамзамон → танҳо як иҷро
+    expect([r1.body.skipped, r2.body.skipped].filter(Boolean)).toHaveLength(1);
+    expect((await request(app).post('/api/telegram/tick').expect(200)).body.skipped).toBe('throttled');
   });
 });

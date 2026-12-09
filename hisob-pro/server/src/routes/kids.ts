@@ -11,7 +11,7 @@ const router = Router();
 
 const body = z.object({
   name: z.string().trim().min(1, 'Номро нависед').max(40),
-  icon: z.string().trim().min(1).max(8).default('🧒'),
+  icon: z.string().trim().min(1).max(8).regex(/^[^<>&]+$/, 'Нишона нодуруст').default('🧒'),
   currency: currencySchema.default('TJS'),
   allowance: amountSchema.nullable().optional(),
   allowanceDay: z.number().int().min(1).max(7).default(1),

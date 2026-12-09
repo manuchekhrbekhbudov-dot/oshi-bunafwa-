@@ -1,0 +1,179 @@
+/**
+ * 🔐 Аудити амният: корбари B набояд маълумоти корбари A-ро бинад, иваз кунад ё нест кунад (IDOR),
+ * ва ҳамаи endpoint-ҳои шахсӣ бе сессия 401 диҳанд.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import type { Express } from 'express';
+
+const hasDb = !!process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!hasDb)('🔐 амният: ҷудоии маълумоти корбарон (integration)', () => {
+  let app: Express;
+  let prisma: (typeof import('../src/lib/prisma.js'))['prisma'];
+  let A: ReturnType<typeof request.agent>;
+  let B: ReturnType<typeof request.agent>;
+  const ids: Record<string, string> = {};
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dushanbe' }).format(new Date());
+
+  beforeAll(async () => {
+    ({ prisma } = await import('../src/lib/prisma.js'));
+    const { createApp } = await import('../src/app.js');
+    await prisma.$executeRawUnsafe('TRUNCATE "User" CASCADE');
+    app = createApp();
+    A = request.agent(app);
+    B = request.agent(app);
+    await A.post('/api/auth/register').send({ name: 'Али', email: 'sec-a@test.tj', password: 'parol1234' }).expect(201);
+    await B.post('/api/auth/register').send({ name: 'Вали', email: 'sec-b@test.tj', password: 'parol1234' }).expect(201);
+
+    const ok = (r: request.Response) => {
+      if (r.status >= 300) throw new Error(`${r.status} ${JSON.stringify(r.body)}`);
+      return r.body;
+    };
+    ids.account = ok(await A.post('/api/accounts').send({ name: 'Нақд A', type: 'CASH', currency: 'TJS' })).account.id;
+    ids.account2 = ok(await A.post('/api/accounts').send({ name: 'Корт A', type: 'CARD', currency: 'TJS' })).account.id;
+    ids.category = ok(await A.post('/api/categories').send({ name: 'Махфӣ A', kind: 'EXPENSE' })).category.id;
+    await A.post('/api/transactions').send({ type: 'INCOME', amount: '1000', accountId: ids.account, occurredAt: `${day}T08:00` }).expect(201);
+    ids.tx = ok(await A.post('/api/transactions').send({ type: 'EXPENSE', amount: '50', accountId: ids.account, categoryId: ids.category, occurredAt: `${day}T09:00` })).transaction.id;
+    ids.transfer = ok(await A.post('/api/transfers').send({ fromAccountId: ids.account, toAccountId: ids.account2, amount: '100', occurredAt: `${day}T10:00` })).transfer.id;
+    const debt = ok(await A.post('/api/debts').send({ direction: 'LENT', counterparty: 'Карим', amount: '300', currency: 'TJS', issuedAt: `${day}T10:00` }));
+    ids.debt = debt.debt.id;
+    const pay = ok(await A.post(`/api/debts/${ids.debt}/payments`).send({ amount: '100', paidAt: `${day}T11:00` }));
+    ids.payment = (pay.debt ?? pay).payments?.[0]?.id ?? pay.payment?.id;
+    const goal = ok(await A.post('/api/goals').send({ title: 'Мошин', target: '10000' }));
+    ids.goal = goal.goal.id;
+    const contrib = ok(await A.post(`/api/goals/${ids.goal}/contributions`).send({ amount: '100' }));
+    ids.contribution = contrib.contribution?.id ?? contrib.goal?.contributions?.[0]?.id ?? '';
+    ids.routine = ok(await A.post('/api/routines').send({ title: 'Кор', days: '12345', leaveTime: '08:00' })).routine.id;
+    ids.recurring = ok(await A.post('/api/recurring').send({ title: 'ИнтернетA', amount: '200', dayOfMonth: 5 })).recurring.id;
+    ok(await A.put(`/api/budgets/${ids.category}`).send({ amount: '500' }));
+    ids.medicine = ok(await A.post('/api/medicines').send({ name: 'Дору', times: '08:00' })).medicine.id;
+    ids.event = ok(await A.post('/api/events').send({ title: 'Модар', date: '1990-05-01', kind: 'birthday' })).event?.id ?? '';
+    ids.habit = ok(await A.post('/api/habits').send({ title: 'Варзиш' })).habit.id;
+    const shop = ok(await A.post('/api/shop').send({ text: 'нонA' }));
+    ids.shop = shop.open?.[0]?.id ?? '';
+    ids.kid = ok(await A.post('/api/kids').send({ name: 'Алӣ' })).kid.id;
+    const dose = await prisma.medicineDose.findFirst({ where: { medicine: { id: ids.medicine } } });
+    ids.dose = dose?.id ?? 'none';
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+  });
+
+  it('ҳамаи ID-ҳо сохта шуданд', () => {
+    for (const [k, v] of Object.entries(ids)) if (k !== 'dose') expect(v, k).toBeTruthy();
+  });
+
+  it('IDOR: B ба маълумоти A дастрасӣ надорад (ҳеҷ ҷавоби 2xx)', async () => {
+    const attempts: [string, string, object?][] = [
+      ['get', `/api/transactions/${ids.tx}/photo`],
+      ['patch', `/api/accounts/${ids.account}`, { name: 'hack' }],
+      ['delete', `/api/accounts/${ids.account}`],
+      ['patch', `/api/categories/${ids.category}`, { name: 'hack' }],
+      ['delete', `/api/categories/${ids.category}`],
+      ['patch', `/api/transactions/${ids.tx}`, { amount: '1' }],
+      ['delete', `/api/transactions/${ids.tx}`],
+      ['delete', `/api/transactions/${ids.tx}/photo`],
+      ['patch', `/api/transfers/${ids.transfer}`, { amount: '1' }],
+      ['delete', `/api/transfers/${ids.transfer}`],
+      ['get', `/api/debts/${ids.debt}`],
+      ['patch', `/api/debts/${ids.debt}`, { counterparty: 'hack' }],
+      ['delete', `/api/debts/${ids.debt}`],
+      ['post', `/api/debts/${ids.debt}/payments`, { amount: '1', paidAt: `${day}T12:00` }],
+      ['delete', `/api/debts/${ids.debt}/payments/${ids.payment}`],
+      ['patch', `/api/goals/${ids.goal}`, { title: 'hack' }],
+      ['delete', `/api/goals/${ids.goal}`],
+      ['post', `/api/goals/${ids.goal}/contributions`, { amount: '1' }],
+      ['delete', `/api/goals/${ids.goal}/contributions/${ids.contribution}`],
+      ['patch', `/api/routines/${ids.routine}`, { title: 'hack' }],
+      ['delete', `/api/routines/${ids.routine}`],
+      ['patch', `/api/recurring/${ids.recurring}`, { title: 'hack' }],
+      ['delete', `/api/recurring/${ids.recurring}`],
+      ['post', `/api/recurring/${ids.recurring}/pay`, {}],
+      ['post', `/api/recurring/${ids.recurring}/skip`, {}],
+      ['put', `/api/budgets/${ids.category}`, { amount: '1' }],
+      ['delete', `/api/budgets/${ids.category}`],
+      ['patch', `/api/medicines/${ids.medicine}`, { name: 'hack' }],
+      ['delete', `/api/medicines/${ids.medicine}`],
+      ['post', `/api/medicines/doses/${ids.dose}/take`, {}],
+      ['patch', `/api/events/${ids.event}`, { title: 'hack' }],
+      ['delete', `/api/events/${ids.event}`],
+      ['patch', `/api/habits/${ids.habit}`, { title: 'hack' }],
+      ['delete', `/api/habits/${ids.habit}`],
+      ['post', `/api/habits/${ids.habit}/done`, { done: true }],
+      ['post', `/api/shop/${ids.shop}/buy`, { price: '1' }],
+      ['delete', `/api/shop/${ids.shop}`],
+      ['patch', `/api/kids/${ids.kid}`, { name: 'hack' }],
+      ['delete', `/api/kids/${ids.kid}`],
+      ['post', `/api/kids/${ids.kid}/tx`, { amount: 5 }],
+    ];
+    const leaks: string[] = [];
+    for (const [m, url, body] of attempts) {
+      const r = await (B as unknown as Record<string, (u: string) => request.Test>)[m](url).send(body ?? {});
+      if (r.status < 400) leaks.push(`${m.toUpperCase()} ${url} → ${r.status}`);
+    }
+    expect(leaks).toEqual([]);
+  });
+
+  it('рӯйхатҳои B маълумоти A-ро нишон намедиҳанд', async () => {
+    const lists = ['/api/accounts', '/api/categories', '/api/transactions', '/api/transfers', '/api/debts', '/api/goals', '/api/routines', '/api/recurring', '/api/budgets', '/api/medicines', '/api/events', '/api/habits', '/api/shop', '/api/kids', '/api/family', '/api/body', '/api/food/diary'];
+    for (const u of lists) {
+      const r = await B.get(u);
+      expect(r.status, u).toBeLessThan(400);
+      const s = JSON.stringify(r.body);
+      for (const secret of ['Нақд A', 'Махфӣ A', 'Карим', 'Мошин', 'ИнтернетA', 'Модар', 'Варзиш', 'Алӣ', 'Дору']) expect(s.includes(secret), `${u} contains ${secret}`).toBe(false);
+    }
+  });
+
+  it('маълумоти A пас аз ҳамлаҳо бетағйир', async () => {
+    const tx = (await A.get('/api/transactions')).body.items.find((t: { id: string }) => t.id === ids.tx);
+    expect(tx).toMatchObject({ amount: '50.00' });
+    const acc = (await A.get('/api/accounts')).body.accounts.find((a: { id: string }) => a.id === ids.account);
+    expect(acc.name).toBe('Нақд A');
+    expect((await A.get('/api/kids')).body.kids[0]).toMatchObject({ name: 'Алӣ', balance: '0.00' });
+  });
+
+  it('бе сессия — 401 барои ҳамаи endpoint-ҳои шахсӣ', async () => {
+    const anon = request(app);
+    const urls = ['/api/accounts', '/api/transactions', '/api/reports/dashboard', '/api/debts', '/api/goals', '/api/kids', '/api/family', '/api/body', '/api/food/diary', '/api/ai', '/api/lock', '/api/spend-plan', '/api/achievements', '/api/auth/me'];
+    for (const u of urls) expect((await anon.get(u)).status, u).toBe(401);
+  });
+
+  it('CSRF: дархости тағйирдиҳанда аз origin-и бегона рад мешавад', async () => {
+    const r = await A.post('/api/accounts').set('Origin', 'https://evil.example').send({ name: 'x', type: 'CASH', currency: 'TJS' });
+    expect(r.status).toBe(403);
+  });
+
+  it('сарлавҳаҳои амниятӣ ва cookie', async () => {
+    const r = await request(app).post('/api/auth/login').send({ login: 'sec-a@test.tj', password: 'parol1234' });
+    const cookie = String(r.headers['set-cookie'] ?? '');
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=(Lax|Strict)/i);
+    const h = (await request(app).get('/api/health')).headers;
+    expect(h['x-content-type-options']).toBe('nosniff');
+    expect(h['x-powered-by']).toBeUndefined();
+  });
+
+  it('хатои сервер stack ё SQL-ро ошкор намекунад', async () => {
+    const r = await A.get('/api/transactions?from=not-a-date');
+    expect(JSON.stringify(r.body)).not.toMatch(/prisma|stack|at \w+ \(|SELECT /i);
+  });
+
+  it('webhook бе калиди махфӣ рад мешавад; паёми бегона бе пайваст маълумот намедиҳад', async () => {
+    const r = await request(app).post('/api/telegram/webhook').send({ message: { text: '/start', chat: { id: 1, type: 'private' } } });
+    expect(r.status).toBeGreaterThanOrEqual(401);
+  });
+
+  it('пароли нодуруст — паёми умумӣ (бе ошкор кардани мавҷудияти email)', async () => {
+    const a = await request(app).post('/api/auth/login').send({ login: 'sec-a@test.tj', password: 'wrongpass1' });
+    const b = await request(app).post('/api/auth/login').send({ login: 'nobody@test.tj', password: 'wrongpass1' });
+    expect(a.status).toBe(b.status);
+    expect(a.body.error?.message).toBe(b.body.error?.message);
+  });
+
+  it('нишонаҳо бо HTML рад мешаванд (паёми бот вайрон намешавад)', async () => {
+    await A.post('/api/habits').send({ title: 'x', icon: '<b>' }).expect(400);
+    await A.post('/api/kids').send({ name: 'x', icon: 'a&b' }).expect(400);
+  });
+});
