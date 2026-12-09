@@ -4,8 +4,8 @@
  * - /assets/* (номи файл бо hash, тағйирнопазир): аввал кэш.
  * - Нишонаҳо, manifest ва ғ.: кэш + навсозӣ дар замина.
  */
-const SHELL = 'hisob-shell-v1';
-const ASSETS = 'hisob-assets-v1';
+const SHELL = 'hisob-shell-v2';
+const ASSETS = 'hisob-assets-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -31,17 +31,21 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return; // ҳеҷ гоҳ кэш намекунем
 
   if (req.mode === 'navigate') {
+    // Шабака, вале агар сервер дер ҷавоб диҳад (Render «хоб») — пас аз 1.5 с нусхаи охирин; навсозӣ дар замина
     event.respondWith(
       (async () => {
-        try {
-          const res = await fetch(req);
-          if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
-            const cache = await caches.open(SHELL);
-            await cache.put('/', res.clone());
-          }
+        const cache = await caches.open(SHELL);
+        const network = fetch(req).then(async (res) => {
+          if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) await cache.put('/', res.clone());
           return res;
+        });
+        event.waitUntil(network.catch(() => undefined));
+        const cachedShell = await cache.match('/');
+        try {
+          if (!cachedShell) return await network;
+          return await Promise.race([network, new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 1500))]);
         } catch {
-          const cached = await caches.match('/', { cacheName: SHELL });
+          const cached = cachedShell || (await caches.match('/', { cacheName: SHELL }));
           return (
             cached ||
             new Response(
@@ -64,7 +68,7 @@ self.addEventListener('fetch', (event) => {
         const res = await fetch(req);
         if (res.ok) {
           await cache.put(req, res.clone());
-          trim(cache, 60);
+          trim(cache, 200);
         }
         return res;
       })(),

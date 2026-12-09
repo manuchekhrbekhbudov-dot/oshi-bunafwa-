@@ -71,7 +71,7 @@ export function Splash() {
     } catch {
       /* ignore */
     }
-    const t = setTimeout(() => setShow(false), 2600);
+    const t = setTimeout(() => setShow(false), 1300);
     return () => clearTimeout(t);
   }, [show]);
   if (!show) return null;

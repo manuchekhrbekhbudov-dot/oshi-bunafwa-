@@ -112,8 +112,21 @@ export function createApp() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const clientDist = path.resolve(here, '../../client/dist');
   if (fs.existsSync(clientDist)) {
-    app.use(express.static(clientDist, { index: false, maxAge: '1h' }));
-    app.get('*', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+    // /assets/* номи файл бо hash дорад → 1 сол, тағйирнопазир; index.html ва sw.js — ҳамеша тоза
+    app.use('/assets', express.static(path.join(clientDist, 'assets'), { index: false, immutable: true, maxAge: '365d' }));
+    app.use(
+      express.static(clientDist, {
+        index: false,
+        maxAge: '1h',
+        setHeaders: (res, file) => {
+          if (/(index\.html|sw\.js|manifest\.webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+        },
+      }),
+    );
+    app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(clientDist, 'index.html'));
+    });
   }
 
   app.use(errorHandler);

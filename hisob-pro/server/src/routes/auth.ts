@@ -10,6 +10,7 @@ import {
   clearSessionCookie,
   createSession,
   hashPassword,
+  needsRehash,
   hashToken,
   passwordPolicy,
   randomToken,
@@ -190,6 +191,9 @@ router.post(
     const user = await findUserByLogin((body.login || body.email)!);
     const ok = await verifyPassword(body.password, user?.passwordHash ?? (await getDummyHash()));
     if (!user || !ok) throw unauthorized('Рақам/email ё парол нодуруст аст');
+    if (needsRehash(user.passwordHash)) {
+      await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(body.password) } }).catch(() => undefined);
+    }
     const s = await createSession(user.id, { userAgent: req.get('user-agent'), ip: req.ip });
     setSessionCookie(res, s.token, s.expiresAt);
     const { passwordHash: _ph, telegramUserId: _tg, updatedAt: _u, ...rest } = user;

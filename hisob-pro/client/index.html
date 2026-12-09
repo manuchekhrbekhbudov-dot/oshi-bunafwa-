@@ -16,12 +16,26 @@
     <meta name="application-name" content="HISOB PRO" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Шрифт намоишро манъ намекунад: аввал шрифти система, баъд Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <title>HISOB PRO</title>
-    <script src="/theme-init.js"></script>
+    <script>
+      // Мавзӯъ пеш аз React (бе «дурахш»)
+      try { if (localStorage.getItem('hisob-theme') === 'light') document.documentElement.classList.remove('dark'); } catch (e) {}
+    </script>
+    <style>
+      /* Экрани аввал фавран — пеш аз бор шудани JavaScript (на экрани сиёҳ) */
+      html, body { margin: 0; background: #0b0b12; }
+      html:not(.dark), html:not(.dark) body { background: #f5f3ff; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(60% 50% at 50% 40%, rgba(124, 58, 237, .35), transparent 70%), #0b0b12; }
+      html:not(.dark) #boot { background: radial-gradient(60% 50% at 50% 40%, rgba(124, 58, 237, .18), transparent 70%), #f5f3ff; }
+      #boot b { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 26px; color: #fff; font: 900 44px/1 system-ui, sans-serif;
+        background: linear-gradient(135deg, #8b5cf6, #7c3aed 50%, #2563eb); box-shadow: 0 0 70px rgba(139, 92, 246, .65); animation: boot 1.4s ease-in-out infinite; }
+      @keyframes boot { 50% { transform: scale(1.06); box-shadow: 0 0 100px rgba(139, 92, 246, .85); } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot"><b>H</b></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

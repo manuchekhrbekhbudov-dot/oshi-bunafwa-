@@ -4,10 +4,37 @@ import type { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { config } from '../config.js';
 
-const BCRYPT_ROUNDS = 12;
+/**
+ * Паролҳо ва PIN: scrypt-и дохилии Node (дар thread-pool, сервер баста намешавад).
+ * bcryptjs (JavaScript-и соф) дар CPU-и заифи Render ~3 сония тамоми серверро манъ мекард.
+ * Формат: s1$N$r$p$salt$hash. Ҳашҳои кӯҳнаи bcrypt ($2…) ҳанӯз қабул мешаванд ва ҳангоми воридшавӣ иваз мешаванд.
+ */
+const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 32 };
 
-export const hashPassword = (pw: string) => bcrypt.hash(pw, BCRYPT_ROUNDS);
-export const verifyPassword = (pw: string, hash: string) => bcrypt.compare(pw, hash);
+function scrypt(pw: string, salt: Buffer, o: typeof SCRYPT): Promise<Buffer> {
+  return new Promise((resolve, reject) =>
+    crypto.scrypt(pw.normalize('NFKC'), salt, o.keylen, { N: o.N, r: o.r, p: o.p, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? reject(e) : resolve(k))),
+  );
+}
+
+export async function hashPassword(pw: string): Promise<string> {
+  const salt = crypto.randomBytes(16);
+  const key = await scrypt(pw, salt, SCRYPT);
+  return `s1$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64url')}$${key.toString('base64url')}`;
+}
+
+export async function verifyPassword(pw: string, hash: string): Promise<boolean> {
+  if (hash.startsWith('s1$')) {
+    const [, n, r, p, salt, key] = hash.split('$');
+    const expected = Buffer.from(key, 'base64url');
+    const got = await scrypt(pw, Buffer.from(salt, 'base64url'), { N: Number(n), r: Number(r), p: Number(p), keylen: expected.length });
+    return got.length === expected.length && crypto.timingSafeEqual(got, expected);
+  }
+  return bcrypt.compare(pw, hash);
+}
+
+/** Ҳаши кӯҳна (bcrypt) ё параметрҳои дигар → баъд аз воридшавии бомуваффақият аз нав ҳаш мекунем */
+export const needsRehash = (hash: string) => !hash.startsWith(`s1$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$`);
 
 export function randomToken(): string {
   return crypto.randomBytes(32).toString('base64url');

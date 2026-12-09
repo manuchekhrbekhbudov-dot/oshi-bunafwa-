@@ -195,4 +195,21 @@ describe.skipIf(!hasDb)('🔐 амният: ҷудоии маълумоти ко
       bot.setTelegramSender(null);
     }
   });
+
+  it('паролҳо: scrypt, ҳаши кӯҳнаи bcrypt қабул ва иваз мешавад', async () => {
+    const auth = await import('../src/services/auth.js');
+    const bcrypt = (await import('bcryptjs')).default;
+    const h = await auth.hashPassword('Парол123');
+    expect(h).toMatch(/^s1\$16384\$8\$1\$/);
+    expect(await auth.verifyPassword('Парол123', h)).toBe(true);
+    expect(await auth.verifyPassword('Парол124', h)).toBe(false);
+    // корбари кӯҳна бо bcrypt
+    const old = await bcrypt.hash('kuhna1234', 4);
+    await prisma.user.update({ where: { email: 'sec-b@test.tj' }, data: { passwordHash: old } });
+    await request(app).post('/api/auth/login').send({ login: 'sec-b@test.tj', password: 'kuhna1234' }).expect(200);
+    const u = await prisma.user.findUniqueOrThrow({ where: { email: 'sec-b@test.tj' } });
+    expect(u.passwordHash).toMatch(/^s1\$/);
+    await request(app).post('/api/auth/login').send({ login: 'sec-b@test.tj', password: 'kuhna1234' }).expect(200);
+    await request(app).post('/api/auth/login').send({ login: 'sec-b@test.tj', password: 'galat1234' }).expect(401);
+  });
 });

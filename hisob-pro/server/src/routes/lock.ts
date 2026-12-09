@@ -15,7 +15,7 @@ import { prisma } from '../lib/prisma.js';
 import { asyncHandler, parse, uid } from '../lib/http.js';
 import { HttpError } from '../lib/errors.js';
 import { config } from '../config.js';
-import { clearSessionCookie, hashPassword, verifyPassword } from '../services/auth.js';
+import { clearSessionCookie, hashPassword, needsRehash, verifyPassword } from '../services/auth.js';
 
 const router = Router();
 export const MAX_PIN_FAILS = 5;
@@ -102,7 +102,8 @@ router.post(
     const u = await prisma.user.findUniqueOrThrow({ where: { id: uid(req) }, select: { pinHash: true, pinFails: true } });
     if (!u.pinHash) return res.json({ ok: true });
     if (await verifyPassword(b.pin, u.pinHash)) {
-      if (u.pinFails) await prisma.user.update({ where: { id: uid(req) }, data: { pinFails: 0 } });
+      if (u.pinFails || needsRehash(u.pinHash))
+        await prisma.user.update({ where: { id: uid(req) }, data: { pinFails: 0, ...(needsRehash(u.pinHash) ? { pinHash: await hashPassword(b.pin) } : {}) } });
       return res.json({ ok: true });
     }
     const fails = u.pinFails + 1;

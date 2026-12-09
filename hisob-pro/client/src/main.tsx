@@ -13,6 +13,18 @@ import './index.css';
 
 initPwa();
 
+// Пас аз deploy файлҳои кӯҳна нестанд → як бор саҳифаро аз нав бор мекунем (на экрани холӣ)
+window.addEventListener('vite:preloadError', (e) => {
+  try {
+    if (sessionStorage.getItem('hisob-chunk-reload')) return;
+    sessionStorage.setItem('hisob-chunk-reload', '1');
+  } catch {
+    /* холӣ */
+  }
+  e.preventDefault();
+  window.location.reload();
+});
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
