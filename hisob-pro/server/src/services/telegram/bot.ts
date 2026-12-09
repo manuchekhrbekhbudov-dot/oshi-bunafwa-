@@ -6,6 +6,7 @@ import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
 import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../receipt.js';
 import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
 import { askMoney, moneyChatEnabled } from '../aiChat.js';
+import { allowanceDue, kidTx, kidsList, parseKidCommand } from '../kids.js';
 import { PRAYER_NAMES, prayerDue, prayerText } from '../prayer.js';
 import { logWeight, markWorkout, parseKg, weightAskDue, workoutDue, workoutText } from '../body.js';
 import { evaluateDiary, diaryFooter, foodAskDue, todayPurchases } from '../foodDiary.js';
@@ -121,6 +122,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'khurok', description: '🥗 Хӯрок зарар дорад? / Вредно ли?' },
       { command: 'ai', description: '🤖 Савол дар бораи пул / Вопрос о деньгах' },
       { command: 'namoz', description: '🕌 Вақтҳои намоз / Время намаза' },
+      { command: 'kudak', description: '👶 Пули ҷайбии кӯдакон / Карманные деньги' },
       { command: 'vazn', description: '⚖️ Вазн / Вес' },
       { command: 'khurdam', description: '🍽 Имрӯз чӣ хӯрдам / Что я ел сегодня' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
@@ -1036,6 +1038,7 @@ export async function runScheduledJobs(now = new Date()) {
     health: await safe('health', () => sendHealthReminders(now)),
     food: await safe('food', () => sendFoodAsks(now)),
     body: await safe('body', () => sendBodyReminders(now)),
+    kids: await safe('kids', () => sendKidAllowances(now)),
     habits: await safe('habits', () => sendHabitReminders(now)),
     healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
     achievements: await safe('achievements', () => sendAchievementChecks(now)),
@@ -1580,6 +1583,25 @@ export async function handleUpdate(update: TgUpdate) {
   const lang = await userLang(link.userId);
   const t = T[lang];
 
+  // 👶 /kudak — балансҳо; «/kudak Алӣ -20 шоколад» — сабт
+  if (link.step === 'done' && ['kudak', 'kids', 'kid'].includes(cmd)) {
+    const ru = lang === 'ru';
+    const list = await kidsList(link.userId);
+    if (!list.length) return send(chatId, ru ? '👶 Добавьте детей на сайте: <b>Меню → Дети</b>.' : '👶 Кӯдаконро дар сайт илова кунед: <b>Меню → Кӯдакон</b>.');
+    const q = args.join(' ').trim();
+    if (q) {
+      const p = parseKidCommand(q);
+      const kid = p && list.find((k) => k.name.toLowerCase() === p.name.toLowerCase());
+      if (!p || !kid) return send(chatId, ru ? '✍️ Пример: <code>/kudak Али -20 шоколад</code> или <code>/kudak Али +50</code>' : '✍️ Масалан: <code>/kudak Алӣ -20 шоколад</code> ё <code>/kudak Алӣ +50</code>');
+      const r = await kidTx(link.userId, kid.id, p.amount, p.note || null);
+      if (!r) return;
+      await send(chatId, `${r.kid.icon} <b>${esc(r.kid.name)}</b>: ${Number(p.amount) > 0 ? '+' : ''}${fmt(p.amount, r.kid.currency)}${p.note ? ` · ${esc(p.note)}` : ''}\n💰 ${ru ? 'Баланс' : 'Баланс'}: <b>${fmt(r.kid.balance, r.kid.currency)}</b>`);
+      if (r.goalJustReached) await send(chatId, kidGoalText(r.kid, lang));
+      return;
+    }
+    return send(chatId, [ru ? '👶 <b>Карманные деньги</b>' : '👶 <b>Пули ҷайбӣ</b>', '', ...list.map(kidLine(lang))].join('\n'));
+  }
+
   // 🕌 /namoz — вақтҳои имрӯз
   if (link.step === 'done' && ['namoz', 'namaz', 'prayer'].includes(cmd)) return send(chatId, prayerText(todayKey(), lang));
 
@@ -2051,6 +2073,49 @@ export async function sendBodyReminders(now = new Date()) {
       const ok = await prisma.healthSettings.updateMany({ where: { id: h.id, OR: [{ lastWorkoutDay: null }, { lastWorkoutDay: { not: kd } }] }, data: { lastWorkoutDay: kd } });
       if (ok.count === 1)
         await send(link.chatId, workoutText(kd, lang), { reply_markup: { inline_keyboard: [[{ text: lang === 'ru' ? '✅ Сделал' : '✅ Иҷро кардам', callback_data: 'wk:done' }]] } }).then(() => sent++, (e) => console.error('[telegram] workout', e));
+    }
+  }
+  return { sent };
+}
+
+
+const kidLine = (lang: Lang) => (k: Awaited<ReturnType<typeof kidsList>>[number]) =>
+  `${k.icon} <b>${esc(k.name)}</b>: ${fmt(k.balance, k.currency)}${k.goalAmount ? ` · 🎯 ${esc(k.goalTitle ?? '')} ${k.goalPct}%` : ''}`;
+
+function kidGoalText(k: { icon: string; name: string; goalTitle: string | null; goalAmount: string | null; currency: 'TJS' | 'USD' | 'RUB' }, lang: Lang) {
+  return lang === 'ru'
+    ? `🎉🏆 <b>${esc(k.name)} накопил(а) на цель!</b>\n${k.icon} «${esc(k.goalTitle ?? '')}» — ${fmt(k.goalAmount ?? '0', k.currency)}. Поздравьте!`
+    : `🎉🏆 <b>${esc(k.name)} барои ҳадаф пул ҷамъ кард!</b>\n${k.icon} «${esc(k.goalTitle ?? '')}» — ${fmt(k.goalAmount ?? '0', k.currency)}. Табрик кунед!`;
+}
+
+/** Ҳар ҳафта: пули ҷайбӣ худкор → баланси кӯдак + хароҷоти волидайн + хабар дар Telegram */
+export async function sendKidAllowances(now = new Date()) {
+  const kids = await prisma.kid.findMany({ where: { allowance: { gt: 0 } } });
+  let sent = 0;
+  for (const k of kids) {
+    const day = allowanceDue(k, now);
+    if (!day) continue;
+    const claimed = await prisma.kid.updateMany({ where: { id: k.id, OR: [{ lastAllowanceKey: null }, { lastAllowanceKey: { not: day } }] }, data: { lastAllowanceKey: day } });
+    if (claimed.count !== 1) continue;
+    const lang = await userLang(k.ownerId);
+    const ru = lang === 'ru';
+    const r = await kidTx(k.ownerId, k.id, k.allowance!, ru ? 'Карманные на неделю' : 'Пули ҳафтаина');
+    if (!r) continue;
+    // Барои волидайн — хароҷот аз ҳисоби ҳамон асъор
+    const account = await prisma.account.findFirst({ where: { userId: k.ownerId, archived: false, currency: k.currency }, orderBy: [{ type: 'asc' }, { createdAt: 'asc' }] });
+    if (account) {
+      const cats = await prisma.category.findMany({ where: { userId: k.ownerId, kind: 'EXPENSE' } });
+      const cat = cats.find((c) => /кӯдак|кудак|дет|оила|семь/i.test(c.name));
+      await prisma.transaction.create({
+        data: { userId: k.ownerId, accountId: account.id, type: 'EXPENSE', amount: k.allowance!, currency: k.currency, categoryId: cat?.id ?? null, occurredAt: now, paymentMethod: account.type === 'CASH' ? 'CASH' : account.type === 'BANK' ? 'BANK' : 'CARD', purpose: `${ru ? 'Карманные' : 'Пули ҷайбӣ'}: ${k.name}`.slice(0, 200), note: 'Auto' },
+      });
+    }
+    if (telegramEnabled()) {
+      const link = await prisma.telegramLink.findUnique({ where: { userId: k.ownerId } });
+      if (link) {
+        await send(link.chatId, `👶 ${ru ? 'Карманные' : 'Пули ҷайбӣ'} — ${k.icon} <b>${esc(k.name)}</b>: +${fmt(String(k.allowance), k.currency)}\n💰 ${ru ? 'Баланс' : 'Баланс'}: <b>${fmt(r.kid.balance, r.kid.currency)}</b>${r.kid.goalAmount ? `\n🎯 «${esc(r.kid.goalTitle ?? '')}»: ${r.kid.goalPct}%` : ''}`).then(() => sent++, (e) => console.error('[telegram] kid', e));
+        if (r.goalJustReached) await send(link.chatId, kidGoalText(r.kid, lang)).catch(() => undefined);
+      }
     }
   }
   return { sent };

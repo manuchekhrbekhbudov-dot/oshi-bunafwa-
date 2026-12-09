@@ -257,4 +257,33 @@ describe.skipIf(!hasDb)('одатҳо, харид ва ҳисоботи сало
     b = (await A.put('/api/body/settings').send({ prayerOn: false }).expect(200)).body;
     expect(b.prayerOn).toBe(false);
   });
+
+  it('👶 пули ҷайбии кӯдакон: сайт, ҳафтаинаи худкор, /kudak, ҳадаф', async () => {
+    const { fromZonedTime } = await import('date-fns-tz');
+    const k = (await A.post('/api/kids').send({ name: 'Алӣ', icon: '👦', allowance: '50', allowanceDay: 1, goalTitle: 'Велосипед', goalAmount: '100' }).expect(201)).body.kid;
+    expect(k).toMatchObject({ balance: '0.00', allowance: '50.00', goalPct: 0 });
+    await B.get('/api/kids').expect(200).then((r) => expect(r.body.kids).toHaveLength(0));
+    await B.post(`/api/kids/${k.id}/tx`).send({ amount: 10 }).expect(404);
+    let r = (await A.post(`/api/kids/${k.id}/tx`).send({ amount: 30, note: 'аз бобо' }).expect(200)).body;
+    expect(r.kid.balance).toBe('30.00');
+    const txBefore = (await A.get('/api/transactions')).body.items.length;
+    // Душанбе 08:00 — ҳанӯз не; 09:30 — +50 ва хабар
+    const mon8 = fromZonedTime('2026-12-14T08:00:00', 'Asia/Dushanbe');
+    expect((await bot.sendKidAllowances(mon8)).sent).toBe(0);
+    const mon = fromZonedTime('2026-12-14T09:30:00', 'Asia/Dushanbe');
+    expect((await bot.sendKidAllowances(mon)).sent).toBe(1);
+    expect((await bot.sendKidAllowances(mon)).sent).toBe(0);
+    expect(sent.some((m) => m.text.includes('Пули ҷайбӣ') && m.text.includes('+50.00 смн'))).toBe(true);
+    expect((await A.get('/api/transactions')).body.items.length).toBe(txBefore + 1); // хароҷоти волидайн
+    // /kudak Алӣ +30 → 110 ≥ 100 → ҳадаф
+    await say('/kudak');
+    expect(last()).toContain('80.00 смн');
+    await say('/kudak Алӣ +30 мукофот');
+    expect(sent.some((m) => m.text.includes('барои ҳадаф пул ҷамъ кард'))).toBe(true);
+    await say('/kudak Алӣ -15 шоколад');
+    expect(last()).toContain('95.00 смн');
+    r = (await A.get('/api/kids')).body.kids[0];
+    expect(r).toMatchObject({ balance: '95.00', goalReachedAt: expect.any(String) });
+    await A.delete(`/api/kids/${k.id}`).expect(200);
+  });
 });

@@ -111,6 +111,7 @@ model User {
   family        FamilyMember[] @relation("FamilyOwner")
   weightLogs    WeightLog[]
   workoutLogs   WorkoutLog[]
+  kids          Kid[]
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)
@@ -737,4 +738,35 @@ model WorkoutLog {
   day    String // 'yyyy-MM-dd'
 
   @@unique([userId, day])
+}
+
+// 👶 Пули ҷайбии кӯдакон
+model Kid {
+  id               String    @id @default(cuid())
+  ownerId          String
+  owner            User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name             String
+  icon             String    @default("🧒")
+  currency         Currency  @default(TJS)
+  allowance        Decimal?  @db.Decimal(18, 2) // ҳар ҳафта
+  allowanceDay     Int       @default(1) // 1 = душанбе … 7 = якшанбе
+  lastAllowanceKey String?   // 'yyyy-MM-dd'
+  goalTitle        String?
+  goalAmount       Decimal?  @db.Decimal(18, 2)
+  goalReachedAt    DateTime?
+  createdAt        DateTime  @default(now())
+  txs              KidTx[]
+
+  @@index([ownerId])
+}
+
+model KidTx {
+  id        String   @id @default(cuid())
+  kidId     String
+  kid       Kid      @relation(fields: [kidId], references: [id], onDelete: Cascade)
+  amount    Decimal  @db.Decimal(18, 2) // + гирифт, − сарф кард
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([kidId])
 }

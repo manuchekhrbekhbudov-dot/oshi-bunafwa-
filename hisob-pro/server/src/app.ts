@@ -33,6 +33,7 @@ import foodRouter from './routes/food.js';
 import aiRouter from './routes/ai.js';
 import familyRouter from './routes/family.js';
 import bodyRouter from './routes/body.js';
+import kidsRouter from './routes/kids.js';
 
 export function createApp() {
   const app = express();
@@ -101,6 +102,7 @@ export function createApp() {
   api.use('/ai', requireAuth, aiRouter);
   api.use('/family', requireAuth, familyRouter);
   api.use('/body', requireAuth, bodyRouter);
+  api.use('/kids', requireAuth, kidsRouter);
   api.use('/integrations', integrationsRouter); // қадамҳо аз iPhone: бо калиди шахсӣ
   api.use('/telegram', telegramRoutes); // webhook ва tick — ҷамъиятӣ; танзимот — бо requireAuth
   api.use(notFoundHandler);

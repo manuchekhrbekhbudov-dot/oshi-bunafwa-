@@ -38,3 +38,13 @@ describe('📩 ёдраскунӣ ба қарздор', () => {
     expect(debtorButtons('x', null, 'tg').inline_keyboard[0]).toHaveLength(1);
   });
 });
+
+import { parseKidCommand } from '../src/services/kids.js';
+describe('👶 /kudak', () => {
+  it('parse', () => {
+    expect(parseKidCommand('Алӣ -20 шоколад')).toEqual({ name: 'Алӣ', amount: '-20.00', note: 'шоколад' });
+    expect(parseKidCommand('Алӣ +50')).toEqual({ name: 'Алӣ', amount: '50.00', note: '' });
+    expect(parseKidCommand('Модина 15,5 ручка')).toEqual({ name: 'Модина', amount: '-15.50', note: 'ручка' });
+    expect(parseKidCommand('Алӣ')).toBeNull();
+  });
+});
