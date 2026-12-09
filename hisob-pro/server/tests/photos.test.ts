@@ -331,6 +331,22 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
     expect(JSON.stringify(items[0])).toContain('Зан');
     // соҳиб хабар гирифт
     expect(calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(CHAT) && String(c.body.text).includes('👤 Зан'))).toBe(true);
+    // 🏁 мусобиқа: аъзо 1 сабт, соҳиб ҳам
+    const board = (await A.get('/api/family/board').expect(200)).body;
+    const zan = board.rows.find((r: { name: string }) => r.name === 'Зан');
+    expect(zan).toMatchObject({ count: 1, spent: '50.00', isOwner: false });
+    await hook({ message: { text: '/oila', chat: { id: FAM, type: 'private' } } }).expect(200);
+    expect(String(calls.filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(FAM)).at(-1)!.body.text)).toContain('Мусобиқаи оила');
+    // душанбеи оянда 10:05 → ҷамъбаст ба ҳар ду
+    const { fromZonedTime: fz } = await import('date-fns-tz');
+    const { shiftDay: sd } = await import('../src/lib/dates.js');
+    const wd = new Date(`${day}T12:00:00Z`).getUTCDay();
+    const nextMon = sd(day, ((8 - wd) % 7) || 7);
+    const nb = calls.length;
+    const fr = await bot.sendFamilyBoards(fz(`${nextMon}T10:05:00`, 'Asia/Dushanbe'));
+    expect(fr.sent).toBe(2);
+    expect(calls.slice(nb).some((c) => String(c.body.chat_id) === String(FAM) && String(c.body.text).includes('ҷамъбасти ҳафта'))).toBe(true);
+    expect((await bot.sendFamilyBoards(fz(`${nextMon}T11:00:00`, 'Asia/Dushanbe'))).sent).toBe(0);
     // бекор кардан аз тугма
     await hook({ callback_query: { id: 'q1', data: `undo:${items[0].id}`, message: { chat: { id: FAM, type: 'private' } } } }).expect(200);
     expect((await A.get('/api/transactions')).body.items.length).toBe(before);

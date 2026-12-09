@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { asyncHandler, parse, uid } from '../lib/http.js';
 import { HttpError, badRequest } from '../lib/errors.js';
 import { botUsername, createFamilyInvite, telegramEnabled } from '../services/telegram/bot.js';
+import { familyBoard } from '../services/familyBoard.js';
 
 const router = Router();
 
@@ -18,6 +19,8 @@ router.get(
     res.json({ members: list.map((m) => ({ id: m.id, name: m.name, joined: !!m.chatId, createdAt: m.createdAt })) });
   }),
 );
+
+router.get('/board', asyncHandler(async (req, res) => res.json(await familyBoard(uid(req), 'this'))));
 
 router.post(
   '/invite',

@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, ExternalLink, Trash2, Users } from 'lucide-react';
+import { formatMoney } from '../lib/format';
+import type { Currency } from '../lib/types';
 import { api, ApiError } from '../lib/api';
 import { useI18n } from '../i18n';
 import { Card, CardHeader } from './ui/misc';
@@ -9,6 +11,7 @@ import { Button } from './ui/Button';
 import { useToast } from './ui/Toast';
 
 interface Member { id: string; name: string; joined: boolean }
+interface Board { from: string; to: string; base: Currency; rows: { id: string | null; name: string; spent: string; count: number; isOwner: boolean }[]; saver: string | null; writer: string | null; members: number }
 
 export function FamilyCard() {
   const { lang } = useI18n();
@@ -16,6 +19,7 @@ export function FamilyCard() {
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['family'], queryFn: async () => (await api.get<{ members: Member[] }>('/family')).members });
+  const board = useQuery({ queryKey: ['family-board'], queryFn: () => api.get<Board>('/family/board') });
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<{ name: string; url: string } | null>(null);
@@ -61,6 +65,23 @@ export function FamilyCard() {
         subtitle={ru ? 'Члены семьи пишут расходы со своего Telegram — всё попадает сюда' : 'Аъзои оила аз Telegram-и худ хароҷот менависанд — ҳама ба ҳамин ҷо меояд'}
       />
       <div className="space-y-3 p-5 pt-3">
+        {board.data && board.data.members > 0 && (
+          <div className="family-board" data-testid="family-board">
+            <p className="text-sm font-black">🏁 {ru ? 'Соревнование недели' : 'Мусобиқаи ҳафта'}</p>
+            <p className="mb-2 text-[11px] opacity-80">{ru ? 'Итоги — в понедельник в Telegram' : 'Ҷамъбаст — душанбе дар Telegram'}</p>
+            {board.data.rows.map((r, i) => (
+              <div key={r.id ?? 'owner'} className="flex items-center gap-2 py-1 text-sm">
+                <span className="w-6 text-center">{['🥇', '🥈', '🥉'][i] ?? '▫️'}</span>
+                <span className="min-w-0 flex-1 truncate font-bold">{r.name}{r.isOwner ? (ru ? ' (вы)' : ' (шумо)') : ''}</span>
+                <span className="text-xs opacity-90">{r.count} ✍️</span>
+                <span className="num w-24 text-right text-xs font-bold">{formatMoney(r.spent, board.data!.base)}</span>
+              </div>
+            ))}
+            {(board.data.saver || board.data.writer) && (
+              <p className="mt-2 text-xs font-semibold">{board.data.saver && `🏆 ${board.data.saver}`}{board.data.saver && board.data.writer && ' · '}{board.data.writer && `✍️ ${board.data.writer}`}</p>
+            )}
+          </div>
+        )}
         {(q.data ?? []).map((m) => (
           <div key={m.id} className="flex items-center gap-3 rounded-2xl bg-slate-500/[0.06] p-3 dark:bg-white/[0.04]">
             <span className="gem gem-violet grid h-9 w-9 place-items-center rounded-xl text-sm font-black">{m.name.slice(0, 1).toUpperCase()}</span>

@@ -6,6 +6,8 @@ import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
 import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../receipt.js';
 import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
 import { askMoney, moneyChatEnabled } from '../aiChat.js';
+import { familyBoard } from '../familyBoard.js';
+import { localClock } from '../routines.js';
 import { allowanceDue, kidTx, kidsList, parseKidCommand } from '../kids.js';
 import { PRAYER_NAMES, prayerDue, prayerText } from '../prayer.js';
 import { logWeight, markWorkout, parseKg, weightAskDue, workoutDue, workoutText } from '../body.js';
@@ -122,6 +124,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'khurok', description: '🥗 Хӯрок зарар дорад? / Вредно ли?' },
       { command: 'ai', description: '🤖 Савол дар бораи пул / Вопрос о деньгах' },
       { command: 'namoz', description: '🕌 Вақтҳои намоз / Время намаза' },
+      { command: 'oila', description: '🏁 Мусобиқаи оила / Семейное соревнование' },
       { command: 'kudak', description: '👶 Пули ҷайбии кӯдакон / Карманные деньги' },
       { command: 'vazn', description: '⚖️ Вазн / Вес' },
       { command: 'khurdam', description: '🍽 Имрӯз чӣ хӯрдам / Что я ел сегодня' },
@@ -1039,6 +1042,7 @@ export async function runScheduledJobs(now = new Date()) {
     food: await safe('food', () => sendFoodAsks(now)),
     body: await safe('body', () => sendBodyReminders(now)),
     kids: await safe('kids', () => sendKidAllowances(now)),
+    family: await safe('family', () => sendFamilyBoards(now)),
     habits: await safe('habits', () => sendHabitReminders(now)),
     healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
     achievements: await safe('achievements', () => sendAchievementChecks(now)),
@@ -1215,6 +1219,7 @@ async function quickAdd(
   lang: Lang,
   entry: { type: 'INCOME' | 'EXPENSE'; amount: string; text: string },
   photo?: QuickPhoto,
+  familyMemberId?: string,
 ) {
   const t = T[lang];
   const ctx = await getUserContext(userId);
@@ -1252,6 +1257,7 @@ async function quickAdd(
       source: entry.type === 'INCOME' ? entry.text || null : null,
       purpose: entry.type === 'EXPENSE' ? entry.text || null : null,
       note: 'Telegram',
+      familyMemberId: familyMemberId ?? null,
     },
   });
   let photoSaved = false;
@@ -1582,6 +1588,9 @@ export async function handleUpdate(update: TgUpdate) {
   if (!link) return send(chatId, T.tg.notLinked);
   const lang = await userLang(link.userId);
   const t = T[lang];
+
+  // 🏁 /oila — мусобиқаи оила (ҳамин ҳафта)
+  if (link.step === 'done' && ['oila', 'family'].includes(cmd)) return send(chatId, familyBoardText(await familyBoard(link.userId, 'this'), lang, 'now'));
 
   // 👶 /kudak — балансҳо; «/kudak Алӣ -20 шоколад» — сабт
   if (link.step === 'done' && ['kudak', 'kids', 'kid'].includes(cmd)) {
@@ -2027,13 +2036,14 @@ async function joinFamily(chatId: string, code: string) {
   if (owner.telegram) await send(owner.telegram.chatId, lang === 'ru' ? `👨‍👩‍👧 <b>${esc(inv.name)}</b> присоединился(-ась) к семейному счёту.` : `👨‍👩‍👧 <b>${esc(inv.name)}</b> ба ҳисоби оила ҳамроҳ шуд.`).catch(() => undefined);
 }
 
-async function familyMessage(chatId: string, fam: { ownerId: string; name: string }, text: string) {
+async function familyMessage(chatId: string, fam: { id: string; ownerId: string; name: string }, text: string) {
   const lang = await userLang(fam.ownerId);
+  if (/^\/(oila|family)\b/i.test(text.trim())) return send(chatId, familyBoardText(await familyBoard(fam.ownerId, 'this'), lang, 'now'));
   const entry = parseQuickEntry(text);
   if (!entry)
     return send(chatId, lang === 'ru' ? '✍️ Напишите сумму и что купили: <code>50 хлеб</code> или <code>+500 зарплата</code>' : '✍️ Маблағ ва чиро нависед: <code>50 нон</code> ё <code>+500 маош</code>');
   const who = `👤 ${fam.name}`;
-  await quickAdd(chatId, fam.ownerId, lang, { ...entry, text: [entry.text, `(${who})`].filter(Boolean).join(' ').slice(0, 200) });
+  await quickAdd(chatId, fam.ownerId, lang, { ...entry, text: [entry.text, `(${who})`].filter(Boolean).join(' ').slice(0, 200) }, undefined, fam.id);
   const owner = await prisma.telegramLink.findUnique({ where: { userId: fam.ownerId } });
   if (owner)
     await send(owner.chatId, `${who}: ${entry.type === 'INCOME' ? '+' : '−'}${entry.amount}${entry.text ? ` · ${esc(entry.text)}` : ''}`).catch(() => undefined);
@@ -2117,6 +2127,41 @@ export async function sendKidAllowances(now = new Date()) {
         if (r.goalJustReached) await send(link.chatId, kidGoalText(r.kid, lang)).catch(() => undefined);
       }
     }
+  }
+  return { sent };
+}
+
+
+export function familyBoardText(b: Awaited<ReturnType<typeof familyBoard>>, lang: Lang, title: 'week' | 'now') {
+  const ru = lang === 'ru';
+  const medal = ['🥇', '🥈', '🥉'];
+  const head = title === 'week' ? (ru ? '🏁 <b>Семейное соревнование — итоги недели</b>' : '🏁 <b>Мусобиқаи оила — ҷамъбасти ҳафта</b>') : ru ? '🏁 <b>Семейное соревнование — эта неделя</b>' : '🏁 <b>Мусобиқаи оила — ҳамин ҳафта</b>';
+  const lines = [head, `${b.from.slice(8)}.${b.from.slice(5, 7)} — ${b.to.slice(8)}.${b.to.slice(5, 7)}`, ''];
+  b.rows.forEach((r, i) => lines.push(`${medal[i] ?? '▫️'} <b>${esc(r.name)}</b>: ${r.count} ${ru ? 'зап.' : 'сабт'} · ${fmt(r.spent, b.base)}`));
+  lines.push('');
+  if (b.saver) lines.push(`🏆 ${ru ? 'Экономный недели' : 'Сарфакори ҳафта'}: <b>${esc(b.saver)}</b>`);
+  if (b.writer) lines.push(`✍️ ${ru ? 'Самый активный' : 'Фаъолтарин'}: <b>${esc(b.writer)}</b>`);
+  if (!b.saver) lines.push(ru ? 'Записывайте траты всей семьёй — в понедельник объявим победителей!' : 'Хароҷотро бо тамоми оила нависед — душанбе ғолибонро эълон мекунем!');
+  return lines.join('\n');
+}
+
+/** Душанбе 10:00: ҷамъбасти мусобиқаи оила ба соҳиб ва ҳамаи аъзо */
+export async function sendFamilyBoards(now = new Date()) {
+  if (!telegramEnabled()) return { sent: 0 };
+  const c = localClock(now);
+  if (c.weekday !== '1' || c.minutes < 10 * 60) return { sent: 0, waiting: true };
+  const owners = await prisma.user.findMany({
+    where: { family: { some: { chatId: { not: null } } }, OR: [{ lastFamilyWeekKey: null }, { lastFamilyWeekKey: { not: c.day } }] },
+    select: { id: true, language: true, telegram: { select: { chatId: true } }, family: { where: { chatId: { not: null } }, select: { chatId: true } } },
+  });
+  let sent = 0;
+  for (const o of owners) {
+    const ok = await prisma.user.updateMany({ where: { id: o.id, OR: [{ lastFamilyWeekKey: null }, { lastFamilyWeekKey: { not: c.day } }] }, data: { lastFamilyWeekKey: c.day } });
+    if (ok.count !== 1) continue;
+    const b = await familyBoard(o.id, 'last', now);
+    const text = familyBoardText(b, o.language === 'ru' ? 'ru' : 'tg', 'week');
+    const chats = [o.telegram?.chatId, ...o.family.map((f) => f.chatId)].filter((x): x is string => !!x);
+    for (const chat of chats) await send(chat, text).then(() => sent++, (e) => console.error('[telegram] family board', e));
   }
   return { sent };
 }

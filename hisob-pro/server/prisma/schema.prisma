@@ -112,6 +112,7 @@ model User {
   weightLogs    WeightLog[]
   workoutLogs   WorkoutLog[]
   kids          Kid[]
+  lastFamilyWeekKey String? // мусобиқаи оила — душанбеи ҳафта
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)
@@ -223,6 +224,10 @@ model Transaction {
   photo         TransactionPhoto?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+
+  // 👨‍👩‍👧 кадом аъзои оила навишт (null — худи соҳиб)
+  familyMemberId String?
+  familyMember   FamilyMember? @relation(fields: [familyMemberId], references: [id], onDelete: SetNull)
 
   @@index([userId, occurredAt])
   @@index([userId, type, occurredAt])
@@ -717,6 +722,7 @@ model FamilyMember {
   codeHash  String?  @unique // коди даъват (яккарата)
   expiresAt DateTime?
   createdAt DateTime @default(now())
+  transactions Transaction[]
 
   @@index([ownerId])
 }
