@@ -137,7 +137,11 @@ describe.skipIf(!hasDb)('ҷадвали Telegram: ёдраскунӣ, ҳафта
     expect((await bot.sendMonthlyReports(at('2026-12-01T08:30:00'))).sent).toBe(0);
     expect((await bot.sendMonthlyReports(at('2026-12-04T10:00:00'))).sent).toBe(0);
     const n = msgs.length;
+    const nd = docs.length;
     expect((await bot.sendMonthlyReports(at('2026-12-01T09:30:00'))).sent).toBe(1);
+    const pdf = docs.slice(nd).find((d) => d.filename.endsWith('.pdf'));
+    expect(pdf?.filename).toBe('hisob-pro-2026-11.pdf');
+    expect(pdf!.data.subarray(0, 4).toString()).toBe('%PDF');
     const m = msgs.slice(n).join('\n');
     expect(m).toContain('Ҷамъбасти моҳ — ноябр 2026');
     expect(m).toContain('1 400.00 смн'); // хароҷоти ноябр

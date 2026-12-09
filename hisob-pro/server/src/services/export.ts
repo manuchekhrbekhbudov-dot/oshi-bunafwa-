@@ -98,7 +98,9 @@ interface PdfTable {
   widths: number[]; // ҳиссаҳо
 }
 
-function renderPdf(title: string, subtitle: string, kv: [string, string][], tables: PdfTable[], lang: Lang): Promise<Buffer> {
+interface PdfBar { label: string; value: number; text: string; color: string }
+
+function renderPdf(title: string, subtitle: string, kv: [string, string][], tables: PdfTable[], lang: Lang, bars: PdfBar[] = [], barsTitle = ''): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 36, info: { Title: title, Author: 'HISOB PRO' } });
     const chunks: Buffer[] = [];
@@ -122,6 +124,25 @@ function renderPdf(title: string, subtitle: string, kv: [string, string][], tabl
       doc.font('R').fontSize(10).fillColor('#374151').text(k, 36, y, { width: W * 0.6 });
       doc.font('B').fillColor('#111827').text(v, 36 + W * 0.6, y, { width: W * 0.4, align: 'right' });
       doc.moveDown(0.25);
+    }
+
+    // 📊 Графики хароҷот аз рӯи категория
+    if (bars.length) {
+      doc.moveDown(0.8);
+      if (barsTitle) doc.font('B').fontSize(11).fillColor('#4c1d95').text(barsTitle, 36);
+      doc.moveDown(0.4);
+      const max = Math.max(...bars.map((b) => b.value), 1);
+      const labelW = W * 0.3;
+      const barW = W * 0.5;
+      for (const b of bars) {
+        const y = doc.y;
+        doc.font('R').fontSize(9).fillColor('#374151').text(b.label, 36, y + 2, { width: labelW - 6, ellipsis: true, lineBreak: false });
+        doc.roundedRect(36 + labelW, y, barW, 12, 6).fill('#f1f5f9');
+        doc.roundedRect(36 + labelW, y, Math.max(6, (b.value / max) * barW), 12, 6).fill(/^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#8b5cf6');
+        doc.font('B').fontSize(8).fillColor('#111827').text(b.text, 36 + labelW + barW + 6, y + 2, { width: W - labelW - barW - 6, align: 'right', lineBreak: false });
+        doc.y = y + 18;
+      }
+      doc.x = 36;
     }
 
     for (const t of tables) {
@@ -301,5 +322,6 @@ export async function exportReport(r: ReportLike, format: ExportFormat, lang: La
       widths: [14, 12, 16, 11, 6, 14],
     });
   }
-  return { buffer: await renderPdf(`${l.report}: ${r.title}`, r.label, kv, tables, lang), mime: MIME.pdf, filename };
+  const bars: PdfBar[] = r.expenseByCategory.slice(0, 10).map((c) => ({ label: c.name, value: Number(c.amount), text: `${c.amount} · ${c.share}%`, color: c.color }));
+  return { buffer: await renderPdf(`${l.report}: ${r.title}`, r.label, kv, tables, lang, bars, l.byCategory), mime: MIME.pdf, filename };
 }

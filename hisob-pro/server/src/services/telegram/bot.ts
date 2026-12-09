@@ -434,6 +434,20 @@ export async function sendMonthlyReports(now = new Date()) {
       const advice = await monthAdvice(link.userId, month, now);
       await send(link.chatId, [monthlyReportMessage(month, d, lang), '', ...adviceBlock(advice, advice.base, lang)].join('\n'));
       sent++;
+      // 📄 Ҳисоботи зебои PDF бо график
+      try {
+        const { periodReport } = await import('../reports.js');
+        const { exportReport } = await import('../export.js');
+        const r = await periodReport(link.userId, from, to, { granularity: 'day' });
+        const pdf = await exportReport(
+          { title: lang === 'ru' ? `Месяц ${month}` : `Моҳи ${month}`, label: month, summary: r.summary, operationsCount: r.pnlCount, series: r.series, expenseByCategory: r.expenseByCategory },
+          'pdf',
+          lang,
+        );
+        await sendDocument(link.chatId, { filename: `hisob-pro-${month}.pdf`, mime: 'application/pdf', data: pdf.buffer }, lang === 'ru' ? `📄 Отчёт за ${month} (PDF)` : `📄 Ҳисоботи моҳи ${month} (PDF)`, true);
+      } catch (e) {
+        console.error('[telegram] monthly pdf failed', e);
+      }
     } catch (e) {
       await release(link.id, 'lastMonthlyKey', link.lastMonthlyKey);
       console.error('[telegram] monthly failed', e);
