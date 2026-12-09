@@ -305,4 +305,35 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
       ai.setMoneyChatter(null);
     }
   });
+  it('👨‍👩‍👧 оила: даъват, ҳамроҳшавӣ, хароҷот ба ҳисоби соҳиб, бекор кардан', async () => {
+    const r = (await A.post('/api/family/invite').send({ name: 'Зан' }).expect(200)).body;
+    expect(r.url).toMatch(/\?start=fam_[\w-]+$/);
+    const code = r.url.split('start=')[1];
+    expect((await A.get('/api/family')).body.members).toMatchObject([{ name: 'Зан', joined: false }]);
+    const hook = (u: object) => request(app).post('/api/telegram/webhook').set('x-telegram-bot-api-secret-token', secret).send(u);
+    const FAM = 880077;
+    // бе даъват — пайваст нест
+    await hook({ message: { text: '50 нон', chat: { id: FAM, type: 'private' } } }).expect(200);
+    const before = (await A.get('/api/transactions')).body.items.length;
+    await hook({ message: { text: `/start ${code}`, chat: { id: FAM, type: 'private' } } }).expect(200);
+    expect(String(calls.filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(FAM)).at(-1)!.body.text)).toContain('Салом, <b>Зан</b>');
+    expect((await A.get('/api/family')).body.members[0].joined).toBe(true);
+    // такрори код кор намекунад
+    await hook({ message: { text: `/start ${code}`, chat: { id: 880078, type: 'private' } } }).expect(200);
+    expect(String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text)).toContain('кӯҳна');
+    await hook({ message: { text: '50 нон', chat: { id: FAM, type: 'private' } } }).expect(200);
+    const items = (await A.get('/api/transactions')).body.items;
+    expect(items.length).toBe(before + 1);
+    expect(items[0]).toMatchObject({ amount: '50.00', type: 'EXPENSE' });
+    expect(JSON.stringify(items[0])).toContain('Зан');
+    // соҳиб хабар гирифт
+    expect(calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(CHAT) && String(c.body.text).includes('👤 Зан'))).toBe(true);
+    // бекор кардан аз тугма
+    await hook({ callback_query: { id: 'q1', data: `undo:${items[0].id}`, message: { chat: { id: FAM, type: 'private' } } } }).expect(200);
+    expect((await A.get('/api/transactions')).body.items.length).toBe(before);
+    // хориҷ → дигар навишта наметавонад
+    await A.delete(`/api/family/${(await A.get('/api/family')).body.members[0].id}`).expect(200);
+    await hook({ message: { text: '30 об', chat: { id: FAM, type: 'private' } } }).expect(200);
+    expect((await A.get('/api/transactions')).body.items.length).toBe(before);
+  });
 });

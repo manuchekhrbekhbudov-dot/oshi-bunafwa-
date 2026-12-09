@@ -108,6 +108,7 @@ model User {
   pinFails      Int       @default(0)
   passkeys      Passkey[]
   foodLogs      FoodLog[]
+  family        FamilyMember[] @relation("FamilyOwner")
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)
@@ -686,4 +687,18 @@ model FoodLog {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, day])
+}
+
+// 👨‍👩‍👧 Аъзои оила: аз Telegram-и худ ба ҳисоби соҳиб хароҷот/даромад менависанд
+model FamilyMember {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation("FamilyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  chatId    String?  @unique // пас аз пайвастшавӣ
+  codeHash  String?  @unique // коди даъват (яккарата)
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
 }

@@ -31,6 +31,7 @@ import lockRouter from './routes/lock.js';
 import receiptRouter from './routes/receipt.js';
 import foodRouter from './routes/food.js';
 import aiRouter from './routes/ai.js';
+import familyRouter from './routes/family.js';
 
 export function createApp() {
   const app = express();
@@ -97,6 +98,7 @@ export function createApp() {
   api.use('/receipt', requireAuth, receiptRouter);
   api.use('/food', requireAuth, foodRouter);
   api.use('/ai', requireAuth, aiRouter);
+  api.use('/family', requireAuth, familyRouter);
   api.use('/integrations', integrationsRouter); // қадамҳо аз iPhone: бо калиди шахсӣ
   api.use('/telegram', telegramRoutes); // webhook ва tick — ҷамъиятӣ; танзимот — бо requireAuth
   api.use(notFoundHandler);

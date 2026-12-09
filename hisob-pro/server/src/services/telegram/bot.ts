@@ -1242,7 +1242,18 @@ export async function handleUpdate(update: TgUpdate) {
     if (!chat || chat.type !== 'private') return;
     const chatId = String(chat.id);
     const link = await prisma.telegramLink.findUnique({ where: { chatId } });
-    if (!link) return;
+    if (!link) {
+      // 👨‍👩‍👧 аъзои оила: танҳо «бекор кардан»
+      const fam = await prisma.familyMember.findUnique({ where: { chatId } });
+      if (fam && cq.data?.startsWith('undo:')) {
+        const del = await prisma.transaction.deleteMany({
+          where: { id: cq.data.slice(5), userId: fam.ownerId, note: 'Telegram', createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
+        });
+        const fl = await userLang(fam.ownerId);
+        await send(chatId, del.count ? T[fl].undone : T[fl].undoFail);
+      }
+      return;
+    }
     const lang = await userLang(link.userId);
     const data = cq.data ?? '';
     if (data.startsWith('src:') && (INCOME_SOURCES as readonly string[]).includes(data.slice(4))) {
@@ -1354,6 +1365,14 @@ export async function handleUpdate(update: TgUpdate) {
   // Маълумоти молиявӣ танҳо дар чати шахсӣ — ҳеҷ гоҳ дар гурӯҳҳо
   if (msg.chat.type !== 'private') return;
   const chatId = String(msg.chat.id);
+
+  // 👨‍👩‍👧 Даъвати оила: /start fam_CODE
+  const startFam = msg.text?.trim().match(/^\/start(?:@\w+)?\s+fam_([\w-]{10,64})$/);
+  if (startFam) return joinFamily(chatId, startFam[1]);
+  if (!(await prisma.telegramLink.findUnique({ where: { chatId }, select: { id: true } }))) {
+    const fam = await prisma.familyMember.findUnique({ where: { chatId } });
+    if (fam) return familyMessage(chatId, fam, msg.text ?? '');
+  }
 
   // 📱 Контакт — тасдиқи рақам барои сабти ном
   if (msg.contact) {
@@ -1883,4 +1902,46 @@ export function forecastLine(p: Extract<Awaited<ReturnType<typeof spendPlan>>, {
   return ru
     ? `⚠️ <b>Прогноз: деньги закончатся ~${d}.${m}</b> (тратите ~${f(fc.avgDaily)}/день).\n💡 Тратьте на ${f(fc.cutPerDay)} в день меньше — и хватит до зарплаты.`
     : `⚠️ <b>Пешгӯӣ: пул ~${d}.${m} тамом мешавад</b> (рӯзе ~${f(fc.avgDaily)} сарф мекунед).\n💡 Рӯзе ${f(fc.cutPerDay)} камтар сарф кунед — то маош мерасад.`;
+}
+
+
+/* ------------------------------ 👨‍👩‍👧 Оила ------------------------------ */
+
+/** Даъват: коди яккаратаи 7-рӯза */
+export async function createFamilyInvite(ownerId: string, name: string) {
+  const code = crypto.randomBytes(15).toString('base64url');
+  const m = await prisma.familyMember.create({
+    data: { ownerId, name: name.slice(0, 40), codeHash: hash(code), expiresAt: new Date(Date.now() + 7 * 24 * 3600_000) },
+  });
+  return { id: m.id, code };
+}
+
+async function joinFamily(chatId: string, code: string) {
+  const inv = await prisma.familyMember.findUnique({ where: { codeHash: hash(code) } });
+  if (!inv || !inv.expiresAt || inv.expiresAt < new Date()) return send(chatId, '⏳ Даъват кӯҳна шуд ё нодуруст аст. Аз соҳиби ҳисоб даъвати нав пурсед.\n\nПриглашение устарело — попросите новое.');
+  const lang = await userLang(inv.ownerId);
+  if (await prisma.telegramLink.findUnique({ where: { chatId } }))
+    return send(chatId, lang === 'ru' ? '⚠️ Этот Telegram уже подключён к своему аккаунту HISOB PRO.' : '⚠️ Ин Telegram аллакай ба ҳисоби худаш дар HISOB PRO пайваст аст.');
+  await prisma.familyMember.deleteMany({ where: { chatId } });
+  await prisma.familyMember.update({ where: { id: inv.id }, data: { chatId, codeHash: null, expiresAt: null } });
+  const owner = await prisma.user.findUniqueOrThrow({ where: { id: inv.ownerId }, select: { name: true, telegram: { select: { chatId: true } } } });
+  await send(
+    chatId,
+    lang === 'ru'
+      ? `👋 Привет, <b>${esc(inv.name)}</b>! Вы в семейном счёте <b>${esc(owner.name)}</b>.\n\nПишите расходы так: <code>50 хлеб</code>, доходы: <code>+500 зарплата</code>.\n${esc(owner.name)} увидит каждую запись.`
+      : `👋 Салом, <b>${esc(inv.name)}</b>! Шумо дар ҳисоби оилаи <b>${esc(owner.name)}</b> ҳастед.\n\nХароҷотро ҳамин тавр нависед: <code>50 нон</code>, даромад: <code>+500 маош</code>.\n${esc(owner.name)} ҳар сабтро мебинад.`,
+  );
+  if (owner.telegram) await send(owner.telegram.chatId, lang === 'ru' ? `👨‍👩‍👧 <b>${esc(inv.name)}</b> присоединился(-ась) к семейному счёту.` : `👨‍👩‍👧 <b>${esc(inv.name)}</b> ба ҳисоби оила ҳамроҳ шуд.`).catch(() => undefined);
+}
+
+async function familyMessage(chatId: string, fam: { ownerId: string; name: string }, text: string) {
+  const lang = await userLang(fam.ownerId);
+  const entry = parseQuickEntry(text);
+  if (!entry)
+    return send(chatId, lang === 'ru' ? '✍️ Напишите сумму и что купили: <code>50 хлеб</code> или <code>+500 зарплата</code>' : '✍️ Маблағ ва чиро нависед: <code>50 нон</code> ё <code>+500 маош</code>');
+  const who = `👤 ${fam.name}`;
+  await quickAdd(chatId, fam.ownerId, lang, { ...entry, text: [entry.text, `(${who})`].filter(Boolean).join(' ').slice(0, 200) });
+  const owner = await prisma.telegramLink.findUnique({ where: { userId: fam.ownerId } });
+  if (owner)
+    await send(owner.chatId, `${who}: ${entry.type === 'INCOME' ? '+' : '−'}${entry.amount}${entry.text ? ` · ${esc(entry.text)}` : ''}`).catch(() => undefined);
 }
