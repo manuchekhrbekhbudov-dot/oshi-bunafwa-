@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Delete, Fingerprint, Lock, LockKeyhole, LockKeyholeOpen, ScanFace, ShieldCheck, Trash2 } from 'lucide-react';
 import { dayKey, formatDay } from '../lib/dates';
@@ -41,9 +41,9 @@ async function canBiometric() {
 
 /* --------------------------------- PIN pad --------------------------------- */
 
-function PinPad({ title, subtitle, onComplete, error, busy, extra, hero, success }: {
+function PinPad({ title, subtitle, onComplete, error, busy, extra, hero, success, initial }: {
   title: string; subtitle?: ReactNode; onComplete: (pin: string) => void; error?: string; busy?: boolean; extra?: ReactNode;
-  /** Услуби экрани қулф (шишагин, торик) */ hero?: boolean; success?: boolean;
+  /** Услуби экрани қулф (сейфи моеъ) */ hero?: boolean; success?: boolean; initial?: string;
 }) {
   const [pin, setPin] = useState('');
   const [shake, setShake] = useState(false);
@@ -78,17 +78,51 @@ function PinPad({ title, subtitle, onComplete, error, busy, extra, hero, success
 
   const key = (d: string, idx = Number(d === '0' ? 10 : d) - 1) => (
     <button key={d} type="button" data-testid={`pin-${d}`} onClick={() => press(d)} style={hero ? { ['--i' as string]: idx } : undefined}
-      className={clsx('pin-key relative grid place-items-center rounded-full font-light',
-        hero ? 'lock-key lock-k text-white' : 'h-16 w-16 bg-slate-900/5 text-2xl font-medium active:scale-90 dark:bg-white/10')}>
-      {hero && pressed === d && (
-        <>
-          <span className="lock-key-ring" />
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <span key={n} className="lock-spark" style={{ ['--a' as string]: `${n * 45 + 20}deg` }} />)}
-        </>
-      )}
+      className={clsx('pin-key relative grid place-items-center font-light',
+        hero ? clsx('vault-key', pressed === d && 'is-pressed') : 'h-16 w-16 rounded-full bg-slate-900/5 text-2xl font-medium active:scale-90 dark:bg-white/10')}>
+      {hero && pressed === d && <span className="vault-key-glow" aria-hidden />}
       <span className="relative">{d}</span>
     </button>
   );
+
+  if (hero) {
+    const bad = !!error && shake;
+    return (
+      <div className="flex w-full flex-col items-center">
+        {/* 🔐 Ҳалқаи сейф: 4 қисм — ҳар рақам як қисмро равшан мекунад */}
+        <div className={clsx('vault-ring', shake && 'pin-shake', success && 'is-open', bad && 'is-bad')} data-testid="pin-dots">
+          <svg viewBox="0 0 120 120" aria-hidden>
+            <defs>
+              <linearGradient id="vault-g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#22d3ee" />
+                <stop offset=".5" stopColor="#a78bfa" />
+                <stop offset="1" stopColor="#f472b6" />
+              </linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="52" className="vault-track" />
+            {[0, 1, 2, 3].map((i) => (
+              <path key={i} d={arc(i)} className={clsx('vault-seg', i < pin.length && 'on')} style={{ transitionDelay: success ? `${i * 60}ms` : undefined }} />
+            ))}
+          </svg>
+          <span className="vault-spin" aria-hidden />
+          <div className="vault-core">
+            <span className="vault-initial">{initial ?? '•'}</span>
+            <span className="vault-lock">{success ? <LockKeyholeOpen className="h-4 w-4" /> : <LockKeyhole className="h-4 w-4" />}</span>
+          </div>
+          {[0, 1, 2, 3].map((i) => <span key={i} className={clsx('lock-dot sr-only', i < pin.length && 'on', success && 'ok', bad && 'bad')} />)}
+        </div>
+        <div className="vault-title">{title}</div>
+        {subtitle && <div className="vault-sub">{subtitle}</div>}
+        <div className="h-5 text-sm font-medium text-rose-300" data-testid="pin-error">{error}</div>
+        <div className="vault-grid">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => key(d))}
+          <div className="vault-slot">{extra}</div>
+          {key('0')}
+          <button type="button" aria-label="⌫" onClick={back} className="vault-slot vault-back"><Delete className="h-7 w-7" /></button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center">
@@ -119,6 +153,16 @@ function PinPad({ title, subtitle, onComplete, error, busy, extra, hero, success
   );
 }
 
+/** Камони 4-қисма (бо фосила) барои ҳалқаи сейф */
+function arc(i: number) {
+  const r = 52;
+  const gap = 9; // дараҷа
+  const a0 = ((i * 90 + gap / 2 - 90) * Math.PI) / 180;
+  const a1 = (((i + 1) * 90 - gap / 2 - 90) * Math.PI) / 180;
+  const p = (a: number) => `${(60 + r * Math.cos(a)).toFixed(2)} ${(60 + r * Math.sin(a)).toFixed(2)}`;
+  return `M ${p(a0)} A ${r} ${r} 0 0 1 ${p(a1)}`;
+}
+
 /* ------------------------------- Lock screen ------------------------------- */
 
 function useClock() {
@@ -141,10 +185,6 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
   const date = formatDay(dayKey(now), lang === 'ru' ? 'ru' : 'tg', true);
   const initial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
   const rootRef = useRef<HTMLDivElement>(null);
-  const particles = useMemo(() => Array.from({ length: 22 }, (_, i) => ({
-    left: Math.random() * 100, size: 2 + Math.random() * 4, dur: 9 + Math.random() * 12, delay: -Math.random() * 20,
-    drift: (Math.random() - 0.5) * 80, hue: ['#c4b5fd', '#f9a8d4', '#fde68a', '#a5f3fc'][i % 4],
-  })), []);
   // Параллакс: заминаи қулф ба ангушт/муш ва ба хам шудани телефон ҷавоб медиҳад
   useEffect(() => {
     const el = rootRef.current;
@@ -198,41 +238,25 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
   };
 
   return (
-    <div ref={rootRef} className={clsx('lock-screen fixed inset-0 z-[100] flex flex-col items-center overflow-hidden px-6 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1.5rem)] text-white', opening && 'lock-opening')} data-testid="lock-screen">
-      <div className="lock-orb lock-orb-a" />
-      <div className="lock-orb lock-orb-b" />
-      <div className="lock-orb lock-orb-c" />
-      <div className="lock-stars" />
-      <div className="lock-grain" />
-      <div className="lock-particles" aria-hidden>
-        {particles.map((pt, i) => (
-          <span key={i} style={{ left: `${pt.left}%`, width: pt.size, height: pt.size, background: pt.hue, boxShadow: `0 0 ${pt.size * 3}px ${pt.hue}`, animationDuration: `${pt.dur}s`, animationDelay: `${pt.delay}s`, ['--drift' as string]: `${pt.drift}px` }} />
-        ))}
+    <div ref={rootRef} className={clsx('lock-screen vault-screen fixed inset-0 z-[100] flex flex-col items-center overflow-hidden px-6 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1.25rem)] text-white', opening && 'lock-opening')} data-testid="lock-screen">
+      {/* Заминаи «моеъ»: кураҳои рангин, ки оҳиста шакл иваз мекунанд */}
+      <div className="vault-liquid" aria-hidden>
+        <i className="b1" /><i className="b2" /><i className="b3" /><i className="b4" />
       </div>
+      <div className="vault-grid-bg" aria-hidden />
+      <div className="lock-grain" aria-hidden />
       {opening && <div className="lock-flash" aria-hidden />}
 
       <div className="relative flex w-full flex-1 flex-col items-center justify-center">
         <div className="lock-in text-center" style={{ animationDelay: '0s' }}>
-          <div className="lock-time font-extralight leading-none tracking-tight">{time}</div>
-          <div className="mt-1 text-sm font-medium capitalize text-white/60">{date}</div>
+          <div className="vault-date">{date}</div>
+          <div className="vault-time">{time}</div>
         </div>
 
-        <div className="lock-in lock-avatar-wrap relative" style={{ animationDelay: '.08s' }}>
-          <div className="lock-halo" />
-          <div className={clsx('lock-ring', opening && 'ok')} />
-          <span className="lock-orbit" aria-hidden><i /></span>
-          <span className="lock-orbit lock-orbit-2" aria-hidden><i /></span>
-          <div className="lock-avatar relative grid place-items-center rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-400 font-bold shadow-2xl shadow-fuchsia-500/40">
-            <span className="drop-shadow">{initial}</span>
-          </div>
-          <div className={clsx('lock-badge-mini absolute -bottom-1 -right-1 grid place-items-center rounded-full border-2 border-[#0b0a1f] text-white shadow-lg', opening ? 'bg-emerald-500' : 'bg-gradient-to-br from-indigo-500 to-blue-600')}>
-            {opening ? <LockKeyholeOpen className="h-[45%] w-[45%]" /> : <LockKeyhole className="h-[45%] w-[45%]" />}
-          </div>
-        </div>
-
-        <div className="lock-in lock-pad w-full" style={{ animationDelay: '.16s' }}>
+        <div className="lock-in lock-pad w-full" style={{ animationDelay: '.1s' }}>
           <PinPad
             hero
+            initial={initial}
             success={opening}
             title={user?.name ? `${lang === 'ru' ? 'Привет' : 'Салом'}, ${user.name}` : l.title}
             subtitle={l.enter}
@@ -240,8 +264,8 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
             error={error}
             busy={busy || opening}
             extra={bio ? (
-              <button type="button" onClick={face} aria-label={l.faceId} data-testid="lock-face" className="lock-face grid lock-k place-items-center rounded-full active:scale-90">
-                <ScanFace className="h-9 w-9" />
+              <button type="button" onClick={face} aria-label={l.faceId} data-testid="lock-face" className="vault-slot lock-face grid place-items-center">
+                <ScanFace className="h-8 w-8" />
               </button>
             ) : null}
           />
@@ -249,7 +273,7 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
       </div>
 
       <div className="lock-in relative flex flex-col items-center gap-3" style={{ animationDelay: '.3s' }}>
-        {bio && <button type="button" onClick={face} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-white/85 backdrop-blur-md active:scale-95"><Fingerprint className="h-4 w-4 text-fuchsia-300" />{l.faceId}</button>}
+        {bio && <button type="button" onClick={face} className="vault-pill"><Fingerprint className="h-4 w-4 text-cyan-300" />{l.faceId}</button>}
         <button type="button" onClick={() => { clearUnlocked(); void logout(); }} className="text-xs text-white/45 underline-offset-4 hover:text-white/70 hover:underline" data-testid="lock-forgot">{l.forgot}</button>
         <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.25em] text-white/30"><ShieldCheck className="h-3.5 w-3.5" />HISOB PRO</div>
       </div>

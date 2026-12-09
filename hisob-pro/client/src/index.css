@@ -650,3 +650,83 @@ li.tx-row:hover { transform: translateX(3px); }
 .dock-ig-item:active .dock-ig-icon { transform: scale(.86); }
 @media (hover: hover) { .dock-ig-item:hover .dock-ig-icon { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .dock-ig-pill, .dock-ig-icon { transition: none; } }
+
+/* ═════════ 🔐 Экрани қулф: «Сейфи моеъ» ═════════ */
+.vault-screen { background: #04050a !important; --ring: min(46vw, 24vh, 190px); --vk: 4.4rem; --vkf: 1.9rem; --vgx: 1.15rem; --vgy: .85rem; --vt: 4.6rem; }
+@media (max-height: 800px) { .vault-screen { --vk: 4rem; --vkf: 1.75rem; --vgy: .7rem; --vt: 3.8rem; } }
+@media (max-height: 680px) { .vault-screen { --ring: min(40vw, 21vh, 150px); --vk: 3.5rem; --vkf: 1.5rem; --vgx: 1rem; --vgy: .55rem; --vt: 3rem; } }
+@media (max-height: 580px) { .vault-screen { --ring: min(34vw, 19vh, 120px); --vk: 3.1rem; --vkf: 1.35rem; --vgy: .45rem; --vt: 2.4rem; } }
+
+/* Заминаи моеъ */
+.vault-liquid { position: absolute; inset: -20%; filter: blur(60px) saturate(140%); opacity: .9; pointer-events: none;
+  transform: translate3d(calc(var(--px, 0) * -30px), calc(var(--py, 0) * -30px), 0); transition: transform .4s ease-out; }
+.vault-liquid i { position: absolute; display: block; border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; mix-blend-mode: screen; }
+.vault-liquid .b1 { left: 18%; top: 6%; width: 52vmax; height: 40vmax; background: radial-gradient(circle at 30% 30%, #0ea5e9, transparent 65%); animation: liquid-a 16s ease-in-out infinite; }
+.vault-liquid .b2 { right: 10%; top: 14%; width: 44vmax; height: 44vmax; background: radial-gradient(circle at 60% 40%, #8b5cf6, transparent 65%); animation: liquid-b 19s ease-in-out infinite; }
+.vault-liquid .b3 { left: 30%; top: 32%; width: 38vmax; height: 34vmax; background: radial-gradient(circle at 50% 50%, #ec4899, transparent 62%); opacity: .7; animation: liquid-c 22s ease-in-out infinite; }
+.vault-liquid .b4 { left: 5%; bottom: 5%; width: 48vmax; height: 30vmax; background: radial-gradient(circle at 50% 50%, #14b8a6, transparent 65%); opacity: .45; animation: liquid-a 25s ease-in-out infinite reverse; }
+@keyframes liquid-a { 0%, 100% { transform: translate(0, 0) rotate(0) scale(1); border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; } 50% { transform: translate(8%, 6%) rotate(40deg) scale(1.12); border-radius: 63% 37% 41% 59% / 58% 63% 37% 42%; } }
+@keyframes liquid-b { 0%, 100% { transform: translate(0, 0) rotate(0) scale(1); } 50% { transform: translate(-10%, 8%) rotate(-50deg) scale(.9); border-radius: 37% 63% 58% 42% / 63% 37% 63% 37%; } }
+@keyframes liquid-c { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(-12%, -6%) scale(1.15); } 66% { transform: translate(10%, 4%) scale(.88); } }
+.vault-grid-bg { position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 34px 34px; -webkit-mask: radial-gradient(70% 55% at 50% 40%, #000, transparent); mask: radial-gradient(70% 55% at 50% 40%, #000, transparent); }
+
+/* Соат */
+.vault-date { font-size: .72rem; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.vault-time { margin-top: .1rem; font-size: var(--vt); font-weight: 200; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fff 30%, rgba(255,255,255,.45)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 30px rgba(34, 211, 238, .25)); }
+
+/* Ҳалқаи сейф */
+.vault-ring { position: relative; width: var(--ring); height: var(--ring); margin: clamp(.6rem, 2.5vh, 1.6rem) auto clamp(.5rem, 1.6vh, 1rem); }
+.vault-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(0deg); transition: transform .9s cubic-bezier(.6, 0, .2, 1); }
+.vault-track { fill: none; stroke: rgba(255,255,255,.08); stroke-width: 7; }
+.vault-seg { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 7; stroke-linecap: round; transition: stroke .25s, filter .25s, stroke-width .25s; }
+.vault-seg.on { stroke: url(#vault-g); stroke-width: 8; filter: drop-shadow(0 0 6px rgba(167, 139, 250, .9)); animation: seg-on .4s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes seg-on { from { stroke-width: 14; opacity: .4; } }
+.vault-spin { position: absolute; inset: 9%; border-radius: 9999px; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 75%, rgba(34, 211, 238, .55), transparent); -webkit-mask: radial-gradient(closest-side, transparent 86%, #000 88%, #000 100%); mask: radial-gradient(closest-side, transparent 86%, #000 88%, #000 100%);
+  animation: vault-spin 3.2s linear infinite; }
+@keyframes vault-spin { to { transform: rotate(360deg); } }
+.vault-core { position: absolute; inset: 20%; display: grid; place-items: center; border-radius: 9999px;
+  background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.22), rgba(255,255,255,.04) 60%), rgba(12, 14, 24, .55);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.14);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 20px 50px -18px rgba(139, 92, 246, .7); transition: transform .5s cubic-bezier(.3, 1.5, .5, 1), box-shadow .4s; }
+.vault-initial { font-size: calc(var(--ring) * .3); font-weight: 800; line-height: 1;
+  background: linear-gradient(135deg, #a5f3fc, #c4b5fd 50%, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vault-lock { position: absolute; bottom: -6%; right: -6%; display: grid; place-items: center; width: 34%; height: 34%; border-radius: 9999px; color: #fff;
+  background: linear-gradient(135deg, #6366f1, #0ea5e9); border: 2px solid #04050a; box-shadow: 0 6px 16px -4px rgba(14, 165, 233, .8); transition: background .3s, transform .4s cubic-bezier(.3, 1.6, .5, 1); }
+.vault-ring.is-open svg { transform: rotate(360deg) scale(1.08); }
+.vault-ring.is-open .vault-seg { stroke: #34d399; filter: drop-shadow(0 0 10px #34d399); }
+.vault-ring.is-open .vault-core { transform: scale(1.12); box-shadow: 0 0 60px rgba(52, 211, 153, .6), inset 0 1px 0 rgba(255,255,255,.3); }
+.vault-ring.is-open .vault-lock { background: linear-gradient(135deg, #10b981, #34d399); transform: scale(1.2) rotate(-14deg); }
+.vault-ring.is-open .vault-spin { animation-duration: .6s; background: conic-gradient(from 0deg, transparent 0 60%, rgba(52, 211, 153, .8), transparent); }
+.vault-ring.is-bad .vault-seg, .vault-ring.is-bad .vault-seg.on { stroke: #fb7185; filter: drop-shadow(0 0 8px #fb7185); }
+.vault-ring.is-bad .vault-core { box-shadow: 0 0 40px rgba(251, 113, 133, .55); }
+
+.vault-title { font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; color: #fff; }
+.vault-sub { margin-top: .15rem; font-size: .82rem; color: rgba(255,255,255,.5); }
+
+/* Тугмаҳо: squircle-и шишагин */
+.vault-grid { display: grid; grid-template-columns: repeat(3, var(--vk)); gap: var(--vgy) var(--vgx); justify-content: center; margin-top: clamp(.4rem, 1.5vh, 1rem); }
+.vault-key, .vault-slot { width: var(--vk); height: var(--vk); }
+.vault-key { border-radius: 30%; font-size: var(--vkf); color: #fff; overflow: hidden; -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 10px 24px -14px rgba(0,0,0,.8);
+  transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), background .2s, border-color .2s; animation: vault-key-in .55s cubic-bezier(.2, 1.3, .4, 1) backwards; animation-delay: calc(var(--i, 0) * 35ms + .15s); }
+@keyframes vault-key-in { from { opacity: 0; transform: translateY(14px) scale(.85); } }
+.vault-key:active, .vault-key.is-pressed { transform: scale(.9); background: linear-gradient(160deg, rgba(34, 211, 238, .35), rgba(167, 139, 250, .3)); border-color: rgba(165, 243, 252, .55); }
+.vault-key-glow { position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.55), transparent 60%); animation: vault-glow .45s ease-out forwards; }
+@keyframes vault-glow { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.6); } }
+.vault-slot { display: grid; place-items: center; border-radius: 30%; color: rgba(255,255,255,.7); }
+.vault-back:active { transform: scale(.88); color: #fff; }
+.vault-pill { display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem; border-radius: 9999px; font-size: .85rem; font-weight: 600; color: rgba(255,255,255,.88);
+  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-liquid i, .vault-spin, .vault-key, .vault-seg.on { animation: none !important; }
+  .vault-ring svg { transition: none; }
+}
