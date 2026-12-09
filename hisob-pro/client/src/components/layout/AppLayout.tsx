@@ -1,4 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { VoiceButton } from '../Voice';
+import { OfflineSync } from '../OfflineSync';
+import { Onboarding } from '../Onboarding';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import {
@@ -18,7 +21,7 @@ import {
   Smartphone,
   Sun,
   Wallet,
-  X, Target, Pill, Trophy, CalendarDays, Salad, Bot, Baby } from 'lucide-react';
+  X, Target, Pill, Trophy, CalendarDays, Salad, Bot, Baby, Home, Crown } from 'lucide-react';
 import { useInstall } from '../../lib/pwa';
 import { Logo } from './Logo';
 import { useI18n } from '../../i18n';
@@ -38,6 +41,7 @@ const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof L
       { to: '/accounts', key: 'nav_accounts', icon: Wallet },
       { to: '/debts', key: 'nav_debts', icon: HandCoins },
       { to: '/kids', key: 'nav_kids', icon: Baby },
+      { to: '/rozgor', key: 'nav_rozgor', icon: Home },
       { to: '/plans', key: 'nav_plans', icon: Target },
       { to: '/meds', key: 'nav_meds', icon: Pill },
       { to: '/food', key: 'nav_food', icon: Salad },
@@ -71,7 +75,7 @@ function SidebarContent({ onNavigate, mobile }: { onNavigate?: () => void; mobil
         <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">{t('appSlogan')}</p>
       </div>
       <nav className={clsx('space-y-6 px-3 py-4', mobile ? 'flex-none' : 'scrollbar-thin flex-1 overflow-y-auto')}>
-        {NAV.map((g) => (
+        {(user?.isOwner ? [...NAV, { section: 'nav_admin' as DictKey, items: [{ to: '/admin', key: 'nav_admin' as DictKey, icon: Crown }] }] : NAV).map((g) => (
           <div key={g.section}>
             <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
               {t(g.section)}
@@ -222,6 +226,8 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
               </button>
             ))}
           </div>
+          <OfflineSync />
+          <VoiceButton />
           <button
             onClick={toggle}
             className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:text-brand-500 dark:border-white/10 dark:text-slate-300"
@@ -363,6 +369,7 @@ export function AppLayout() {
             </Suspense>
           </div>
         </main>
+        <Onboarding />
         <MobileFab />
         <BottomNav />
       </div>

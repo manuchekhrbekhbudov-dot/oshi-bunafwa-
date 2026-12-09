@@ -1,4 +1,5 @@
 import { FamilyCard } from '../components/FamilyCard';
+import { RateAlertCard, ReferralCard } from '../components/ReferralCard';
 import { RoutinesCard } from '../components/Routines';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -504,6 +505,8 @@ export default function SettingsPage() {
           <PasswordCard />
           <LockCard />
       <FamilyCard />
+      <ReferralCard />
+      <RateAlertCard />
         </div>
         <div className="space-y-6">
           {user?.isOwner && <RegistrationCard />}

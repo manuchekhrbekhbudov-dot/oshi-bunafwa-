@@ -9,9 +9,11 @@ import { AuthProvider } from './hooks/useAuth';
 import { ToastProvider } from './components/ui/Toast';
 import { ApiError } from './lib/api';
 import { initPwa } from './lib/pwa';
+import { captureRef } from './lib/referral';
 import './index.css';
 
 initPwa();
+captureRef();
 
 // Пас аз deploy файлҳои кӯҳна нестанд → як бор саҳифаро аз нав бор мекунем (на экрани холӣ)
 window.addEventListener('vite:preloadError', (e) => {

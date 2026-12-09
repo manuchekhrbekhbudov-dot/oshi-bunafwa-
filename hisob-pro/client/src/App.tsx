@@ -47,6 +47,8 @@ const PAGES = {
   FoodAI: () => import('./pages/FoodAI'),
   AiChat: () => import('./pages/AiChat'),
   Kids: () => import('./pages/Kids'),
+  Household: () => import('./pages/Household'),
+  Admin: () => import('./pages/Admin'),
   Today: () => import('./pages/Today'),
   Awards: () => import('./pages/Awards'),
   CalendarPage: () => import('./pages/Calendar'),
@@ -77,6 +79,8 @@ const Meds = lazy(PAGES.Meds);
 const FoodAI = lazy(PAGES.FoodAI);
 const AiChat = lazy(PAGES.AiChat);
 const Kids = lazy(PAGES.Kids);
+const Household = lazy(PAGES.Household);
+const Admin = lazy(PAGES.Admin);
 const Today = lazy(PAGES.Today);
 const Awards = lazy(PAGES.Awards);
 const CalendarPage = lazy(PAGES.CalendarPage);
@@ -123,6 +127,8 @@ export default function App() {
           <Route path="food" element={<FoodAI />} />
           <Route path="ai" element={<AiChat />} />
           <Route path="kids" element={<Kids />} />
+          <Route path="rozgor" element={<Household />} />
+          <Route path="admin" element={<Admin />} />
           <Route path="today" element={<Today />} />
           <Route path="awards" element={<Awards />} />
           <Route path="calendar" element={<CalendarPage />} />

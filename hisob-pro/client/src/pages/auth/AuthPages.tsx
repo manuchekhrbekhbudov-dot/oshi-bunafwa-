@@ -1,3 +1,4 @@
+import { getRef } from '../../lib/referral';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -187,6 +188,7 @@ function TelegramRegisterForm() {
         password,
         email: email.trim() || null,
         language: lang,
+        ref: getRef(),
       });
       setFlow(r);
       setChatOpened(false);

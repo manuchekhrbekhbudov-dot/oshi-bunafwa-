@@ -11,6 +11,7 @@ import { api, ApiError } from '../../lib/api';
 import { toLocalInput } from '../../lib/dates';
 import { normalizeAmount, validAmount } from '../../lib/format';
 import { compressImage, photoUrl } from '../../lib/image';
+import { enqueue, newClientId } from '../../lib/offline';
 import type { AccountType, Currency, PaymentMethod, Transaction } from '../../lib/types';
 import { useFormErrors } from './useForm';
 
@@ -22,13 +23,16 @@ export function TransactionFormModal({
   onClose,
   kind,
   initial,
+  preset,
 }: {
   open: boolean;
   onClose: () => void;
   kind: 'INCOME' | 'EXPENSE';
   initial?: Transaction | null;
+  /** Аз овоз: маблағ ва матн пешакӣ пур карда мешаванд */
+  preset?: { amount?: string; text?: string } | null;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const accounts = useAccounts();
   const cats = useCategories(kind);
   const { errors, setErrors, handle, toast } = useFormErrors();
@@ -66,13 +70,13 @@ export function TransactionFormModal({
       setNote(initial.note ?? '');
     } else {
       const first = active.find((a) => a.currency === 'TJS');
-      setAmount('');
+      setAmount(preset?.amount ?? '');
       setCurrency('TJS');
       setAccountId(first?.id ?? '');
       setPm(first ? defaultPm(first.type) : 'CASH');
       setCategoryId('');
       setOccurredAt(toLocalInput());
-      setText('');
+      setText(preset?.text ?? '');
       setNote('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,9 +123,21 @@ export function TransactionFormModal({
       paymentMethod: pm,
       note: note || null,
     };
-    const res = await (initial
-      ? api.patch<{ transaction: Transaction }>(`/transactions/${initial.id}`, body)
-      : api.post<{ transaction: Transaction }>('/transactions', { type: kind, ...body }));
+    const clientId = initial ? null : newClientId();
+    let res: { transaction: Transaction };
+    try {
+      res = await (initial
+        ? api.patch<{ transaction: Transaction }>(`/transactions/${initial.id}`, body)
+        : api.post<{ transaction: Transaction }>('/transactions', { type: kind, ...body, clientId }));
+    } catch (e) {
+      // 📴 Бе интернет: нигоҳ медорем ва баъд худкор мефиристем (сурат — танҳо бо интернет)
+      if (!initial && clientId && e instanceof ApiError && e.status === 0) {
+        enqueue({ clientId, body: { type: kind, ...body }, at: Date.now() });
+        return { offline: true } as unknown as { transaction: Transaction };
+      }
+      throw e;
+    }
+    if ((res as unknown as { offline?: boolean }).offline) return res;
     const id = res.transaction.id;
     if (newPhoto) await api.put(`/transactions/${id}/photo`, { data: newPhoto });
     else if (removePhoto && initial?.hasPhoto) await api.del(`/transactions/${id}/photo`);
@@ -175,8 +191,8 @@ export function TransactionFormModal({
     setErrors(errs);
     if (Object.keys(errs).length) return;
     try {
-      await mutation.mutateAsync(undefined);
-      toast(t('saved'));
+      const r = (await mutation.mutateAsync(undefined)) as unknown as { offline?: boolean };
+      toast(r?.offline ? (lang === 'ru' ? '📴 Нет интернета — сохранено, отправим автоматически' : '📴 Интернет нест — нигоҳ дошта шуд, худкор фиристода мешавад') : t('saved'));
       onClose();
     } catch (err) {
       handle(err);
