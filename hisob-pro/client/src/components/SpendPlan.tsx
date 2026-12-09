@@ -28,6 +28,7 @@ export interface SpendPlan {
   state?: 'ok' | 'warn' | 'over';
   upcoming?: { id: string; title: string; day: string; amount: string }[];
   upcomingTotal?: string;
+  forecast?: { avgDaily: string; runoutDay: string | null; beforePayday: boolean; cutPerDay: string };
 }
 
 const L = {
@@ -166,6 +167,20 @@ export function SpendPlanCard({ compact = false }: { compact?: boolean }) {
         {!compact && (
           <>
             <p className={clsx('mt-3 rounded-xl bg-white/50 px-3 py-2 text-xs font-semibold dark:bg-white/[0.04]', tone.text)}>{l.states[st]}</p>
+            {p.forecast && Number(p.forecast.avgDaily) > 0 && (
+              <div data-testid="forecast" className={clsx('forecast mt-2 rounded-xl px-3 py-2 text-xs', p.forecast.runoutDay ? 'forecast-bad' : 'forecast-ok')}>
+                {p.forecast.runoutDay ? (
+                  <>
+                    <b>⚠️ {lang === 'ru' ? 'Прогноз: деньги закончатся' : 'Пешгӯӣ: пул тамом мешавад'} ~{p.forecast.runoutDay.slice(8)}.{p.forecast.runoutDay.slice(5, 7)}</b>
+                    <span className="block opacity-90">
+                      {lang === 'ru' ? 'Тратьте на' : 'Рӯзе'} <b className="num">{formatMoney(p.forecast.cutPerDay, base)}</b> {lang === 'ru' ? 'в день меньше — хватит до зарплаты' : 'камтар сарф кунед — то маош мерасад'}
+                    </span>
+                  </>
+                ) : (
+                  <b>📈 {lang === 'ru' ? 'Прогноз: при ваших тратах денег хватит до зарплаты 👍' : 'Пешгӯӣ: бо хароҷоти ҳозира пул то маош мерасад 👍'} <span className="font-normal opacity-80">(~{formatMoney(p.forecast.avgDaily, base)}/{lang === 'ru' ? 'день' : 'рӯз'})</span></b>
+                )}
+              </div>
+            )}
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
               <span>💰 {l.free}: <b className="num">{formatMoney(p.available, base)}</b></span>
               {Number(p.upcomingTotal) > 0 && <span>🔁 {l.bills}: <b className="num">−{formatMoney(p.upcomingTotal, base)}</b></span>}

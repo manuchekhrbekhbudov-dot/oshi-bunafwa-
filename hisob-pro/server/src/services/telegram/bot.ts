@@ -292,7 +292,9 @@ export async function sendDailySummaries(now = new Date()) {
       const d = await computeDay(link.userId, day);
       const mark = await prisma.dayMark.findUnique({ where: { userId_day: { userId: link.userId, day } } });
       const noSpend = mark?.noSpend && d.summary.expenseCount === 0;
-      await send(link.chatId, dailyMessage(d, lang) + (noSpend ? `\n\n${T[lang].noSpendLine}` : ''));
+      const sp = await spendPlan(link.userId).catch(() => null);
+      const fc = sp?.enabled && sp.forecast.runoutDay ? `\n\n${forecastLine(sp, lang)}` : '';
+      await send(link.chatId, dailyMessage(d, lang) + (noSpend ? `\n\n${T[lang].noSpendLine}` : '') + fc);
       sent++;
     } catch (e) {
       // Агар фиристода нашуд — бори дигар кӯшиш карда шавад
@@ -982,6 +984,7 @@ export function planMessage(p: Awaited<ReturnType<typeof spendPlan>>, lang: Lang
     lines.push(ru ? `🔁 Учтены платежи: ${f(p.upcomingTotal)}` : `🔁 Пардохтҳои доимӣ ҳисоб шуданд: ${f(p.upcomingTotal)}`);
   }
   if (Number(p.reserve) > 0) lines.push(ru ? `🔒 Неприкосновенно: ${f(p.reserve)}` : `🔒 Захира: ${f(p.reserve)}`);
+  lines.push('', forecastLine(p, lang));
   return lines.join('\n');
 }
 
@@ -1839,4 +1842,22 @@ export async function sendFoodAsks(now = new Date()) {
     );
   }
   return { sent };
+}
+
+
+/** 📈 Пешгӯӣ: «бо ин суръат пул то 20-ум тамом мешавад» */
+export function forecastLine(p: Extract<Awaited<ReturnType<typeof spendPlan>>, { enabled: true }>, lang: Lang) {
+  const ru = lang === 'ru';
+  const fc = p.forecast;
+  const f = (v: string) => fmt(v, p.base);
+  if (!fc.runoutDay) {
+    if (Number(fc.avgDaily) <= 0) return ru ? '📈 Мало данных для прогноза.' : '📈 Барои пешгӯӣ маълумот кам аст.';
+    return ru
+      ? `📈 Прогноз: при ваших тратах (~${f(fc.avgDaily)}/день) денег <b>хватит до зарплаты</b> 👍`
+      : `📈 Пешгӯӣ: бо хароҷоти ҳозира (~${f(fc.avgDaily)}/рӯз) пул <b>то маош мерасад</b> 👍`;
+  }
+  const [, m, d] = fc.runoutDay.split('-');
+  return ru
+    ? `⚠️ <b>Прогноз: деньги закончатся ~${d}.${m}</b> (тратите ~${f(fc.avgDaily)}/день).\n💡 Тратьте на ${f(fc.cutPerDay)} в день меньше — и хватит до зарплаты.`
+    : `⚠️ <b>Пешгӯӣ: пул ~${d}.${m} тамом мешавад</b> (рӯзе ~${f(fc.avgDaily)} сарф мекунед).\n💡 Рӯзе ${f(fc.cutPerDay)} камтар сарф кунед — то маош мерасад.`;
 }

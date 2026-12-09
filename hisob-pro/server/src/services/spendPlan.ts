@@ -5,7 +5,7 @@
  */
 import { prisma } from '../lib/prisma.js';
 import { convert, dec, Decimal, money, type CurrencyCode, type DecimalLike } from '../lib/money.js';
-import { daysBetween, endOfDayExclusiveTz, startOfDayTz, todayKey } from '../lib/dates.js';
+import { daysBetween, endOfDayExclusiveTz, shiftDay, startOfDayTz, todayKey } from '../lib/dates.js';
 import { accountBalances, loadLedgerRows } from './ledger.js';
 import { getUserContext } from './context.js';
 import { summarize, totalBalance } from './calc.js';
@@ -66,16 +66,34 @@ export function computePlan(i: PlanInput) {
   };
 }
 
+/**
+ * 📈 Пешгӯӣ: бо суръати миёнаи 14 рӯзи охир пул кай тамом мешавад?
+ * runoutDay — рӯзи охире, ки пул мерасад (null — то маош мерасад ё хароҷот нест).
+ */
+export function computeForecast(i: { today: string; nextPayday: string; available: DecimalLike; spent14: DecimalLike; daysLeft: number }) {
+  const avg = dec(i.spent14).div(14).toDecimalPlaces(2);
+  const avail = Decimal.max(0, dec(i.available));
+  if (avg.lte(0)) return { avgDaily: money(avg), runoutDay: null, enoughDays: null, beforePayday: false, cutPerDay: money(0) };
+  const enoughDays = Math.floor(avail.div(avg).toNumber());
+  const runoutDay = shiftDay(i.today, enoughDays);
+  const beforePayday = runoutDay < shiftDay(i.nextPayday, -1);
+  // чанд дар рӯз камтар сарф кунад, то пул то маош расад
+  const need = avail.div(Math.max(1, i.daysLeft));
+  const cut = beforePayday ? Decimal.max(0, avg.minus(need)).toDecimalPlaces(2, Decimal.ROUND_UP) : new Decimal(0);
+  return { avgDaily: money(avg), runoutDay: beforePayday ? runoutDay : null, enoughDays, beforePayday, cutPerDay: money(cut) };
+}
+
 /** Нақшаи пурра барои корбар (null — агар рӯзи маош муайян нашуда бошад) */
 export async function spendPlan(userId: string, now = new Date()) {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { payday: true, spendReserve: true } });
   if (!user?.payday) return { enabled: false as const, payday: null, reserve: money(user?.spendReserve ?? 0) };
   const today = todayKey(now);
   const ctx = await getUserContext(userId);
-  const [bal, rows, recurring] = await Promise.all([
+  const [bal, rows, recurring, rows14] = await Promise.all([
     accountBalances(userId),
     loadLedgerRows(userId, startOfDayTz(today), endOfDayExclusiveTz(today)),
     prisma.recurringPayment.findMany({ where: { userId, active: true, type: 'EXPENSE' } }),
+    loadLedgerRows(userId, startOfDayTz(shiftDay(today, -13)), endOfDayExclusiveTz(today)),
   ]);
   const active = bal.accounts.filter((a) => !a.archived);
   const balance = totalBalance(active, bal.balances, ctx.base, ctx.rates).total;
@@ -93,6 +111,8 @@ export async function spendPlan(userId: string, now = new Date()) {
   upcoming.sort((a, b) => a.day.localeCompare(b.day));
   const upcomingTotal = upcoming.reduce((s, u) => s.plus(u.amount), new Decimal(0));
   const plan = computePlan({ today, payday: user.payday, balance, spentToday, reserve: user.spendReserve, upcomingTotal });
+  const spent14 = summarize(rows14, { base: ctx.base, rates: ctx.rates }).expense;
+  const forecast = computeForecast({ today, nextPayday: plan.nextPayday, available: dec(plan.available).minus(dec(spentToday)), spent14, daysLeft: plan.daysLeft });
   return {
     enabled: true as const,
     base: ctx.base,
@@ -102,5 +122,6 @@ export async function spendPlan(userId: string, now = new Date()) {
     upcoming,
     upcomingTotal: money(upcomingTotal),
     ...plan,
+    forecast,
   };
 }

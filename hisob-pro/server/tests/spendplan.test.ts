@@ -1,12 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import { computePlan, dueBefore, nextPayday } from '../src/services/spendPlan.js';
+import { computeForecast, computePlan, dueBefore, nextPayday } from '../src/services/spendPlan.js';
 import { todayKey, daysBetween } from '../src/lib/dates.js';
 import { formatInTimeZone } from 'date-fns-tz';
 
 const hasDb = !!process.env.TEST_DATABASE_URL;
 process.env.TELEGRAM_BOT_TOKEN = 'test-token:spend';
+
+describe('📈 пешгӯии пул', () => {
+  it('бо суръати ҳозира пул кай тамом мешавад', () => {
+    // 1000 озод, рӯзе 100 сарф (1400 дар 14 рӯз), маош баъд аз 20 рӯз → ~10 рӯз мерасад
+    const a = computeForecast({ today: '2026-12-01', nextPayday: '2026-12-21', available: 1000, spent14: 1400, daysLeft: 20 });
+    expect(a).toMatchObject({ avgDaily: '100.00', enoughDays: 10, runoutDay: '2026-12-11', beforePayday: true, cutPerDay: '50.00' });
+    // рӯзе 20 → то маош мерасад
+    const b = computeForecast({ today: '2026-12-01', nextPayday: '2026-12-21', available: 1000, spent14: 280, daysLeft: 20 });
+    expect(b).toMatchObject({ runoutDay: null, beforePayday: false, cutPerDay: '0.00' });
+    // хароҷот нест
+    expect(computeForecast({ today: '2026-12-01', nextPayday: '2026-12-21', available: 0, spent14: 0, daysLeft: 20 }).runoutDay).toBeNull();
+  });
+});
 
 describe('«Имрӯз чанд сарф кунам?» (ҳисобкунии соф)', () => {
   it('санаи маоши навбатӣ', () => {
