@@ -36,23 +36,55 @@ function OfflineScreen({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const KindPage = lazy(() => import('./pages/KindPage'));
-const History = lazy(() => import('./pages/History'));
-const Accounts = lazy(() => import('./pages/Accounts'));
-const Plans = lazy(() => import('./pages/Plans'));
-const Meds = lazy(() => import('./pages/Meds'));
-const FoodAI = lazy(() => import('./pages/FoodAI'));
-const AiChat = lazy(() => import('./pages/AiChat'));
-const Kids = lazy(() => import('./pages/Kids'));
-const Today = lazy(() => import('./pages/Today'));
-const Awards = lazy(() => import('./pages/Awards'));
-const CalendarPage = lazy(() => import('./pages/Calendar'));
-const YearReview = lazy(() => import('./pages/YearReview'));
-const Debts = lazy(() => import('./pages/Debts'));
-const Reports = lazy(() => import('./pages/Reports'));
-const Settings = lazy(() => import('./pages/Settings'));
-const NotFound = lazy(() => import('./pages/NotFound'));
+/** Саҳифаҳо: lazy + пешакӣ боргирӣ (баъд аз ворид шудан, дар вақти холӣ) */
+const PAGES = {
+  Dashboard: () => import('./pages/Dashboard'),
+  KindPage: () => import('./pages/KindPage'),
+  History: () => import('./pages/History'),
+  Accounts: () => import('./pages/Accounts'),
+  Plans: () => import('./pages/Plans'),
+  Meds: () => import('./pages/Meds'),
+  FoodAI: () => import('./pages/FoodAI'),
+  AiChat: () => import('./pages/AiChat'),
+  Kids: () => import('./pages/Kids'),
+  Today: () => import('./pages/Today'),
+  Awards: () => import('./pages/Awards'),
+  CalendarPage: () => import('./pages/Calendar'),
+  YearReview: () => import('./pages/YearReview'),
+  Debts: () => import('./pages/Debts'),
+  Reports: () => import('./pages/Reports'),
+  Settings: () => import('./pages/Settings'),
+  NotFound: () => import('./pages/NotFound'),
+};
+
+/** Ҳамаи саҳифаҳоро пешакӣ мегирем — гузариш бе экрани сиёҳ ва доираи чархзананда */
+function PreloadPages() {
+  useEffect(() => {
+    const run = () => Object.values(PAGES).forEach((load) => void load().catch(() => undefined));
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    const id = w.requestIdleCallback ? w.requestIdleCallback(run) : window.setTimeout(run, 1200);
+    return () => { if (!w.requestIdleCallback) window.clearTimeout(id); };
+  }, []);
+  return null;
+}
+
+const Dashboard = lazy(PAGES.Dashboard);
+const KindPage = lazy(PAGES.KindPage);
+const History = lazy(PAGES.History);
+const Accounts = lazy(PAGES.Accounts);
+const Plans = lazy(PAGES.Plans);
+const Meds = lazy(PAGES.Meds);
+const FoodAI = lazy(PAGES.FoodAI);
+const AiChat = lazy(PAGES.AiChat);
+const Kids = lazy(PAGES.Kids);
+const Today = lazy(PAGES.Today);
+const Awards = lazy(PAGES.Awards);
+const CalendarPage = lazy(PAGES.CalendarPage);
+const YearReview = lazy(PAGES.YearReview);
+const Debts = lazy(PAGES.Debts);
+const Reports = lazy(PAGES.Reports);
+const Settings = lazy(PAGES.Settings);
+const NotFound = lazy(PAGES.NotFound);
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading, offline, retry } = useAuth();
@@ -79,7 +111,7 @@ export default function App() {
         <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />
         <Route path="/forgot-password" element={<PublicOnly><ForgotPasswordPage /></PublicOnly>} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route element={<Protected><LockGate><AppLayout /></LockGate></Protected>}>
+        <Route element={<Protected><PreloadPages /><LockGate><AppLayout /></LockGate></Protected>}>
           <Route index element={<Dashboard />} />
           <Route path="income" element={<KindPage key="inc" kind="INCOME" />} />
           <Route path="expenses" element={<KindPage key="exp" kind="EXPENSE" />} />

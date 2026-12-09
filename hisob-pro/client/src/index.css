@@ -104,7 +104,7 @@ html:not(.dark) .aurora span { opacity: .35; }
 @keyframes aurora-c { to { transform: translate3d(14vw, -16vh, 0) scale(1.2); } }
 
 /* Гузариши саҳифа */
-.page-enter { animation: page-enter .5s cubic-bezier(.2, .8, .2, 1) both; }
+.page-enter { animation: page-enter .32s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes page-enter { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); } to { opacity: 1; transform: none; } }
 
 /* Кортҳо: ба ламс ва муш ҷавоб медиҳанд */
@@ -553,7 +553,7 @@ li.tx-row:hover { transform: translateX(3px); }
 .page-enter .card::before { animation: card-sweep 1.4s .2s ease-out backwards; }
 @keyframes card-sweep { from { background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.14) 50%, transparent 65%) -100% 0 / 200% 100% no-repeat; opacity: 1; } }
 .page-enter { animation-name: page-enter-blur; }
-@keyframes page-enter-blur { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes page-enter-blur { from { opacity: 0; transform: translate3d(0, 10px, 0); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
 
 /* Нуқтаи фаъол дар dock */
 .nav-dot { position: absolute; bottom: 2px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 9999px;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import {
@@ -362,12 +362,25 @@ export function AppLayout() {
         <main ref={mainRef} className="mx-auto max-w-[1400px] px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pb-12">
           {/* 🎬 ҳар саҳифа бо ҳамворӣ пайдо мешавад */}
           <div key={location.pathname} className="page-enter">
-            <Outlet />
+            {/* Ҳангоми боргирии саҳифа сарлавҳа ва меню мемонанд — танҳо скелет */}
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
         <MobileFab />
         <BottomNav />
       </div>
     </QuickAddProvider>
+  );
+}
+
+function PageSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <div className="h-8 w-48 animate-pulse rounded-xl bg-slate-200/70 dark:bg-white/[0.06]" />
+      <div className="h-28 animate-pulse rounded-3xl bg-slate-200/70 dark:bg-white/[0.06]" />
+      <div className="h-48 animate-pulse rounded-3xl bg-slate-200/70 dark:bg-white/[0.06]" />
+    </div>
   );
 }
