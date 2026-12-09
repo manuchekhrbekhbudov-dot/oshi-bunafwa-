@@ -191,7 +191,7 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
     const seen: { text?: string; img: boolean; lang: string }[] = [];
     fc.setFoodChecker(async (i) => {
       seen.push({ text: i.text, img: !!i.image, lang: i.lang });
-      return { verdict: 'danger', title: 'Хатарнок — кӯшиш кунед нахӯред', summary: 'Рангҳои азо.', items: [{ name: 'Тартразин', code: 'E102', risk: 'high', why: 'Ба кӯдакон зарар' }], advice: ['Шарбати табиӣ нӯшед'], see_doctor: false };
+      return { verdict: 'danger', title: 'Хатарнок — кӯшиш кунед нахӯред', summary: 'Рангҳои азо.', items: [{ name: 'Тартразин', code: 'E102', risk: 'high', why: 'Ба кӯдакон зарар' }], advice: ['Шарбати табиӣ нӯшед'], see_doctor: false, calories: 450 };
     });
     try {
       const r = (await A.post('/api/food/check').send({ text: 'ранги маснуӣ зарар дорад?' }).expect(200)).body;
@@ -208,7 +208,10 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
       let last = String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text);
       expect(last).toContain('E102');
       expect(last).toContain('Хатарнок');
+      expect(last).toContain('~450 ккал');
       await hook({ message: { photo: [{ file_id: 'lbl', width: 900, height: 900 }], caption: '?', chat: { id: CHAT, type: 'private' } } }).expect(200);
+      expect(seen.at(-1)).toMatchObject({ img: true });
+      await hook({ message: { photo: [{ file_id: 'plate', width: 900, height: 900 }], caption: 'калория', chat: { id: CHAT, type: 'private' } } }).expect(200);
       expect(seen.at(-1)).toMatchObject({ img: true });
       await hook({ message: { text: '/khurok чипс', chat: { id: CHAT, type: 'private' } } }).expect(200);
       expect(seen.at(-1)!.text).toBe('чипс');
@@ -228,7 +231,7 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
     const seen: { text?: string; mode?: string }[] = [];
     fc.setFoodChecker(async (i) => {
       seen.push({ text: i.text, mode: i.mode });
-      return { verdict, title: verdict === 'danger' ? 'Рӯзи зарарнок' : 'Рӯзи солим', summary: '...', items: [{ name: '13:00 — Кола', code: null, risk: 'high', why: 'Шакари зиёд — нахӯред' }], advice: ['Ба ҷои кола об'], see_doctor: false };
+      return { verdict, title: verdict === 'danger' ? 'Рӯзи зарарнок' : 'Рӯзи солим', summary: '...', items: [{ name: '13:00 — Кола', code: null, risk: 'high', why: 'Шакари зиёд — нахӯред' }], advice: ['Ба ҷои кола об'], see_doctor: false, calories: 2100 };
     });
     try {
       // 22:05 дар Душанбе → бот мепурсад

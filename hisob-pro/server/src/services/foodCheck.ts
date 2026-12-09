@@ -14,6 +14,8 @@ export interface FoodCheck {
   items: { name: string; code: string | null; risk: 'low' | 'medium' | 'high'; why: string }[];
   advice: string[];
   see_doctor: boolean;
+  /** Тахминан ккал (табақ дар сурат ё тамоми рӯз); null — агар маълум набошад */
+  calories: number | null;
 }
 
 export interface FoodInput {
@@ -37,7 +39,7 @@ const MODEL = process.env.FOOD_MODEL || 'claude-opus-5-5';
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['verdict', 'title', 'summary', 'items', 'advice', 'see_doctor'],
+  required: ['verdict', 'title', 'summary', 'items', 'advice', 'see_doctor', 'calories'],
   properties: {
     verdict: {
       type: 'string',
@@ -62,6 +64,10 @@ const SCHEMA = {
       },
     },
     advice: { type: 'array', items: { type: 'string' }, description: '1-4 short practical tips (healthier alternative, how much is ok, who should avoid)' },
+    calories: {
+      type: ['integer', 'null'],
+      description: 'Estimated total kcal of the food in the photo/question (a typical portion), or of the whole day in diary mode; null if not about a concrete meal',
+    },
     see_doctor: { type: 'boolean', description: 'true if symptoms or a medical condition are mentioned that need a doctor' },
   },
 } as const;
@@ -75,6 +81,7 @@ const SYSTEM = (lang: 'tg' | 'ru') =>
   'nitrites in processed meat, energy drinks for teens), say clearly "better avoid / try not to eat it" and explain why. ' +
   'Do not exaggerate: additives that are considered safe should be called safe. Mention who should be extra careful ' +
   '(children, pregnant women, allergies, diabetes). Never diagnose; if the user describes symptoms, set see_doctor=true and advise a doctor. ' +
+  'If the photo shows a meal or a packaged product, estimate its calories (typical portion) in "calories" and mention portion size in the summary. ' +
   'If the photo is unreadable or not food, say so with verdict "info". ' +
   (lang === 'ru'
     ? 'Answer in simple Russian.'
@@ -129,6 +136,7 @@ export function normalize(r: FoodCheck): FoodCheck {
     })),
     advice: (r.advice ?? []).slice(0, 4).map((a) => String(a).slice(0, 300)),
     see_doctor: !!r.see_doctor,
+    calories: typeof r.calories === 'number' && Number.isFinite(r.calories) && r.calories > 0 && r.calories < 20000 ? Math.round(r.calories) : null,
   };
 }
 
@@ -138,6 +146,7 @@ const RISK: Record<'low' | 'medium' | 'high', string> = { low: '🟢', medium: '
 /** Матн барои Telegram (HTML) */
 export function foodToTelegram(r: FoodCheck, lang: 'tg' | 'ru', esc: (s: string) => string): string {
   const lines = [`${ICON[r.verdict]} <b>${esc(r.title)}</b>`, '', esc(r.summary)];
+  if (r.calories) lines.push('', `🔥 ${lang === 'ru' ? 'Калории' : 'Калория'}: <b>~${r.calories} ${lang === 'ru' ? 'ккал' : 'ккал'}</b>`);
   if (r.items.length) {
     lines.push('');
     for (const i of r.items) lines.push(`${RISK[i.risk]} <b>${esc(i.name)}</b>${i.code ? ` (${esc(i.code)})` : ''} — ${esc(i.why)}`);

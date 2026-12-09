@@ -20,6 +20,7 @@ interface FoodCheck {
   items: { name: string; code: string | null; risk: 'low' | 'medium' | 'high'; why: string }[];
   advice: string[];
   see_doctor: boolean;
+  calories?: number | null;
 }
 interface Stats {
   total: number;
@@ -179,6 +180,7 @@ export function FoodDiaryCard({ enabled }: { enabled: boolean }) {
             </div>
             <div className="space-y-3 p-4 text-sm">
               <p>{last.result.summary}</p>
+              {last.result.calories ? <p className="kcal-badge">🔥 {lang === 'ru' ? 'За день' : 'Дар як рӯз'} ~{last.result.calories} {lang === 'ru' ? 'ккал' : 'ккал'}</p> : null}
               <ul className="space-y-1.5">
                 {last.result.items.map((i, k) => (
                   <li key={k} className={clsx('flex items-start gap-2 rounded-xl p-2', i.risk === 'high' ? 'bg-rose-500/10' : i.risk === 'medium' ? 'bg-amber-500/10' : 'bg-emerald-500/10')}>

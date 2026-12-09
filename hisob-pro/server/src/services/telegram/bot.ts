@@ -1827,7 +1827,7 @@ export async function handleUpdate(update: TgUpdate) {
 }
 
 
-const FOOD_RE = /^(\?|санҷ|санч|хӯрок|хурок|зарар|проверь|вредно|food)\s*/i;
+const FOOD_RE = /^(\?|санҷ|санч|хӯрок|хурок|зарар|проверь|вредно|food|калория|калори|ккал|kcal|calories)\s*/i;
 
 async function foodReply(chatId: string, lang: 'tg' | 'ru', text: string, image?: { data: Buffer; mime: string }) {
   await send(chatId, lang === 'ru' ? '🥗 Проверяю…' : '🥗 Месанҷам…');

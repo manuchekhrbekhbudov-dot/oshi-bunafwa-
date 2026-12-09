@@ -22,6 +22,7 @@ interface FoodCheck {
   items: { name: string; code: string | null; risk: 'low' | 'medium' | 'high'; why: string }[];
   advice: string[];
   see_doctor: boolean;
+  calories?: number | null;
 }
 interface Entry { id: number; q: string; photo: string | null; r: FoodCheck }
 
@@ -31,34 +32,36 @@ const L = {
     sub: 'Шом AI мепурсад, ки чӣ хӯрдед, ва зарарнокро мегӯяд',
     ph: 'Масалан: ранги маснуӣ дар конфет зарар дорад?',
     ask: 'Пурсидан',
-    photo: 'Сурати таркиб',
+    photo: 'Сурат (таркиб ё табақ)',
     thinking: 'AI месанҷад…',
     off: 'AI ҳоло фаъол нест — дар Render калиди ANTHROPIC_API_KEY лозим аст.',
-    tips: ['Ранги маснуӣ зарар дорад?', 'Энергетик барои наврасон', 'Чипс ва колa', 'E621 чист?', 'Колбаса ҳар рӯз'],
+    tips: ['Як табақ палов чанд калория?', 'Ранги маснуӣ зарар дорад?', 'Энергетик барои наврасон', 'Чипс ва колa', 'E621 чист?', 'Колбаса ҳар рӯз'],
     advice: 'Маслиҳат',
     doctor: 'Ба духтур муроҷиат кунед',
     note: 'Маслиҳати AI ҷои духтурро намегирад.',
     verdict: { safe: 'Бехатар', caution: 'Эҳтиёт шавед', danger: 'Хатарнок', info: 'Маълумот' },
     risk: { low: 'кам', medium: 'миёна', high: 'баланд' },
     empty: 'Савол нависед ё сурати этикеткаро гиред — AI фавран ҷавоб медиҳад.',
-    askTitle: 'Дар бораи ягон хӯрок пурсед',
+    askTitle: 'Дар бораи ягон хӯрок пурсед ё сурати табақро гиред (калория)',
+    kcal: 'ккал',
   },
   ru: {
     title: 'AI-здоровье',
     sub: 'Вечером AI спросит, что вы ели, и подскажет, что вредно',
     ph: 'Например: вредны ли искусственные красители в конфетах?',
     ask: 'Спросить',
-    photo: 'Фото состава',
+    photo: 'Фото (состав или тарелка)',
     thinking: 'AI проверяет…',
     off: 'AI пока не включён — нужен ключ ANTHROPIC_API_KEY в Render.',
-    tips: ['Вредны ли красители?', 'Энергетики для подростков', 'Чипсы и кола', 'Что такое E621?', 'Колбаса каждый день'],
+    tips: ['Сколько калорий в тарелке плова?', 'Вредны ли красители?', 'Энергетики для подростков', 'Чипсы и кола', 'Что такое E621?', 'Колбаса каждый день'],
     advice: 'Совет',
     doctor: 'Обратитесь к врачу',
     note: 'AI-подсказка не заменяет врача.',
     verdict: { safe: 'Безопасно', caution: 'Осторожно', danger: 'Вредно', info: 'Информация' },
     risk: { low: 'низкий', medium: 'средний', high: 'высокий' },
     empty: 'Напишите вопрос или сфотографируйте этикетку — AI ответит сразу.',
-    askTitle: 'Спросите про любую еду',
+    askTitle: 'Спросите про любую еду или сфотографируйте тарелку (калории)',
+    kcal: 'ккал',
   },
 };
 
@@ -191,6 +194,7 @@ function Result({ e, l }: { e: Entry; l: (typeof L)['tg'] }) {
       </div>
       <div className="space-y-4 p-5">
         {e.q && <p className="text-xs text-slate-500">❓ {e.q}</p>}
+        {e.r.calories ? <p className="kcal-badge" data-testid="kcal">🔥 ~{e.r.calories} {l.kcal}</p> : null}
         <p className="text-sm leading-relaxed">{e.r.summary}</p>
         {e.r.items.length > 0 && (
           <ul className="space-y-2">
