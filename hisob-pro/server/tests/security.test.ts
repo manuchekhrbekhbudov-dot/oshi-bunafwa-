@@ -176,4 +176,23 @@ describe.skipIf(!hasDb)('🔐 амният: ҷудоии маълумоти ко
     await A.post('/api/habits').send({ title: 'x', icon: '<b>' }).expect(400);
     await A.post('/api/kids').send({ name: 'x', icon: 'a&b' }).expect(400);
   });
+
+  it('Telegram: update-и такрорӣ (ҳамон update_id) дубора сабт намешавад', async () => {
+    const bot = await import('../src/services/telegram/bot.js');
+    const sentTexts: string[] = [];
+    bot.setTelegramSender(async (method, body) => {
+      if (method === 'sendMessage') sentTexts.push(String(body.text));
+      return true;
+    });
+    try {
+      const u = { update_id: 777001, message: { text: '/help', chat: { id: 555001, type: 'private' } } };
+      await bot.handleUpdate(u);
+      const n = sentTexts.length;
+      expect(n).toBeGreaterThan(0);
+      await bot.handleUpdate(u);
+      expect(sentTexts.length).toBe(n);
+    } finally {
+      bot.setTelegramSender(null);
+    }
+  });
 });

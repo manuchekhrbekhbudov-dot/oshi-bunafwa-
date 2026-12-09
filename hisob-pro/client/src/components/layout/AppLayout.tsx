@@ -241,6 +241,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
 
 function BottomNav() {
   const { t } = useI18n();
+  const { pathname } = useLocation();
   const items = [
     { to: '/', key: 'navs_home' as const, icon: LayoutDashboard },
     { to: '/today', key: 'navs_today' as const, icon: Sun },
@@ -248,25 +249,19 @@ function BottomNav() {
     { to: '/history', key: 'navs_history' as const, icon: History },
     { to: '/reports', key: 'navs_reports' as const, icon: BarChart3 },
   ];
+  const active = items.findIndex((i) => (i.to === '/' ? pathname === '/' : pathname.startsWith(i.to)));
   return (
-    <nav className="dock fixed inset-x-3 z-30 grid grid-cols-5 lg:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}>
-      {items.map((i) => (
-        <NavLink
-          key={i.to}
-          to={i.to}
-          end={i.to === '/'}
-          className={({ isActive }) =>
-            clsx('dock-item relative flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold transition-colors', isActive ? 'text-brand-500 dark:text-violet-300' : 'text-slate-500 dark:text-slate-400')
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {isActive && <span className="nav-pill" aria-hidden />}
-              <i.icon className={clsx('relative h-5 w-5 transition', isActive && 'nav-pop drop-shadow-[0_0_8px_rgba(139,92,246,.7)]')} />
-              <span className="relative max-w-full truncate px-1">{t(i.key)}</span>
-              {isActive && <span className="nav-dot" aria-hidden />}
-            </>
-          )}
+    // Шишаи торик бо «ҳаби» лағжанда — танҳо нишонаҳо; номҳо барои screen reader мемонанд
+    <nav className="dock dock-ig fixed inset-x-3 z-30 grid grid-cols-5 lg:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }} aria-label="Menu">
+      <span
+        className="dock-ig-pill"
+        aria-hidden
+        style={{ transform: `translateX(${Math.max(active, 0) * 100}%)`, opacity: active < 0 ? 0 : 1 }}
+      />
+      {items.map((i, n) => (
+        <NavLink key={i.to} to={i.to} end={i.to === '/'} className={clsx('dock-item dock-ig-item', n === active && 'is-active')} aria-label={t(i.key)} title={t(i.key)}>
+          <i.icon className="dock-ig-icon" strokeWidth={n === active ? 2.6 : 2} />
+          <span className="sr-only">{t(i.key)}</span>
         </NavLink>
       ))}
     </nav>

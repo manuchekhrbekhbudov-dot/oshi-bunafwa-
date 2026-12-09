@@ -1065,6 +1065,7 @@ interface TgPhotoSize {
 }
 
 interface TgUpdate {
+  update_id?: number;
   message?: {
     text?: string;
     caption?: string;
@@ -1272,7 +1273,18 @@ async function quickAdd(
   if (entry.type === 'EXPENSE') await checkSpendingAlert(userId).catch((e) => console.error('[telegram] alert', e));
 }
 
+/** Telegram ҳангоми ҷавоби суст ҳамон update-ро такрор мефиристад → хароҷоти дукарата. Охирин 2000 id-ро дар хотир медорем. */
+const seenUpdates = new Set<number>();
+function alreadySeen(id: number | undefined) {
+  if (typeof id !== 'number') return false;
+  if (seenUpdates.has(id)) return true;
+  seenUpdates.add(id);
+  if (seenUpdates.size > 2000) seenUpdates.delete(seenUpdates.values().next().value as number);
+  return false;
+}
+
 export async function handleUpdate(update: TgUpdate) {
+  if (alreadySeen(update.update_id)) return;
   // Callback (тугмаҳо)
   if (update.callback_query) {
     const cq = update.callback_query;

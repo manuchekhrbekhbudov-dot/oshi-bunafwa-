@@ -634,3 +634,19 @@ li.tx-row:hover { transform: translateX(3px); }
 .kid-hero { padding: 1.1rem; color: #fff; background: linear-gradient(135deg, #06b6d4, #6366f1 55%, #d946ef); position: relative; }
 .kid-hero::after { content: ''; position: absolute; inset: 0; background: radial-gradient(70% 90% at 100% 0, rgba(255,255,255,.3), transparent 60%); pointer-events: none; }
 .family-board { padding: .9rem 1rem; border-radius: 1.1rem; color: #fff; background: linear-gradient(135deg, #f59e0b, #ef4444 55%, #8b5cf6); box-shadow: 0 12px 28px -16px #ef4444; }
+
+/* ───────── Менюи поён: шишаи торик бо «ҳаби» лағжанда ───────── */
+.dock.dock-ig { padding: 6px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(24, 24, 30, .9) !important; -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.dock.dock-ig::before { display: none; }
+.dock-ig-pill { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5); border-radius: 9999px; pointer-events: none;
+  background: rgba(255, 255, 255, .16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+  transition: transform .5s cubic-bezier(.3, 1.35, .5, 1), opacity .25s; }
+.dock-ig-item { position: relative; display: grid; place-items: center; height: 54px; border-radius: 9999px; color: rgba(255, 255, 255, .88); -webkit-tap-highlight-color: transparent; }
+.dock-ig-icon { width: 27px; height: 27px; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.dock-ig-item.is-active { color: #fff; }
+.dock-ig-item.is-active .dock-ig-icon { transform: scale(1.08); }
+.dock-ig-item:active .dock-ig-icon { transform: scale(.86); }
+@media (hover: hover) { .dock-ig-item:hover .dock-ig-icon { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .dock-ig-pill, .dock-ig-icon { transition: none; } }
