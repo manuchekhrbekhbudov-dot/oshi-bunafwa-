@@ -6,6 +6,7 @@ import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
 import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../receipt.js';
 import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
 import { askMoney, moneyChatEnabled } from '../aiChat.js';
+import { PRAYER_NAMES, prayerDue, prayerText } from '../prayer.js';
 import { logWeight, markWorkout, parseKg, weightAskDue, workoutDue, workoutText } from '../body.js';
 import { evaluateDiary, diaryFooter, foodAskDue, todayPurchases } from '../foodDiary.js';
 import crypto from 'node:crypto';
@@ -117,6 +118,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'sol', description: 'Сол дар як нигоҳ / Итоги года' },
       { command: 'khurok', description: '🥗 Хӯрок зарар дорад? / Вредно ли?' },
       { command: 'ai', description: '🤖 Савол дар бораи пул / Вопрос о деньгах' },
+      { command: 'namoz', description: '🕌 Вақтҳои намоз / Время намаза' },
       { command: 'vazn', description: '⚖️ Вазн / Вес' },
       { command: 'khurdam', description: '🍽 Имрӯз чӣ хӯрдам / Что я ел сегодня' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
@@ -1567,6 +1569,9 @@ export async function handleUpdate(update: TgUpdate) {
   const lang = await userLang(link.userId);
   const t = T[lang];
 
+  // 🕌 /namoz — вақтҳои имрӯз
+  if (link.step === 'done' && ['namoz', 'namaz', 'prayer'].includes(cmd)) return send(chatId, prayerText(todayKey(), lang));
+
   // ⚖️ Вазн: /vazn 72.5 ё ҷавоб ба саволи якшанбе
   if (link.step === 'done' && (['vazn', 'ves', 'weight'].includes(cmd) || (!cmd && parseKg(text) !== null))) {
     const isCmd = !!cmd;
@@ -1591,7 +1596,7 @@ export async function handleUpdate(update: TgUpdate) {
   }
 
   // 🤖 /ai савол дар бораи пул
-  if (link.step === 'done' && ['ai', 'pul', 'puli'].includes(cmd)) {
+  if (link.step === 'done' && ['ai', 'yordam'].includes(cmd)) {
     const q = args.join(' ').trim();
     if (!moneyChatEnabled()) return send(chatId, lang === 'ru' ? '🤖 AI пока не включён.' : '🤖 AI ҳоло фаъол нест.');
     if (!q)
@@ -2006,7 +2011,7 @@ async function familyMessage(chatId: string, fam: { ownerId: string; name: strin
 export async function sendBodyReminders(now = new Date()) {
   if (!telegramEnabled()) return { sent: 0 };
   const list = await prisma.healthSettings.findMany({
-    where: { OR: [{ weightAskOn: true }, { workoutOn: true }], user: { telegram: { isNot: null } } },
+    where: { OR: [{ weightAskOn: true }, { workoutOn: true }, { prayerOn: true }], user: { telegram: { isNot: null } } },
     include: { user: { select: { language: true, telegram: true } } },
   });
   let sent = 0;
@@ -2019,6 +2024,16 @@ export async function sendBodyReminders(now = new Date()) {
       const ok = await prisma.healthSettings.updateMany({ where: { id: h.id, OR: [{ lastWeightAskDay: null }, { lastWeightAskDay: { not: wd } }] }, data: { lastWeightAskDay: wd, weightAwaitDay: wd } });
       if (ok.count === 1)
         await send(link.chatId, lang === 'ru' ? '⚖️ <b>Доброе утро! Сколько вы весите сегодня?</b>\nНапишите число, например: <code>72.5</code>' : '⚖️ <b>Субҳ ба хайр! Имрӯз вазнатон чанд аст?</b>\nРақамро нависед, масалан: <code>72.5</code>').then(() => sent++, (e) => console.error('[telegram] weight', e));
+    }
+    if (h.prayerOn) {
+      const pd = prayerDue(now, h.lastPrayerKey);
+      if (pd) {
+        const ok = await prisma.healthSettings.updateMany({ where: { id: h.id, OR: [{ lastPrayerKey: null }, { lastPrayerKey: { not: pd.key } }] }, data: { lastPrayerKey: pd.key } });
+        if (ok.count === 1) {
+          const n = PRAYER_NAMES[pd.prayer];
+          await send(link.chatId, lang === 'ru' ? `${n.icon} <b>Время намаза: ${n.ru}</b> — ${pd.time}` : `${n.icon} <b>Вақти намози ${n.tg}</b> — ${pd.time}`).then(() => sent++, (e) => console.error('[telegram] prayer', e));
+        }
+      }
     }
     const kd = workoutDue(h, now);
     if (kd) {

@@ -30,6 +30,7 @@ router.put(
         weightAskOn: z.boolean().optional(),
         workoutOn: z.boolean().optional(),
         workoutTime: z.string().regex(TIME).optional(),
+        prayerOn: z.boolean().optional(),
       }),
       req.body,
     );

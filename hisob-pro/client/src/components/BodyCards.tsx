@@ -179,3 +179,50 @@ export function WorkoutCard() {
     </Card>
   );
 }
+
+const PRAYER: Record<string, { tg: string; ru: string; icon: string }> = {
+  fajr: { tg: 'Бомдод', ru: 'Фаджр', icon: '🌄' },
+  sunrise: { tg: 'Тулӯъ', ru: 'Восход', icon: '☀️' },
+  dhuhr: { tg: 'Пешин', ru: 'Зухр', icon: '🌞' },
+  asr: { tg: 'Аср', ru: 'Аср', icon: '🌤' },
+  maghrib: { tg: 'Шом', ru: 'Магриб', icon: '🌇' },
+  isha: { tg: 'Хуфтан', ru: 'Иша', icon: '🌙' },
+};
+
+/** 🕌 Вақтҳои намоз барои Душанбе */
+export function PrayerCard() {
+  const { lang } = useI18n();
+  const ru = lang === 'ru';
+  const q = useQuery({ queryKey: ['body'], queryFn: () => api.get<Body & { prayerOn: boolean; prayer: { times: Record<string, string>; next: { prayer: string; time: string; inMinutes: number } | null } }>('/body'), refetchInterval: 60_000 });
+  const save = useSave();
+  const b = q.data;
+  if (!b?.prayer) return null;
+  const next = b.prayer.next;
+  return (
+    <Card className="overflow-hidden">
+      <div className="prayer-hero" data-testid="prayer-card">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-bold">🕌 {ru ? 'Время намаза · Душанбе' : 'Вақтҳои намоз · Душанбе'}</p>
+          {next && (
+            <p className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+              {PRAYER[next.prayer].icon} {PRAYER[next.prayer][lang]} {ru ? 'через' : 'баъд аз'} {Math.floor(next.inMinutes / 60) ? `${Math.floor(next.inMinutes / 60)} ${ru ? 'ч' : 'с'} ` : ''}{next.inMinutes % 60} {ru ? 'мин' : 'дақ'}
+            </p>
+          )}
+        </div>
+        <div className="mt-3 grid grid-cols-6 gap-1 text-center">
+          {Object.keys(PRAYER).map((k) => (
+            <div key={k} className={clsx('rounded-xl px-0.5 py-2', next?.prayer === k ? 'bg-white text-indigo-700 shadow-lg' : 'bg-white/10')}>
+              <div className="text-base">{PRAYER[k].icon}</div>
+              <div className="text-[10px] font-semibold leading-tight opacity-90">{PRAYER[k][lang]}</div>
+              <div className="num text-xs font-black">{b.prayer.times[k]}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <label className="flex items-center gap-2 px-5 py-3 text-sm font-semibold">
+        <input type="checkbox" className="h-4 w-4 accent-fuchsia-500" checked={b.prayerOn} onChange={(e) => void save('/body/settings', { prayerOn: e.target.checked })} data-testid="prayer-toggle" />
+        {ru ? 'Напоминать в Telegram о каждом намазе' : 'Дар Telegram вақти ҳар намозро хабар диҳад'}
+      </label>
+    </Card>
+  );
+}

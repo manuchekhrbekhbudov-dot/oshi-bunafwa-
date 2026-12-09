@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma.js';
 import { shiftDay, todayKey } from '../lib/dates.js';
 import { consecutiveDays } from './achievements.js';
 import { localClock, toMinutes } from './routines.js';
+import { nextPrayer, prayerTimes } from './prayer.js';
 
 type L = { tg: string; ru: string };
 /** 14 машқи 10-дақиқаина (бе асбоб, дар хона) — ҳар рӯз навбат бо навбат */
@@ -67,6 +68,8 @@ export async function bodyState(userId: string, today = todayKey()) {
     workoutDoneToday: wDays.has(today),
     workoutStreak: consecutiveDays(wDays, today),
     workoutTotal: wDays.size,
+    prayerOn: h?.prayerOn ?? false,
+    prayer: { times: prayerTimes(today), next: nextPrayer(new Date()) },
   };
 }
 

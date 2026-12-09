@@ -235,4 +235,26 @@ describe.skipIf(!hasDb)('одатҳо, харид ва ҳисоботи сало
     await press('wk:done');
     expect(await db.achievement.findFirst({ where: { userId, code: 'workout_7' } })).toBeTruthy();
   });
+
+  it('🕌 вақтҳои намоз: сайт, /namoz, ёдраскунӣ', async () => {
+    const { fromZonedTime } = await import('date-fns-tz');
+    const { prayerTimes } = await import('../src/services/prayer.js');
+    const t = prayerTimes('2026-12-09');
+    expect(t.fajr < t.sunrise && t.sunrise < t.dhuhr && t.dhuhr < t.asr && t.asr < t.maghrib && t.maghrib < t.isha).toBe(true);
+    expect(t.maghrib).toMatch(/^1[67]:\d\d$/); // шоми зимистони Душанбе
+    let b = (await A.put('/api/body/settings').send({ prayerOn: true }).expect(200)).body;
+    expect(b.prayerOn).toBe(true);
+    expect(b.prayer.times.dhuhr).toMatch(/^\d\d:\d\d$/);
+    await say('/namoz');
+    expect(last()).toContain('Вақтҳои намоз');
+    expect(last()).toContain('Пешин');
+    const at = fromZonedTime(`2026-12-09T${t.asr}:00`, 'Asia/Dushanbe');
+    await bot.sendBodyReminders(at);
+    expect(sent.some((m) => m.text.includes('Вақти намози Аср'))).toBe(true);
+    const n = sent.length;
+    await bot.sendBodyReminders(new Date(at.getTime() + 3 * 60_000));
+    expect(sent.slice(n).some((m) => m.text.includes('намози Аср'))).toBe(false);
+    b = (await A.put('/api/body/settings').send({ prayerOn: false }).expect(200)).body;
+    expect(b.prayerOn).toBe(false);
+  });
 });

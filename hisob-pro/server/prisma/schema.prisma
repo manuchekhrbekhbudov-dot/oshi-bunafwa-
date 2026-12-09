@@ -588,6 +588,9 @@ model HealthSettings {
   workoutOn      Boolean  @default(false)
   workoutTime    String   @default("07:30")
   lastWorkoutDay String?
+  // 🕌 Вақтҳои намоз (Душанбе)
+  prayerOn       Boolean  @default(false)
+  lastPrayerKey  String?  // 'yyyy-MM-dd:fajr'
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 }

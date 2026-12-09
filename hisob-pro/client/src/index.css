@@ -629,3 +629,5 @@ li.tx-row:hover { transform: translateX(3px); }
 .workout-hero { position: relative; overflow: hidden; padding: 1rem 1.1rem; border-radius: 1.25rem; color: #fff;
   background: linear-gradient(130deg, #f97316, #ec4899 55%, #8b5cf6); box-shadow: 0 14px 30px -16px #ec4899; }
 .workout-hero::after { content: '🏋️'; position: absolute; right: -6px; bottom: -14px; font-size: 5rem; opacity: .18; transform: rotate(-12deg); }
+.prayer-hero { padding: 1rem 1.1rem 1.1rem; color: #fff; background: linear-gradient(135deg, #1e1b4b, #4338ca 55%, #0e7490); position: relative; }
+.prayer-hero::after { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 80% at 90% 0, rgba(251,191,36,.25), transparent 60%); pointer-events: none; }
