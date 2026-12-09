@@ -279,4 +279,30 @@ describe.skipIf(!hasDb)('photos (integration)', () => {
       fc.setFoodChecker(null);
     }
   });
+  it('🤖 чат бо AI дар бораи пул: сайт ва бот', async () => {
+    const ai = await import('../src/services/aiChat.js');
+    expect((await A.get('/api/ai').expect(200)).body.enabled).toBe(false);
+    let sys = '';
+    ai.setMoneyChatter(async (system, msgs) => {
+      sys = system;
+      return `Ҷавоб ба: ${msgs.at(-1)!.content} <b>`;
+    });
+    try {
+      const r = (await A.post('/api/ai/chat').send({ messages: [{ role: 'user', content: 'Пулам ба куҷо рафт?' }] }).expect(200)).body;
+      expect(r.answer).toContain('Пулам ба куҷо рафт?');
+      expect(sys).toContain('<user_finance_data>');
+      expect(sys).toContain('Хароҷот аз рӯи категория');
+      expect(sys).toMatch(/Амалиётҳои охир:\n\d{4}-/);
+      await A.post('/api/ai/chat').send({ messages: [{ role: 'assistant', content: 'x' }] }).expect(400);
+      await A.post('/api/ai/chat').send({ messages: [{ role: 'user', content: 'a' }, { role: 'user', content: 'b' }] }).expect(400);
+      await request(app).post('/api/ai/chat').send({ messages: [{ role: 'user', content: 'a' }] }).expect(401);
+      const hook = (u: object) => request(app).post('/api/telegram/webhook').set('x-telegram-bot-api-secret-token', secret).send(u);
+      await hook({ message: { text: '/ai чӣ тавр 500 ҷамъ кунам', chat: { id: CHAT, type: 'private' } } }).expect(200);
+      const last = String(calls.filter((c) => c.method === 'sendMessage').at(-1)!.body.text);
+      expect(last).toContain('чӣ тавр 500 ҷамъ кунам');
+      expect(last).toContain('&lt;b&gt;'); // HTML бехатар
+    } finally {
+      ai.setMoneyChatter(null);
+    }
+  });
 });

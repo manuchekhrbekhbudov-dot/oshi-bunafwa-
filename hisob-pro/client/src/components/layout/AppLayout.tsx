@@ -18,7 +18,7 @@ import {
   Smartphone,
   Sun,
   Wallet,
-  X, Target, Pill, Trophy, CalendarDays, Salad } from 'lucide-react';
+  X, Target, Pill, Trophy, CalendarDays, Salad, Bot } from 'lucide-react';
 import { useInstall } from '../../lib/pwa';
 import { Logo } from './Logo';
 import { useI18n } from '../../i18n';
@@ -29,7 +29,7 @@ import { Aurora, useScrollReveal } from '../ui/Cinema';
 import type { DictKey } from '../../i18n/dict';
 
 const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof LayoutDashboard }[] }[] = [
-  { section: 'nav_main', items: [{ to: '/', key: 'nav_dashboard', icon: LayoutDashboard }, { to: '/today', key: 'nav_today', icon: Sun }] },
+  { section: 'nav_main', items: [{ to: '/', key: 'nav_dashboard', icon: LayoutDashboard }, { to: '/today', key: 'nav_today', icon: Sun }, { to: '/ai', key: 'nav_ai', icon: Bot }] },
   {
     section: 'nav_finance',
     items: [

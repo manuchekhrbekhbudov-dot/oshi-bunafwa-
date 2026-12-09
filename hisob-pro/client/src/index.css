@@ -610,3 +610,15 @@ li.tx-row:hover { transform: translateX(3px); }
 .forecast-bad { color: #fff; background: linear-gradient(120deg, #e11d48, #f97316); box-shadow: 0 8px 20px -10px rgba(225,29,72,.8); animation: num-pop .6s cubic-bezier(.34,1.56,.64,1) backwards; }
 .forecast-ok { color: #047857; background: rgba(16,185,129,.12); }
 .dark .forecast-ok { color: #6ee7b7; }
+
+/* 🤖 Чат */
+.chat-avatar { display: grid; place-items: center; width: 2rem; height: 2rem; flex-shrink: 0; border-radius: .8rem; color: #fff;
+  background: linear-gradient(135deg, #8b5cf6, #d946ef 60%, #3b82f6); box-shadow: 0 6px 16px -8px #a855f7; }
+.chat-bubble { max-width: 85%; padding: .65rem .9rem; border-radius: 1.1rem; animation: row-in .35s cubic-bezier(.22,1,.36,1) backwards; }
+.chat-me { color: #fff; border-bottom-right-radius: .35rem; background: linear-gradient(135deg, #7c3aed, #c026d3 70%, #2563eb); box-shadow: 0 8px 20px -12px #c026d3; }
+.chat-ai { border-bottom-left-radius: .35rem; background: rgba(148,163,184,.12); }
+.dark .chat-ai { background: rgba(255,255,255,.06); }
+.chat-typing { display: inline-flex; gap: 4px; padding: .8rem 1rem; border-radius: 1.1rem; background: rgba(148,163,184,.12); }
+.chat-typing i { width: 7px; height: 7px; border-radius: 9999px; background: #a855f7; animation: typing 1.2s ease-in-out infinite; }
+.chat-typing i:nth-child(2) { animation-delay: .15s; } .chat-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-5px); opacity: 1; } }

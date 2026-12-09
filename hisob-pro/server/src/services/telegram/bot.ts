@@ -5,6 +5,7 @@
 import { transcribe, voiceEnabled, voiceToEntry } from './voice.js';
 import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../receipt.js';
 import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
+import { askMoney, moneyChatEnabled } from '../aiChat.js';
 import { evaluateDiary, diaryFooter, foodAskDue, todayPurchases } from '../foodDiary.js';
 import crypto from 'node:crypto';
 import { config } from '../../config.js';
@@ -114,6 +115,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'pul', description: 'Имрӯз чанд сарф кунам? / Сколько можно потратить' },
       { command: 'sol', description: 'Сол дар як нигоҳ / Итоги года' },
       { command: 'khurok', description: '🥗 Хӯрок зарар дорад? / Вредно ли?' },
+      { command: 'ai', description: '🤖 Савол дар бораи пул / Вопрос о деньгах' },
       { command: 'khurdam', description: '🍽 Имрӯз чӣ хӯрдам / Что я ел сегодня' },
       { command: 'budget', description: 'Буҷет / Бюджет' },
       { command: 'dori', description: 'Доруҳои имрӯз / Лекарства' },
@@ -1513,6 +1515,27 @@ export async function handleUpdate(update: TgUpdate) {
   if (!link) return send(chatId, T.tg.notLinked);
   const lang = await userLang(link.userId);
   const t = T[lang];
+
+  // 🤖 /ai савол дар бораи пул
+  if (link.step === 'done' && ['ai', 'pul', 'puli'].includes(cmd)) {
+    const q = args.join(' ').trim();
+    if (!moneyChatEnabled()) return send(chatId, lang === 'ru' ? '🤖 AI пока не включён.' : '🤖 AI ҳоло фаъол нест.');
+    if (!q)
+      return send(
+        chatId,
+        lang === 'ru'
+          ? '🤖 <b>Спросите о своих деньгах</b>\n\nНапример:\n<code>/ai куда ушли деньги в этом месяце?</code>\n<code>/ai как накопить 500 сомони?</code>'
+          : '🤖 <b>Дар бораи пулатон пурсед</b>\n\nМасалан:\n<code>/ai ин моҳ пулам ба куҷо рафт?</code>\n<code>/ai чӣ тавр 500 сомонӣ ҷамъ кунам?</code>',
+      );
+    await send(chatId, lang === 'ru' ? '🤖 Думаю…' : '🤖 Фикр мекунам…');
+    try {
+      const a = await askMoney(link.userId, [{ role: 'user', content: q.slice(0, 2000) }], lang);
+      return send(chatId, `🤖 ${esc(a)}`);
+    } catch (e) {
+      console.error('[telegram] ai chat failed', e);
+      return send(chatId, lang === 'ru' ? '😕 Не удалось получить ответ.' : '😕 Ҷавоб гирифта нашуд.');
+    }
+  }
 
   // 🍽 Рӯзномаи хӯрок: /khurdam … ё ҷавоб ба саволи шом
   const diaryCmd = ['khurdam', 'xurdam', 'diary'].includes(cmd);
