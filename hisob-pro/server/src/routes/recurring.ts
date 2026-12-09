@@ -8,6 +8,7 @@ import { recurringStatus } from '../services/plans.js';
 import { payRecurring, skipRecurring } from '../services/planActions.js';
 import { serializeTx, txInclude } from '../services/serialize.js';
 import { checkSpendingAlert } from '../services/telegram/bot.js';
+import { suggestRecurring } from '../services/subscriptions.js';
 
 const router = Router();
 const include = { account: { select: { name: true } }, category: { select: { name: true } } };
@@ -59,6 +60,14 @@ router.get(
   asyncHandler(async (req, res) => {
     const list = await prisma.recurringPayment.findMany({ where: { userId: uid(req) }, include, orderBy: [{ dayOfMonth: 'asc' }, { createdAt: 'asc' }] });
     res.json({ recurring: list.map(serialize) });
+  }),
+);
+
+// 🔍 Пардохтҳои такрории ёфтшуда (ҳанӯз илова нашуда)
+router.get(
+  '/suggest',
+  asyncHandler(async (req, res) => {
+    res.json({ suggestions: await suggestRecurring(uid(req)) });
   }),
 );
 

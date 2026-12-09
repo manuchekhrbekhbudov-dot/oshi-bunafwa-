@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import clsx from 'clsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Check, Minus, Pencil, Plus, SkipForward, Target, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, Minus, Pencil, Plus, ScanSearch, SkipForward, Target, Trash2, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { api, ApiError } from '../lib/api';
 import { formatMoney } from '../lib/format';
@@ -573,6 +573,73 @@ function RecurringCard() {
   );
 }
 
+interface Suggestion { key: string; title: string; categoryId: string | null; categoryName: string | null; amount: string; currency: Currency; dayOfMonth: number; months: number; accountId: string | null }
+
+/** 🔍 Пардохтҳои такрорӣ, ки барнома худаш ёфт */
+function SuggestCard() {
+  const { lang } = useI18n();
+  const ru = lang === 'ru';
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['recurring-suggest'], queryFn: async () => (await api.get<{ suggestions: Suggestion[] }>('/recurring/suggest')).suggestions });
+  const [hidden, setHidden] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('hisob-sub-hidden') ?? '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [busy, setBusy] = useState('');
+  const list = (q.data ?? []).filter((x) => !hidden.includes(x.key));
+  if (!list.length) return null;
+  const hide = (k: string) => {
+    const h = [...hidden, k];
+    setHidden(h);
+    try {
+      localStorage.setItem('hisob-sub-hidden', JSON.stringify(h));
+    } catch {
+      /* холӣ */
+    }
+  };
+  const add = async (x: Suggestion) => {
+    setBusy(x.key);
+    try {
+      await api.post('/recurring', { title: x.title, type: 'EXPENSE', amount: x.amount, currency: x.currency, accountId: x.accountId, categoryId: x.categoryId, dayOfMonth: x.dayOfMonth });
+      toast(ru ? 'Добавлено — напомню за день до оплаты' : 'Илова шуд — як рӯз пеш хабар медиҳам');
+      void qc.invalidateQueries({ queryKey: ['recurring'] });
+      void qc.invalidateQueries({ queryKey: ['recurring-suggest'] });
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : String(e), 'error');
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <Card className="suggest-card">
+      <CardHeader
+        icon={<ScanSearch className="h-4 w-4" />}
+        title={ru ? '🔍 Найдены регулярные платежи' : '🔍 Пардохтҳои такрорӣ ёфт шуданд'}
+        subtitle={ru ? 'Эти расходы повторяются каждый месяц — добавить, чтобы бот напоминал?' : 'Ин хароҷот ҳар моҳ такрор мешаванд — илова кунам, то бот хабар диҳад?'}
+      />
+      <div className="space-y-2 p-5 pt-3" data-testid="suggest-list">
+        {list.map((x) => (
+          <div key={x.key} className="flex items-center gap-3 rounded-2xl bg-slate-500/[0.06] p-3 dark:bg-white/[0.04]">
+            <span className="gem gem-violet grid h-10 w-10 shrink-0 place-items-center rounded-xl"><CalendarClock className="h-4 w-4" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold">{x.title}</p>
+              <p className="text-xs text-slate-500">
+                <b className="num">{formatMoney(x.amount, x.currency)}</b> · {ru ? `≈ ${x.dayOfMonth}-го числа` : `≈ ${x.dayOfMonth}-уми ҳар моҳ`} · {x.months} {ru ? 'мес.' : 'моҳ'}
+              </p>
+            </div>
+            <Button size="sm" loading={busy === x.key} onClick={() => void add(x)} icon={<Plus className="h-3.5 w-3.5" />}>{ru ? 'Добавить' : 'Илова'}</Button>
+            <button onClick={() => hide(x.key)} className="rounded-lg p-1.5 text-slate-400 hover:text-rose-500" aria-label="hide"><X className="h-4 w-4" /></button>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 export default function PlansPage() {
   const { t } = useI18n();
   return (
@@ -583,6 +650,7 @@ export default function PlansPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <GoalsCard />
         <BudgetsCard />
+        <SuggestCard />
         <RecurringCard />
         <EventsCard />
       </div>
