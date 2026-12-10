@@ -43,7 +43,8 @@ export async function announceNewUser(userId: string) {
   if (u.referredById && u.referredById !== owner) {
     const link = await prisma.telegramLink.findUnique({ where: { userId: u.referredById } });
     const n = await prisma.user.count({ where: { referredById: u.referredById } });
-    if (link) await send(link.chatId, `🎁 Дӯсти шумо <b>${esc(u.name)}</b> ба HISOB PRO ҳамроҳ шуд! Даъватҳо: <b>${n}</b>`).catch(() => undefined);
+    // 🔒 бе номи корбари нав — танҳо шумора
+    if (link) await send(link.chatId, `🎁 Як дӯсти шумо тавассути пайвандатон ба HISOB PRO ҳамроҳ шуд! Даъватҳо: <b>${n}</b>`).catch(() => undefined);
   } else if (u.referredById && u.referredById === owner) {
     // соҳиб аллакай хабари умумӣ гирифт
   }

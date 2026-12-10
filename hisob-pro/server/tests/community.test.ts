@@ -32,7 +32,9 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     expect((await O.get('/api/referral')).body.code).toBe(r.code); // устувор
     const u = (await U.post('/api/auth/register').send({ name: 'Дӯст', email: 'friend@test.tj', password: 'parol1234', ref: r.code }).expect(201)).body.user;
     uId = u.id;
-    expect((await O.get('/api/referral')).body).toMatchObject({ count: 1, friends: [{ name: 'Дӯст' }] });
+    const ref = (await O.get('/api/referral')).body;
+    expect(ref).toMatchObject({ count: 1 });
+    expect(JSON.stringify(ref)).not.toContain('Дӯст'); // 🔒 номи дигарон нишон дода намешавад
     // коди нодуруст — сабти ном мегузарад, бе даъваткунанда
     await request(app).post('/api/auth/register').send({ name: 'Се', email: 'third@test.tj', password: 'parol1234', ref: 'zzzzzzzz' }).expect(201);
     expect((await O.get('/api/referral')).body.count).toBe(1);

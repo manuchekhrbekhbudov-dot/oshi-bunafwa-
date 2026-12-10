@@ -85,10 +85,8 @@ referralRouter.get(
   '/',
   asyncHandler(async (req, res) => {
     const code = await ensureRefCode(uid(req));
-    const [count, friends] = await Promise.all([
-      prisma.user.count({ where: { referredById: uid(req) } }),
-      prisma.user.findMany({ where: { referredById: uid(req) }, select: { name: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 }),
-    ]);
-    res.json({ code, url: `${config.appUrl.replace(/\/$/, '')}/register?ref=${code}`, count, friends });
+    // 🔒 Махфият: ба корбар танҳо шумора — на ном ва на маълумоти дигарон
+    const count = await prisma.user.count({ where: { referredById: uid(req) } });
+    res.json({ code, url: `${config.appUrl.replace(/\/$/, '')}/register?ref=${code}`, count });
   }),
 );

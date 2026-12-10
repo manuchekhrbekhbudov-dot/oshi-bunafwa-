@@ -11,7 +11,7 @@ export function ReferralCard() {
   const { lang } = useI18n();
   const ru = lang === 'ru';
   const toast = useToast();
-  const q = useQuery({ queryKey: ['referral'], queryFn: () => api.get<{ code: string; url: string; count: number; friends: { name: string; createdAt: string }[] }>('/referral') });
+  const q = useQuery({ queryKey: ['referral'], queryFn: () => api.get<{ code: string; url: string; count: number }>('/referral') });
   const d = q.data;
   const share = async () => {
     if (!d) return;
@@ -35,7 +35,7 @@ export function ReferralCard() {
           <Button icon={<Copy className="h-4 w-4" />} onClick={() => void share()} disabled={!d}>{ru ? 'Отправить' : 'Фиристодан'}</Button>
           <span className="text-sm font-semibold">🤝 {d?.count ?? 0} {ru ? 'друзей' : 'дӯст'}</span>
         </div>
-        {d && d.friends.length > 0 && <p className="text-xs text-slate-500">{d.friends.map((f) => f.name).join(', ')}</p>}
+        <p className="text-[11px] text-slate-400">🔒 {ru ? 'Имена друзей не показываются — только количество' : 'Номи дӯстон нишон дода намешавад — танҳо шумора'}</p>
       </div>
     </Card>
   );
