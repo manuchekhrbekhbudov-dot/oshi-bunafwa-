@@ -1619,6 +1619,19 @@ export async function handleUpdate(update: TgUpdate) {
     return send(chatId, t.regAskContact, { reply_markup: contactKeyboard(r.language) });
   }
 
+  // 🔄 Аз боти кӯҳна омад: ҳисоб аллакай пайваст аст (chat_id ҳамон)
+  if (cmd === 'start' && args[0] === 'moved') {
+    const l = await prisma.telegramLink.findUnique({ where: { chatId }, select: { userId: true, user: { select: { name: true } } } });
+    if (!l) return send(chatId, T.tg.notLinked);
+    const ml = await userLang(l.userId);
+    return send(
+      chatId,
+      ml === 'ru'
+        ? `✅ Готово, ${esc(l.user.name)}! Теперь все сообщения Ganj приходят сюда. Ваши данные на месте.`
+        : `✅ Тайёр, ${esc(l.user.name)}! Акнун ҳамаи паёмҳои Ganj ба ин ҷо меоянд. Маълумоти шумо ҳамон аст.`,
+    );
+  }
+
   // /start CODE — пайвастшавӣ
   if (cmd === 'start' && args[0]) {
     const userId = await consumeLinkCode(args[0]);

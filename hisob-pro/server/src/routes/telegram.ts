@@ -34,6 +34,17 @@ router.post(
   }),
 );
 
+/** Боти кӯҳна (OLD_TELEGRAM_BOT_TOKEN) → ҳама ба боти нав фиристода мешаванд */
+router.post(
+  '/old-webhook',
+  asyncHandler(async (req, res) => {
+    const { oldBotToken, oldBotSecret, handleOldUpdate } = await import('../services/telegram/oldBot.js');
+    if (!oldBotToken() || req.get('x-telegram-bot-api-secret-token') !== oldBotSecret()) return res.status(401).json({ ok: false });
+    await handleOldUpdate(req.body).catch((e) => console.error('[old-bot]', e));
+    res.json({ ok: true });
+  }),
+);
+
 /**
  * Ҳисоботи ҳаррӯза. GitHub Actions ҳар бегоҳ инро даъват мекунад (сервери ройгон "хоб" мекунад).
  * Бехатар: пеш аз 21:00 ҳеҷ чиз намефиристад ва ба ҳар корбар танҳо як бор дар рӯз.

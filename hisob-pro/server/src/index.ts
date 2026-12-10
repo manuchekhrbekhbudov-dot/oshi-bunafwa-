@@ -36,7 +36,14 @@ const server = app.listen(config.port, () => {
 if (telegramEnabled()) {
   setupWebhook(config.appUrl)
     .then((ok) => console.log(ok ? '  Telegram-бот пайваст шуд (webhook)' : '  Telegram: webhook танҳо бо https насб мешавад'))
-    .catch((e) => console.error('  Telegram webhook хатогӣ:', e.message));
+    .catch((e) => console.error('  Telegram webhook хатогӣ:', e.message))
+    .then(async () => {
+      // 🔄 Агар бот иваз шуда бошад: боти кӯҳна ҳамаро ба боти нав мефиристад
+      const { setupOldBot } = await import('./services/telegram/oldBot.js');
+      const r = await setupOldBot(config.appUrl);
+      if (r) console.log('  Боти кӯҳна → боти нав:', JSON.stringify(r));
+    })
+    .catch((e) => console.error('  Old bot:', e.message));
   setInterval(() => {
     runScheduledJobs().catch((e) => console.error('[telegram] tick', e));
   }, 5 * 60_000).unref();

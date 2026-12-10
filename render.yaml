@@ -30,6 +30,9 @@ services:
       # Токени боти Telegram аз @BotFather — дар Render дастӣ ворид мешавад, дар репозиторий НЕСТ
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+      # Агар боти нав сохтед: токени КӮҲНА-ро ин ҷо гузоред — боти кӯҳна ҳамаро ба боти нав мефиристад
+      - key: OLD_TELEGRAM_BOT_TOKEN
+        sync: false
       # Суроғаи базаи Neon (postgresql://...neon.tech/...?sslmode=require) — дастӣ дар Render
       - key: DATABASE_URL
         sync: false

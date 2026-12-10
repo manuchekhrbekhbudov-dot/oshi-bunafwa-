@@ -271,6 +271,37 @@ describe.skipIf(!hasDb)('Telegram-бот (integration)', () => {
     await request(app).post('/api/auth/restore').send({ login: 'tg@test.tj', password: 'tgparol99' }).expect(401);
   });
 
+  it('🔄 боти кӯҳна → ҳама ба боти нав (як бор), паёмҳо ба кӯҳна → тугмаи нав', async () => {
+    const old = await import('../src/services/telegram/oldBot.js');
+    const oldSent: { method: string; body: Record<string, unknown> }[] = [];
+    old.setOldBotCaller(async (method, body) => {
+      oldSent.push({ method, body });
+      return true;
+    });
+    process.env.OLD_TELEGRAM_BOT_TOKEN = 'old-token:999';
+    try {
+      const r1 = await old.broadcastMove(0);
+      expect(r1).toMatchObject({ sent: 1, skipped: false });
+      const m = oldSent.find((x) => x.method === 'sendMessage')!;
+      expect(m.body.chat_id).toBe(String(CHAT));
+      expect(String(m.body.text)).toContain('@hisob_test_bot');
+      expect(JSON.stringify(m.body.reply_markup)).toContain('https://t.me/hisob_test_bot?start=moved');
+      // такрор намешавад
+      expect((await old.broadcastMove(0)).skipped).toBe(true);
+      // касе ба боти кӯҳна менависад
+      const n = oldSent.length;
+      await request(app).post('/api/telegram/old-webhook').set('x-telegram-bot-api-secret-token', 'bad').send({}).expect(401);
+      await request(app).post('/api/telegram/old-webhook').set('x-telegram-bot-api-secret-token', old.oldBotSecret()).send({ message: { text: 'салом', chat: { id: CHAT, type: 'private' } } }).expect(200);
+      expect(oldSent.length).toBe(n + 1);
+      // дар боти нав «Start»
+      await text('/start moved');
+      expect(lastMsg()).toContain('Акнун ҳамаи паёмҳои Ganj');
+    } finally {
+      delete process.env.OLD_TELEGRAM_BOT_TOKEN;
+      old.setOldBotCaller(null);
+    }
+  });
+
   it('/daily хомӯш мекунад; /stop ҷудо мекунад', async () => {
     await text('/daily');
     expect(lastMsg()).toContain('хомӯш');
