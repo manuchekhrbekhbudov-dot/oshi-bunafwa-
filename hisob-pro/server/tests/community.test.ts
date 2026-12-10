@@ -46,7 +46,15 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     const list = (await O.get('/api/admin/users').expect(200)).body.users;
     expect(list.map((x: { name: string }) => x.name)).toContain('Дӯст');
     expect((await O.get('/api/admin/users?q=Дӯст')).body.users).toHaveLength(1);
-    // бастан → сессия ва воридшавӣ рад
+    // саҳифаи корбар: профил ва фаъолият, бе маблағ
+    const det = (await O.get(`/api/admin/users/${uId}`).expect(200)).body;
+    expect(det).toMatchObject({ name: 'Дӯст', email: 'friend@test.tj', referrer: 'Соҳиб', blocked: false });
+    expect(det.activity).toHaveLength(6);
+    expect(JSON.stringify(det)).not.toMatch(/"amount"|"balance"/);
+    await U.get(`/api/admin/users/${uId}`).expect(403);
+    await O.get('/api/admin/users/nope').expect(404);
+    await O.post(`/api/admin/users/${uId}/message`).send({ text: 'Салом' }).expect(400); // Telegram нест
+        // бастан → сессия ва воридшавӣ рад
     await O.post(`/api/admin/users/${uId}/block`).send({ blocked: true }).expect(200);
     await U.get('/api/accounts').expect(401);
     await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(401);

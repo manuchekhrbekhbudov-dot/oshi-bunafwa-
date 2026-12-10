@@ -88,3 +88,53 @@ export async function adminUsers(q: string | undefined, take = 100) {
     referred: !!u.referredById,
   }));
 }
+
+/** Маълумоти корбар барои админ — бе маблағҳо (танҳо фаъолият ва профил) */
+export async function adminUserDetail(id: string) {
+  const u = await prisma.user.findUnique({
+    where: { id },
+    select: {
+      id: true, name: true, phone: true, email: true, language: true, baseCurrency: true, createdAt: true, blockedAt: true, referredById: true, refCode: true,
+      telegram: { select: { username: true, linkedAt: true } },
+      _count: { select: { transactions: true, accounts: true, debts: true, habits: true, kids: true, wishes: true, todos: true } },
+    },
+  });
+  if (!u) return null;
+  const since = new Date(Date.now() - 180 * 86_400_000);
+  const [sessions, tx, referrer, invited, achievements] = await Promise.all([
+    prisma.session.findMany({ where: { userId: id }, orderBy: { lastSeenAt: 'desc' }, take: 5, select: { userAgent: true, lastSeenAt: true, createdAt: true } }),
+    prisma.transaction.findMany({ where: { userId: id, occurredAt: { gte: since } }, select: { occurredAt: true, note: true } }),
+    u.referredById ? prisma.user.findUnique({ where: { id: u.referredById }, select: { name: true } }) : null,
+    prisma.user.findMany({ where: { referredById: id }, select: { name: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 }),
+    prisma.achievement.count({ where: { userId: id } }),
+  ]);
+  // Шумораи сабтҳо аз рӯи моҳ (6 моҳ) ва манбаъ (сайт / Telegram)
+  const months = new Map<string, number>();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date();
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() - i);
+    months.set(d.toISOString().slice(0, 7), 0);
+  }
+  let viaTelegram = 0;
+  for (const t of tx) {
+    const k = t.occurredAt.toISOString().slice(0, 7);
+    if (months.has(k)) months.set(k, (months.get(k) ?? 0) + 1);
+    if (t.note === 'Telegram') viaTelegram++;
+  }
+  const device = (ua: string | null) => {
+    if (!ua) return '—';
+    const os = /iPhone|iPad/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+    const br = /Telegram/i.test(ua) ? 'Telegram' : /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+    return [os, br].filter(Boolean).join(' · ') || '—';
+  };
+  return {
+    id: u.id, name: u.name, phone: u.phone, email: u.email, language: u.language, baseCurrency: u.baseCurrency, createdAt: u.createdAt, blocked: !!u.blockedAt,
+    telegram: u.telegram ? { username: u.telegram.username, linkedAt: u.telegram.linkedAt } : null,
+    referrer: referrer?.name ?? null, invited, achievements,
+    counts: u._count,
+    activity: [...months.entries()].map(([month, count]) => ({ month, count })),
+    viaTelegram, recent6m: tx.length,
+    devices: sessions.map((s) => ({ device: device(s.userAgent), lastSeenAt: s.lastSeenAt, createdAt: s.createdAt })),
+  };
+}

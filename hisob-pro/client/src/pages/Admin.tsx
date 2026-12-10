@@ -1,8 +1,9 @@
 /** 👑 Панели админ — танҳо соҳиби платформа */
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Search, Send, ShieldCheck, Trash2, Unlock } from 'lucide-react';
+import { Ban, ChevronRight, MessageSquare, Search, Send, ShieldCheck, Trash2, Unlock, X } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useI18n } from '../i18n';
 import { Card, PageHeader } from '../components/ui/misc';
@@ -25,6 +26,7 @@ export default function AdminPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
   const stats = useQuery({ queryKey: ['admin-stats'], queryFn: () => api.get<Stats>('/admin/stats') });
   const users = useQuery({ queryKey: ['admin-users', q], queryFn: () => api.get<{ users: U[] }>('/admin/users', { q }) });
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -66,6 +68,7 @@ export default function AdminPage() {
       <div className="space-y-2" data-testid="admin-users">
         {(users.data?.users ?? []).map((u) => (
           <Card key={u.id} className={clsx('flex flex-wrap items-center gap-3 p-4', u.blocked && 'opacity-60')}>
+            <button type="button" onClick={() => setOpen(u.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" data-testid="admin-open">
             <span className="gem gem-violet grid h-11 w-11 shrink-0 place-items-center rounded-xl font-black">{u.name.slice(0, 1).toUpperCase()}</span>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 truncate font-bold">
@@ -73,6 +76,8 @@ export default function AdminPage() {
               </p>
               <p className="truncate text-xs text-slate-500">{u.phone ?? u.email ?? '—'} · {ru ? 'с' : 'аз'} {new Date(u.createdAt).toLocaleDateString('ru-RU')} · {u.transactions} {ru ? 'зап.' : 'сабт'} · 👁 {ago(u.lastSeenAt, ru)}</p>
             </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </button>
             <div className="flex gap-1">
               <button className="btn-glass grid h-9 w-9 place-items-center rounded-lg" title={u.blocked ? 'unblock' : 'block'}
                 onClick={() => void act(() => api.post(`/admin/users/${u.id}/block`, { blocked: !u.blocked }), u.blocked ? (ru ? 'Разблокирован' : 'Кушода шуд') : ru ? 'Заблокирован' : 'Баста шуд')}>
@@ -89,7 +94,122 @@ export default function AdminPage() {
           </Card>
         ))}
       </div>
+      {open && <UserSheet id={open} onClose={() => setOpen(null)} onChanged={() => { void qc.invalidateQueries({ queryKey: ['admin-users'] }); void qc.invalidateQueries({ queryKey: ['admin-stats'] }); }} />}
       <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400"><ShieldCheck className="h-3.5 w-3.5" />{ru ? 'Финансовые данные пользователей здесь не показываются' : 'Маълумоти молиявии корбарон дар ин ҷо нишон дода намешавад'}</p>
     </div>
+  );
+}
+
+interface Detail {
+  id: string; name: string; phone: string | null; email: string | null; language: string; baseCurrency: string; createdAt: string; blocked: boolean;
+  telegram: { username: string | null; linkedAt: string } | null; referrer: string | null; invited: { name: string; createdAt: string }[]; achievements: number;
+  counts: { transactions: number; accounts: number; debts: number; habits: number; kids: number; wishes: number; todos: number };
+  activity: { month: string; count: number }[]; viaTelegram: number; recent6m: number;
+  devices: { device: string; lastSeenAt: string; createdAt: string }[];
+}
+
+/** Саҳифаи корбар (аз поён мебарояд) */
+function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
+  const { lang } = useI18n();
+  const ru = lang === 'ru';
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['admin-user', id], queryFn: () => api.get<Detail>(`/admin/users/${id}`) });
+  const [msg, setMsg] = useState('');
+  const d = q.data;
+  const max = Math.max(1, ...(d?.activity.map((a) => a.count) ?? [1]));
+  const act = async (fn: () => Promise<unknown>, ok: string, closeAfter = false) => {
+    try {
+      await fn();
+      toast(ok);
+      onChanged();
+      void qc.invalidateQueries({ queryKey: ['admin-user', id] });
+      if (closeAfter) onClose();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : String(e), 'error');
+    }
+  };
+  const M = ru ? ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'] : ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose} data-testid="admin-sheet">
+      <div className="admin-sheet max-h-[92vh] w-full max-w-lg overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 flex justify-center pb-1 pt-2"><span className="h-1.5 w-10 rounded-full bg-white/25" /></div>
+        <button onClick={onClose} className="absolute right-4 top-4 z-20 rounded-full bg-white/10 p-1.5 text-white/70" aria-label="close"><X className="h-4 w-4" /></button>
+        {!d ? (
+          <p className="p-10 text-center text-white/60">…</p>
+        ) : (
+          <div className="space-y-4 p-5 pt-2 text-white">
+            <div className="flex items-center gap-4">
+              <span className="gem gem-violet grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-2xl font-black">{d.name.slice(0, 1).toUpperCase()}</span>
+              <div className="min-w-0">
+                <p className="truncate text-xl font-black">{d.name}</p>
+                <p className="text-sm text-white/60">{d.blocked ? `🚫 ${ru ? 'заблокирован' : 'баста'}` : `✅ ${ru ? 'активен' : 'фаъол'}`} · {ru ? 'с' : 'аз'} {new Date(d.createdAt).toLocaleDateString('ru-RU')}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-sm">
+              {[
+                ['📞', d.phone ?? '—'],
+                ['✉️', d.email ?? '—'],
+                ['✈️', d.telegram ? (d.telegram.username ? `@${d.telegram.username}` : ru ? 'подключён' : 'пайваст') : '—'],
+                ['🌐', `${d.language.toUpperCase()} · ${d.baseCurrency}`],
+                ['🎁', d.referrer ? `${ru ? 'от' : 'аз'} ${d.referrer}` : ru ? 'сам пришёл' : 'худаш омад'],
+                ['🏆', `${d.achievements} ${ru ? 'медалей' : 'медал'}`],
+              ].map(([i, v]) => (
+                <div key={i} className="truncate rounded-xl bg-white/[0.06] px-3 py-2"><span className="mr-1.5">{i}</span>{v}</div>
+              ))}
+            </div>
+            <div className="rounded-2xl bg-white/[0.06] p-4">
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/50">{ru ? 'Записей по месяцам' : 'Сабтҳо аз рӯи моҳ'}</p>
+              <div className="flex h-24 items-end gap-2" data-testid="admin-activity">
+                {d.activity.map((a) => (
+                  <div key={a.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                    <span className="text-[10px] font-bold text-white/70">{a.count || ''}</span>
+                    <div className="w-full rounded-t-md bg-gradient-to-t from-violet-600 to-fuchsia-400" style={{ height: `${Math.max(4, (a.count / max) * 100)}%` }} />
+                    <span className="text-[10px] text-white/50">{M[Number(a.month.slice(5)) - 1]}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-white/50">{ru ? 'Через Telegram' : 'Тавассути Telegram'}: {d.viaTelegram} / {d.recent6m}</p>
+            </div>
+            <div className="grid grid-cols-4 gap-2 text-center">
+              {[
+                [ru ? 'записи' : 'сабт', d.counts.transactions], [ru ? 'счета' : 'ҳисоб', d.counts.accounts], [ru ? 'долги' : 'қарз', d.counts.debts], [ru ? 'привычки' : 'одат', d.counts.habits],
+                [ru ? 'дети' : 'кӯдак', d.counts.kids], [ru ? 'мечты' : 'орзу', d.counts.wishes], [ru ? 'дела' : 'кор', d.counts.todos], [ru ? 'друзья' : 'дӯст', d.invited.length],
+              ].map(([l, v]) => (
+                <div key={String(l)} className="rounded-xl bg-white/[0.06] py-2"><p className="num text-lg font-black">{v}</p><p className="text-[10px] text-white/50">{l}</p></div>
+              ))}
+            </div>
+            {d.devices.length > 0 && (
+              <div className="rounded-2xl bg-white/[0.06] p-4 text-sm">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/50">{ru ? 'Устройства' : 'Дастгоҳҳо'}</p>
+                {d.devices.map((x, i) => <p key={i} className="flex justify-between py-0.5"><span>📱 {x.device}</span><span className="text-white/50">👁 {ago(x.lastSeenAt, ru)}</span></p>)}
+              </div>
+            )}
+            {d.telegram && (
+              <div className="flex gap-2">
+                <input className="input min-w-0 flex-1" placeholder={ru ? 'Сообщение в Telegram…' : 'Паём ба Telegram…'} value={msg} onChange={(e) => setMsg(e.target.value)} data-testid="admin-msg" />
+                <button className="seg-on grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white disabled:opacity-40" disabled={!msg.trim()} aria-label="send"
+                  onClick={() => void act(() => api.post(`/admin/users/${d.id}/message`, { text: msg }), ru ? 'Отправлено' : 'Фиристода шуд').then(() => setMsg(''))}>
+                  <MessageSquare className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2 pb-2">
+              <button className="rounded-2xl bg-amber-500/15 py-3 text-sm font-bold text-amber-300"
+                onClick={() => void act(() => api.post(`/admin/users/${d.id}/block`, { blocked: !d.blocked }), d.blocked ? (ru ? 'Разблокирован' : 'Кушода шуд') : ru ? 'Заблокирован' : 'Баста шуд')}>
+                {d.blocked ? `🔓 ${ru ? 'Разблокировать' : 'Кушодан'}` : `🚫 ${ru ? 'Заблокировать' : 'Бастан'}`}
+              </button>
+              <button className="rounded-2xl bg-rose-500/15 py-3 text-sm font-bold text-rose-300"
+                onClick={() => {
+                  if (!confirm(ru ? `Удалить «${d.name}» и все его данные навсегда?` : `«${d.name}» ва ҳамаи маълумоташро абадан нест кунам?`)) return;
+                  void act(() => api.del(`/admin/users/${d.id}`), ru ? 'Удалён' : 'Нест шуд', true);
+                }}>🗑 {ru ? 'Удалить' : 'Нест кардан'}</button>
+            </div>
+            <p className="text-center text-[11px] text-white/40">🔒 {ru ? 'Суммы и финансы пользователя не показываются' : 'Маблағ ва молияи корбар нишон дода намешавад'}</p>
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
   );
 }

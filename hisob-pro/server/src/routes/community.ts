@@ -6,7 +6,7 @@ import { asyncHandler, parse, uid } from '../lib/http.js';
 import { HttpError, badRequest, notFound } from '../lib/errors.js';
 import { config } from '../config.js';
 import { ownerId } from '../services/registration.js';
-import { adminStats, adminUsers, ensureRefCode } from '../services/community.js';
+import { adminStats, adminUserDetail, adminUsers, ensureRefCode } from '../services/community.js';
 
 export const adminRouter = Router();
 
@@ -27,6 +27,33 @@ adminRouter.get(
   asyncHandler(async (req, res) => {
     const { q } = parse(z.object({ q: z.string().max(100).optional() }), req.query);
     res.json({ users: await adminUsers(q) });
+  }),
+);
+
+adminRouter.get(
+  '/users/:id',
+  asyncHandler(async (req, res) => {
+    const d = await adminUserDetail(req.params.id);
+    if (!d) throw notFound('Корбар ёфт нашуд');
+    res.json(d);
+  }),
+);
+
+/** ✉️ Паём ба корбар тавассути бот */
+adminRouter.post(
+  '/users/:id/message',
+  asyncHandler(async (req, res) => {
+    const { text } = parse(z.object({ text: z.string().trim().min(1).max(2000) }), req.body);
+    const link = await prisma.telegramLink.findUnique({ where: { userId: req.params.id } });
+    if (!link) throw badRequest('NO_TELEGRAM', 'Ин корбар Telegram-ро пайваст накардааст');
+    const { send } = await import('../services/telegram/transport.js');
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    try {
+      await send(link.chatId, `📢 <b>HISOB PRO</b>\n\n${esc(text)}`);
+    } catch {
+      throw new HttpError(502, 'TELEGRAM_FAILED', 'Паём фиристода нашуд');
+    }
+    res.json({ ok: true });
   }),
 );
 
