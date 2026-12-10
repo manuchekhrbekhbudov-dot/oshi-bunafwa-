@@ -89,6 +89,7 @@ router.get(
       username: link?.username ?? null,
       onboarding: link ? link.step !== 'done' : false,
       notifyDaily: link?.notifyDaily ?? true,
+      notifyActivity: link?.notifyActivity ?? true,
       dailyLimit: link?.dailyLimit ? money(link.dailyLimit) : null,
       monthlyIncome: link?.monthlyIncome ? money(link.monthlyIncome) : null,
       incomeSource: link?.incomeSource ?? null,
@@ -130,6 +131,7 @@ router.patch(
     const body = parse(
       z.object({
         notifyDaily: z.boolean().optional(),
+        notifyActivity: z.boolean().optional(),
         dailyLimit: amountOrNull.optional(),
         monthlyIncome: amountOrNull.optional(),
       }),

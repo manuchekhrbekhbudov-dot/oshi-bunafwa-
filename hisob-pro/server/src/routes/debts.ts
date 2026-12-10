@@ -1,3 +1,5 @@
+import { sendActivity } from '../services/activity.js';
+import { esc, fmt } from '../services/telegram/insights.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Debt, DebtPayment, Prisma } from '@prisma/client';
@@ -150,6 +152,11 @@ router.post(
       },
       include,
     });
+    sendActivity(userId, (l) => {
+      const lent = d.direction === 'LENT';
+      const head = l === 'ru' ? (lent ? '🤝 <b>Дал в долг</b>' : '🤝 <b>Взял в долг</b>') : lent ? '🤝 <b>Қарз додам</b>' : '🤝 <b>Қарз гирифтам</b>';
+      return `${head}: ${fmt(String(d.amount), d.currency as never)}\n👤 ${esc(d.counterparty)}${d.dueDate ? `\n⏰ ${d.dueDate.toISOString().slice(0, 10)}` : ''}\n<i>${l === 'ru' ? 'с сайта' : 'аз сайт'}</i>`;
+    });
     res.status(201).json({ debt: serialize(d) });
   }),
 );
@@ -266,6 +273,10 @@ router.post(
         });
       }
       return tx.debt.findUniqueOrThrow({ where: { id: debt.id }, include });
+    });
+    sendActivity(userId, (l) => {
+      const left = debtState(updated, updated.payments).remaining;
+      return `💵 <b>${l === 'ru' ? 'Платёж по долгу' : 'Пардохти қарз'}</b>: ${fmt(b.amount, debt.currency as never)}\n👤 ${esc(debt.counterparty)}\n${l === 'ru' ? 'Осталось' : 'Боқӣ'}: <b>${fmt(String(left), debt.currency as never)}</b>\n<i>${l === 'ru' ? 'с сайта' : 'аз сайт'}</i>`;
     });
     res.status(201).json({ debt: serialize(updated) });
   }),

@@ -15,6 +15,7 @@ import {
 import { endOfDayExclusiveTz, startOfDayTz } from '../lib/dates.js';
 import { ownAccount, ownCategory } from '../services/ownership.js';
 import { serializeTx, txInclude } from '../services/serialize.js';
+import { sendActivity, txText } from '../services/activity.js';
 import { parseAmount } from '../lib/money.js';
 import { checkSpendingAlert } from '../services/telegram/bot.js';
 import { decodePhoto, savePhoto } from '../services/photos.js';
@@ -193,6 +194,7 @@ router.post(
     });
     if (raced) return res.status(200).json({ transaction: serializeTx(t), duplicate: true });
     if (t.type === 'EXPENSE') alertLater(userId);
+    sendActivity(userId, (l) => txText('new', t, l));
     res.status(201).json({ transaction: serializeTx(t) });
   }),
 );
@@ -230,6 +232,7 @@ router.patch(
       include: txInclude,
     });
     if (t.type === 'EXPENSE') alertLater(userId);
+    sendActivity(userId, (l) => txText('edit', t, l));
     res.json({ transaction: serializeTx(t) });
   }),
 );
@@ -283,7 +286,7 @@ router.delete(
   '/:id',
   asyncHandler(async (req, res) => {
     const userId = uid(req);
-    const t = await prisma.transaction.findFirst({ where: { id: req.params.id, userId } });
+    const t = await prisma.transaction.findFirst({ where: { id: req.params.id, userId }, include: txInclude });
     if (!t) throw notFound('Амалиёт ёфт нашуд');
     if (t.transferId) {
       // Интиқол ҳамеша якҷоя (ҳарду тараф) нест карда мешавад
@@ -294,6 +297,7 @@ router.delete(
       throw conflict('NOT_EDITABLE', 'Амалиётҳои қарзӣ дар саҳифаи «Қарзҳо» нест карда мешаванд');
     }
     await prisma.transaction.delete({ where: { id: t.id } });
+    sendActivity(userId, (l) => txText('del', t, l));
     res.json({ ok: true });
   }),
 );

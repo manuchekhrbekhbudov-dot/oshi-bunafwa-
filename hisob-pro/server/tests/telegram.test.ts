@@ -302,6 +302,38 @@ describe.skipIf(!hasDb)('Telegram-бот (integration)', () => {
     }
   });
 
+  it('📲 ҳар амал дар сайт → хабар дар Telegram; хомӯш карда мешавад; воридшавӣ ҳамеша', async () => {
+    process.env.ACTIVITY_FEED = 'on';
+    const n0 = messages().length;
+    const tx = (await A.post('/api/transactions').send({ type: 'EXPENSE', amount: '42', accountId: cash, categoryId: food, occurredAt: '2026-12-10T10:00', note: 'нон' }).expect(201)).body.transaction;
+    await waitFor(() => messages().slice(n0).some((m) => m.includes('Хароҷот')));
+    const m1 = messages().slice(n0).find((m) => m.includes('Хароҷот'))!;
+    expect(m1).toContain('42');
+    expect(m1).toContain('Хӯрок');
+    expect(m1).toContain('нон');
+    await A.delete(`/api/transactions/${tx.id}`).expect(200);
+    await waitFor(() => messages().slice(n0).some((m) => m.includes('Нест шуд')));
+    // бахши дигар — худкор
+    await A.post('/api/todos').send({ title: 'Ба бозор рафтан' }).expect(201);
+    await waitFor(() => messages().slice(n0).some((m) => m.includes('Корҳо')));
+    expect(messages().slice(n0).find((m) => m.includes('Корҳо'))).toContain('Ба бозор рафтан');
+    // хато → хабар нест
+    const n1 = messages().length;
+    await A.post('/api/transactions').send({ type: 'EXPENSE', amount: '-5' }).expect(400);
+    // хомӯш
+    await A.patch('/api/telegram/settings').send({ notifyActivity: false }).expect(200);
+    expect((await A.get('/api/telegram/settings')).body.notifyActivity).toBe(false);
+    await A.post('/api/transactions').send({ type: 'EXPENSE', amount: '7', accountId: cash, occurredAt: '2026-12-10T11:00' }).expect(201);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(messages().slice(n1).some((m) => m.includes('Хароҷот'))).toBe(false);
+    // воридшавӣ — ҳамеша (амният)
+    await request(app).post('/api/auth/login').send({ login: 'tg@test.tj', password: 'tgparol99' }).set('user-agent', 'Mozilla/5.0 (iPhone) Safari/604.1').expect(200);
+    await waitFor(() => messages().slice(n1).some((m) => m.includes('Воридшавӣ')));
+    expect(messages().slice(n1).find((m) => m.includes('Воридшавӣ'))).toContain('iPhone');
+    await A.patch('/api/telegram/settings').send({ notifyActivity: true }).expect(200);
+    process.env.ACTIVITY_FEED = 'off';
+  });
+
   it('/daily хомӯш мекунад; /stop ҷудо мекунад', async () => {
     await text('/daily');
     expect(lastMsg()).toContain('хомӯш');

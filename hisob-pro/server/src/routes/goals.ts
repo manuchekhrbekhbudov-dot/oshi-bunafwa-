@@ -1,3 +1,5 @@
+import { sendActivity } from '../services/activity.js';
+import { esc, fmt } from '../services/telegram/insights.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
@@ -104,7 +106,14 @@ router.post(
     const d = parseAmount(raw.replace(/^-/, ''));
     if (!d) throw badRequest('VALIDATION_ERROR', 'Маблағи нодуруст', { fields: { amount: 'Маблағи нодуруст' } });
     await contributeToGoal(userId, req.params.id, `${neg ? '-' : ''}${d.toFixed(2)}`, note);
-    res.status(201).json({ goal: serialize((await load(userId, req.params.id))!) });
+    const g = (await load(userId, req.params.id))!;
+    const sg = serialize(g);
+    sendActivity(userId, (l) => {
+      const ru = l === 'ru';
+      const head = neg ? (ru ? '🎯 <b>Снято с цели</b>' : '🎯 <b>Аз мақсад гирифтам</b>') : ru ? '🎯 <b>В копилку</b>' : '🎯 <b>Ба мақсад гузоштам</b>';
+      return `${head}: ${fmt(d.toFixed(2), sg.currency as never)}\n«${esc(sg.title)}» — ${fmt(String(sg.saved), sg.currency as never)} / ${fmt(String(sg.target), sg.currency as never)}\n<i>${ru ? 'с сайта' : 'аз сайт'}</i>`;
+    });
+    res.status(201).json({ goal: sg });
   }),
 );
 

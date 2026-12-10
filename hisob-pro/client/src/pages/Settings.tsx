@@ -355,13 +355,14 @@ interface TgSettings {
   username: string | null;
   onboarding: boolean;
   notifyDaily: boolean;
+  notifyActivity?: boolean;
   dailyLimit: string | null;
   monthlyIncome: string | null;
   effectiveLimit: { value: string; basis: 'manual' | 'income' | 'average' } | null;
 }
 
 function TelegramCard() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({
@@ -440,6 +441,13 @@ function TelegramCard() {
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
               <span className="flex items-center gap-2 text-sm font-medium"><BellRing className="h-4 w-4 text-brand-500" />{t('tgDaily')}</span>
               <input type="checkbox" className="h-5 w-5 accent-violet-600" checked={d.notifyDaily} onChange={(e) => save({ notifyDaily: e.target.checked })} />
+            </label>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 dark:border-white/10">
+              <span className="text-sm font-medium">
+                📲 {lang === 'ru' ? 'Сообщать в Telegram о каждом действии на сайте' : 'Ҳар амал дар сайт → хабар дар Telegram'}
+                <span className="block text-xs font-normal text-slate-500">{lang === 'ru' ? 'Расходы, доходы, долги, цели, лекарства, дела… Входы и смена пароля — всегда.' : 'Хароҷот, даромад, қарз, мақсад, доруҳо, корҳо… Воридшавӣ ва иваз кардани парол — ҳамеша.'}</span>
+              </span>
+              <input type="checkbox" className="h-5 w-5 shrink-0 accent-violet-600" checked={d.notifyActivity ?? true} onChange={(e) => save({ notifyActivity: e.target.checked })} data-testid="tg-activity" />
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t('tgDailyLimit')} hint={t('tgDailyLimitHint')}>

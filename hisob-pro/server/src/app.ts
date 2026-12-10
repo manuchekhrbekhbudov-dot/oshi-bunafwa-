@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { activityFeed } from './services/activity.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -76,6 +77,7 @@ export function createApp() {
 
   const api = express.Router();
   api.use(csrfGuard(allowedOrigins));
+  api.use(activityFeed); // 📲 амалҳо дар сайт → хабар дар Telegram
   api.use('/auth', authRoutes);
   // Ҳамаи роҳҳои зерин танҳо барои истифодабарандаи воридшуда
   api.use('/accounts', requireAuth, accountRoutes);

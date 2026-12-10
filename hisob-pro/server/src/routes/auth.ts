@@ -21,6 +21,7 @@ import { createUserDefaults } from '../services/defaults.js';
 import { announceNewUser, referrerByCode } from '../services/community.js';
 import { codeHash, issueResetCode, RESET_CODE_MAX_ATTEMPTS, RESET_CODE_TTL_MIN } from '../services/passwordReset.js';
 import { sendMail } from '../services/mail.js';
+import { loginAlert, sendActivity } from '../services/activity.js';
 import { currencySchema } from '../lib/validators.js';
 import {
   createPendingRegistration,
@@ -209,6 +210,7 @@ router.post(
     }
     const s = await createSession(user.id, { userAgent: req.get('user-agent'), ip: req.ip });
     setSessionCookie(res, s.token, s.expiresAt);
+    loginAlert(user.id, req.get('user-agent'));
     const { passwordHash: _ph, telegramUserId: _tg, updatedAt: _u, ...rest } = user;
     void _ph;
     void _tg;
@@ -493,6 +495,7 @@ router.post(
       // Ҳамаи сессияҳои дигар бекор мешаванд
       prisma.session.deleteMany({ where: { userId: user.id, NOT: { id: req.sessionId } } }),
     ]);
+    sendActivity(user.id, (l) => (l === 'ru' ? '🔑 <b>Пароль Ganj изменён.</b> Остальные устройства вышли из аккаунта.' : '🔑 <b>Пароли Ganj иваз шуд.</b> Дастгоҳҳои дигар аз ҳисоб баромаданд.'), { security: true });
     res.json({ ok: true });
   }),
 );

@@ -1,3 +1,5 @@
+import { sendActivity } from '../services/activity.js';
+import { esc, fmt } from '../services/telegram/insights.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
@@ -101,6 +103,9 @@ router.post(
       },
       include,
     });
+    sendActivity(userId, (l) =>
+      `🔁 <b>${l === 'ru' ? 'Перевод' : 'Интиқол'}</b>: ${fmt(String(t.amountFrom), t.fromAccount.currency as never)}\n${esc(t.fromAccount.name)} → ${esc(t.toAccount.name)}\n<i>${l === 'ru' ? 'с сайта' : 'аз сайт'}</i>`,
+    );
     res.status(201).json({ transfer: serialize(t) });
   }),
 );
