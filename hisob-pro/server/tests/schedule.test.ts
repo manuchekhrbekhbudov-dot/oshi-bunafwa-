@@ -223,7 +223,7 @@ describe.skipIf(!hasDb)('ҷадвали Telegram: ёдраскунӣ, ҳафта
 
   it('runScheduledJobs ва /tick', async () => {
     const r = await bot.runScheduledJobs(at('2026-11-24T12:00:00'));
-    expect(Object.keys(r).sort()).toEqual(['achievements', 'backups', 'body', 'cars', 'daily', 'emptyDay', 'events', 'family', 'food', 'habits', 'health', 'healthWeekly', 'kids', 'medicines', 'monthly', 'recurring', 'reminders', 'routines', 'todos', 'weekly']);
+    expect(Object.keys(r).sort()).toEqual(['achievements', 'backups', 'body', 'cars', 'daily', 'emptyDay', 'events', 'family', 'food', 'habits', 'health', 'healthWeekly', 'kids', 'medicines', 'monthly', 'purge', 'recurring', 'reminders', 'routines', 'todos', 'weekly']);
     const { resetTickThrottle } = await import('../src/routes/telegram.js');
     resetTickThrottle();
     const [r1, r2] = await Promise.all([request(app).post('/api/telegram/tick').expect(200), request(app).post('/api/telegram/tick').expect(200)]);

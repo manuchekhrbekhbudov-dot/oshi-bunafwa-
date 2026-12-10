@@ -124,6 +124,8 @@ model User {
   vehicles          Vehicle[]
   todos             Todo[]
   notices       Notice[]
+  deletedAt     DateTime? // 🗑 нест шуд (30 рӯз барқароршаванда)
+  deletedChatId String?   // Telegram-и пешина — барои барқарор
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)

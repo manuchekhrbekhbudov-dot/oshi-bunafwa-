@@ -102,7 +102,8 @@ const receive = asyncHandler(async (req, res) => {
     }),
     src,
   );
-  const user = await prisma.user.findUnique({ where: { stepsKeyHash: hashToken(`steps:${key}`) }, select: { id: true, language: true } });
+  const found = await prisma.user.findUnique({ where: { stepsKeyHash: hashToken(`steps:${key}`) }, select: { id: true, language: true, deletedAt: true } });
+  const user = found?.deletedAt ? null : found;
   if (!user) return res.status(401).type('text/plain').send('Калид нодуруст / Invalid key');
   const { value, done } = await recordSteps(user.id, user.language, steps);
   res.type('text/plain').send(`OK: ${value} қадам${done.length ? ` ✅ ${done.join(', ')}` : ''}`);

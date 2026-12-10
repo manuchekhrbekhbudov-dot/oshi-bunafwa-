@@ -6,7 +6,8 @@ import { asyncHandler, parse, uid } from '../lib/http.js';
 import { HttpError, badRequest, notFound } from '../lib/errors.js';
 import { config } from '../config.js';
 import { ownerId } from '../services/registration.js';
-import { adminStats, adminUserDetail, adminUsers, ensureRefCode } from '../services/community.js';
+import { adminDeleted, adminStats, adminUserDetail, adminUsers, ensureRefCode } from '../services/community.js';
+import { restoreUser, softDeleteUser } from '../services/accountDelete.js';
 
 export const adminRouter = Router();
 
@@ -27,6 +28,32 @@ adminRouter.get(
   asyncHandler(async (req, res) => {
     const { q } = parse(z.object({ q: z.string().max(100).optional() }), req.query);
     res.json({ users: await adminUsers(q) });
+  }),
+);
+
+adminRouter.get('/deleted', asyncHandler(async (_req, res) => res.json({ users: await adminDeleted() })));
+
+/** ♻️ Барқарор кардани ҳисоби нестшуда */
+adminRouter.post(
+  '/users/:id/restore',
+  asyncHandler(async (req, res) => {
+    const r = await restoreUser(req.params.id);
+    if (!r.restored) throw notFound('Ҳисоби нестшуда ёфт нашуд');
+    if (r.chatId) {
+      const { send, telegramEnabled } = await import('../services/telegram/transport.js');
+      if (telegramEnabled()) await send(r.chatId, '♻️ Ҳисоби шумо дар HISOB PRO барқарор шуд — ҳамаи маълумот бо шумост!').catch(() => undefined);
+    }
+    res.json({ ok: true, telegram: r.telegram });
+  }),
+);
+
+/** ❌ Абадан (бе интизории 30 рӯз) */
+adminRouter.delete(
+  '/users/:id/forever',
+  asyncHandler(async (req, res) => {
+    const r = await prisma.user.deleteMany({ where: { id: req.params.id, deletedAt: { not: null } } });
+    if (!r.count) throw notFound('Ҳисоби нестшуда ёфт нашуд');
+    res.json({ ok: true });
   }),
 );
 
@@ -100,8 +127,9 @@ adminRouter.delete(
   '/users/:id',
   asyncHandler(async (req, res) => {
     if (req.params.id === uid(req)) throw badRequest('SELF', 'Худатонро нест карда наметавонед');
-    const r = await prisma.user.deleteMany({ where: { id: req.params.id } });
-    if (!r.count) throw notFound('Корбар ёфт нашуд');
+    const u = await prisma.user.findFirst({ where: { id: req.params.id, deletedAt: null }, select: { id: true } });
+    if (!u) throw notFound('Корбар ёфт нашуд');
+    await softDeleteUser(u.id); // 30 рӯз барқароршаванда
     res.json({ ok: true });
   }),
 );

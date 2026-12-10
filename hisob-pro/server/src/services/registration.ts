@@ -37,7 +37,7 @@ export function setSetting(key: string, value: string) {
 
 /** Соҳиби платформа — аввалин корбар */
 export async function ownerId(): Promise<string | null> {
-  const u = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } });
+  const u = await prisma.user.findFirst({ where: { deletedAt: null }, orderBy: { createdAt: 'asc' }, select: { id: true } });
   return u?.id ?? null;
 }
 
@@ -60,7 +60,7 @@ export async function registrationPolicy(): Promise<RegistrationPolicy> {
   const mode = registrationMode();
   if (mode === 'closed') return { email: false, telegram: false };
   if (mode === 'open') return { email: true, telegram: telegramEnabled() };
-  if ((await prisma.user.count()) === 0) return { email: true, telegram: false };
+  if ((await prisma.user.count({ where: { deletedAt: null } })) === 0) return { email: true, telegram: false };
   const setting = ((await getSetting('registration')) ?? 'telegram') as OwnerRegistration;
   return { email: false, telegram: setting === 'telegram' && telegramEnabled() };
 }
@@ -93,7 +93,7 @@ export async function attachPendingToChat(code: string, chatId: string, telegram
   const p = await prisma.pendingRegistration.findUnique({ where: { codeHash: hashToken(code) } });
   if (!p || p.expiresAt < new Date() || p.completedUserId || p.error) return { status: 'expired' as const };
   const already =
-    (await prisma.user.findUnique({ where: { telegramUserId }, select: { id: true } })) ||
+    (await prisma.user.findFirst({ where: { telegramUserId, deletedAt: null }, select: { id: true } })) ||
     (await prisma.telegramLink.findUnique({ where: { chatId }, select: { id: true } }));
   if (already) {
     await prisma.pendingRegistration.update({ where: { id: p.id }, data: { error: 'TELEGRAM_TAKEN' } });
@@ -131,6 +131,9 @@ export async function completeRegistrationFromContact(
   };
   if (!phone) return fail('bad_phone');
   if (!(await registrationPolicy()).telegram) return fail('closed');
+  // Ҳисоби нестшудаи ҳамин кас (телефон/Telegram/email) — тоза, то аз нав сабти ном кунад
+  const { freeIdentity } = await import('./accountDelete.js');
+  await freeIdentity({ phone, telegramUserId: fromId, email: p.email });
   if (await prisma.user.findUnique({ where: { phone }, select: { id: true } })) return fail('phone_taken');
   if (await prisma.user.findUnique({ where: { telegramUserId: fromId }, select: { id: true } })) return fail('telegram_taken');
   if (p.email && (await prisma.user.findUnique({ where: { email: p.email }, select: { id: true } }))) return fail('email_taken');

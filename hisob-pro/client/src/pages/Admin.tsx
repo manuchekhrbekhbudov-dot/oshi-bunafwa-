@@ -9,7 +9,8 @@ import { useI18n } from '../i18n';
 import { Card, PageHeader } from '../components/ui/misc';
 import { useToast } from '../components/ui/Toast';
 
-interface Stats { total: number; newWeek: number; active7d: number; blocked: number; transactions: number }
+interface Stats { total: number; newWeek: number; active7d: number; blocked: number; transactions: number; deleted?: number }
+interface Del { id: string; name: string; phone: string | null; email: string | null; createdAt: string; deletedAt: string; transactions: number; daysLeft: number }
 interface U { id: string; name: string; phone: string | null; email: string | null; createdAt: string; blocked: boolean; transactions: number; lastSeenAt: string | null; telegram: boolean; botBlocked?: boolean; referred: boolean }
 
 const ago = (iso: string | null, ru: boolean) => {
@@ -29,12 +30,14 @@ export default function AdminPage() {
   const [open, setOpen] = useState<string | null>(null);
   const stats = useQuery({ queryKey: ['admin-stats'], queryFn: () => api.get<Stats>('/admin/stats') });
   const users = useQuery({ queryKey: ['admin-users', q], queryFn: () => api.get<{ users: U[] }>('/admin/users', { q }) });
+  const deleted = useQuery({ queryKey: ['admin-deleted'], queryFn: () => api.get<{ users: Del[] }>('/admin/deleted') });
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     try {
       await fn();
       toast(ok);
       void qc.invalidateQueries({ queryKey: ['admin-users'] });
       void qc.invalidateQueries({ queryKey: ['admin-stats'] });
+      void qc.invalidateQueries({ queryKey: ['admin-deleted'] });
     } catch (e) {
       toast(e instanceof ApiError ? e.message : String(e), 'error');
     }
@@ -85,7 +88,7 @@ export default function AdminPage() {
               </button>
               <button className="btn-glass grid h-9 w-9 place-items-center rounded-lg" title="delete"
                 onClick={() => {
-                  if (!confirm(ru ? `Удалить «${u.name}» и все его данные навсегда?` : `«${u.name}» ва ҳамаи маълумоташро абадан нест кунам?`)) return;
+                  if (!confirm(ru ? `Удалить «${u.name}»? 30 дней можно будет восстановить.` : `«${u.name}»-ро нест кунам? 30 рӯз барқарор кардан мумкин.`)) return;
                   void act(() => api.del(`/admin/users/${u.id}`), ru ? 'Удалён' : 'Нест шуд');
                 }}>
                 <Trash2 className="h-4 w-4 text-rose-500" />
@@ -94,6 +97,26 @@ export default function AdminPage() {
           </Card>
         ))}
       </div>
+      {(deleted.data?.users.length ?? 0) > 0 && (
+        <div className="space-y-2" data-testid="admin-deleted">
+          <p className="px-1 pt-2 text-sm font-black">🗑 {ru ? 'Удалённые — можно восстановить' : 'Нестшудаҳо — барқароршаванда'} ({deleted.data!.users.length})</p>
+          {deleted.data!.users.map((u) => (
+            <Card key={u.id} className="flex flex-wrap items-center gap-3 border border-rose-500/20 p-4">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-500/20 font-black text-slate-400">{u.name.slice(0, 1).toUpperCase()}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold text-slate-400 line-through decoration-rose-500/60">{u.name}</p>
+                <p className="truncate text-xs text-slate-500">{u.phone ?? u.email ?? '—'} · {u.transactions} {ru ? 'зап.' : 'сабт'} · ⏳ {u.daysLeft} {ru ? 'дн. до полного удаления' : 'рӯз то нест шудани абадӣ'}</p>
+              </div>
+              <div className="flex gap-1.5">
+                <button className="rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-500" data-testid="admin-restore"
+                  onClick={() => void act(() => api.post(`/admin/users/${u.id}/restore`, {}), ru ? '♻️ Восстановлен' : '♻️ Барқарор шуд')}>♻️ {ru ? 'Восстановить' : 'Барқарор'}</button>
+                <button className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs font-bold text-rose-500"
+                  onClick={() => { if (confirm(ru ? `Удалить «${u.name}» навсегда? Восстановить будет нельзя.` : `«${u.name}»-ро абадан нест кунам? Дигар барқарор намешавад.`)) void act(() => api.del(`/admin/users/${u.id}/forever`), ru ? 'Удалён навсегда' : 'Абадан нест шуд'); }}>❌</button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
       {open && <UserSheet id={open} onClose={() => setOpen(null)} onChanged={() => { void qc.invalidateQueries({ queryKey: ['admin-users'] }); void qc.invalidateQueries({ queryKey: ['admin-stats'] }); }} />}
       <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400"><ShieldCheck className="h-3.5 w-3.5" />{ru ? 'Финансовые данные пользователей здесь не показываются' : 'Маълумоти молиявии корбарон дар ин ҷо нишон дода намешавад'}</p>
     </div>
@@ -142,6 +165,7 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
       toast(ok);
       onChanged();
       void qc.invalidateQueries({ queryKey: ['admin-user', id] });
+      void qc.invalidateQueries({ queryKey: ['admin-deleted'] });
       if (closeAfter) onClose();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : String(e), 'error');
@@ -242,7 +266,7 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
               </button>
               <button className="rounded-2xl bg-rose-500/15 py-3 text-sm font-bold text-rose-300"
                 onClick={() => {
-                  if (!confirm(ru ? `Удалить «${d.name}» и все его данные навсегда?` : `«${d.name}» ва ҳамаи маълумоташро абадан нест кунам?`)) return;
+                  if (!confirm(ru ? `Удалить «${d.name}»? 30 дней можно будет восстановить.` : `«${d.name}»-ро нест кунам? 30 рӯз барқарор кардан мумкин.`)) return;
                   void act(() => api.del(`/admin/users/${d.id}`), ru ? 'Удалён' : 'Нест шуд', true);
                 }}>🗑 {ru ? 'Удалить' : 'Нест кардан'}</button>
             </div>

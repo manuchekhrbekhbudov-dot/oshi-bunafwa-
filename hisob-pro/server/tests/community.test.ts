@@ -77,7 +77,24 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     await O.post(`/api/admin/users/${me}/block`).send({ blocked: true }).expect(400);
     await O.delete(`/api/admin/users/${me}`).expect(400);
     await O.delete(`/api/admin/users/${uId}`).expect(200);
+    // ♻️ нестшуда → дар рӯйхати «нестшудаҳо», барқарор → боз ворид мешавад
+    expect((await O.get('/api/admin/users')).body.users.map((x: { id: string }) => x.id)).not.toContain(uId);
+    const del = (await O.get('/api/admin/deleted').expect(200)).body.users;
+    expect(del[0]).toMatchObject({ id: uId, daysLeft: 30 });
+    await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(401);
+    const T = request.agent(app);
+    await T.post('/api/auth/login').send({ login: 'third@test.tj', password: 'parol1234' }).expect(200);
+    await T.post(`/api/admin/users/${uId}/restore`).expect(403);
+    await O.post(`/api/admin/users/${uId}/restore`).expect(200);
+    await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(200);
+    expect((await O.get('/api/admin/deleted')).body.users).toHaveLength(0);
+    // абадан: танҳо аз нестшудаҳо
+    await O.delete(`/api/admin/users/${uId}/forever`).expect(404);
+    await O.delete(`/api/admin/users/${uId}`).expect(200);
+    await O.delete(`/api/admin/users/${uId}/forever`).expect(200);
     expect(await prisma.user.findUnique({ where: { id: uId } })).toBeNull();
+    // email-и озодшуда — аз нав сабти ном мумкин
+    await request(app).post('/api/auth/register').send({ name: 'Нав', email: 'third@test.tj', password: 'parol1234' }).expect(409);
   });
 });
 

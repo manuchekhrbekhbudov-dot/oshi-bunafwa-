@@ -53,19 +53,20 @@ export async function announceNewUser(userId: string) {
 export async function adminStats() {
   const now = Date.now();
   const [total, week, active, blocked, tx] = await Promise.all([
-    prisma.user.count(),
-    prisma.user.count({ where: { createdAt: { gte: new Date(now - 7 * 86_400_000) } } }),
+    prisma.user.count({ where: { deletedAt: null } }),
+    prisma.user.count({ where: { deletedAt: null, createdAt: { gte: new Date(now - 7 * 86_400_000) } } }),
     prisma.session.groupBy({ by: ['userId'], where: { lastSeenAt: { gte: new Date(now - 7 * 86_400_000) } } }).then((r) => r.length),
-    prisma.user.count({ where: { blockedAt: { not: null } } }),
+    prisma.user.count({ where: { blockedAt: { not: null }, deletedAt: null } }),
     prisma.transaction.count(),
   ]);
-  return { total, newWeek: week, active7d: active, blocked, transactions: tx };
+  const deleted = await prisma.user.count({ where: { deletedAt: { not: null } } });
+  return { total, newWeek: week, active7d: active, blocked, transactions: tx, deleted };
 }
 
 export async function adminUsers(q: string | undefined, take = 100) {
   const where = q?.trim()
-    ? { OR: [{ name: { contains: q.trim(), mode: 'insensitive' as const } }, { phone: { contains: q.trim() } }, { email: { contains: q.trim(), mode: 'insensitive' as const } }] }
-    : {};
+    ? { deletedAt: null, OR: [{ name: { contains: q.trim(), mode: 'insensitive' as const } }, { phone: { contains: q.trim() } }, { email: { contains: q.trim(), mode: 'insensitive' as const } }] }
+    : { deletedAt: null };
   const users = await prisma.user.findMany({
     where,
     orderBy: { createdAt: 'desc' },
@@ -140,4 +141,14 @@ export async function adminUserDetail(id: string) {
     viaTelegram, recent6m: tx.length,
     devices: sessions.map((s) => ({ device: device(s.userAgent), lastSeenAt: s.lastSeenAt, createdAt: s.createdAt })),
   };
+}
+
+/** 🗑 Ҳисобҳои нестшуда (барқароршаванда) */
+export async function adminDeleted() {
+  const { RESTORE_DAYS } = await import('./accountDelete.js');
+  const list = await prisma.user.findMany({ where: { deletedAt: { not: null } }, orderBy: { deletedAt: 'desc' }, select: { id: true, name: true, phone: true, email: true, deletedAt: true, createdAt: true, _count: { select: { transactions: true } } } });
+  return list.map((u) => ({
+    id: u.id, name: u.name, phone: u.phone, email: u.email, createdAt: u.createdAt, deletedAt: u.deletedAt, transactions: u._count.transactions,
+    daysLeft: Math.max(0, RESTORE_DAYS - Math.floor((Date.now() - u.deletedAt!.getTime()) / 86_400_000)),
+  }));
 }

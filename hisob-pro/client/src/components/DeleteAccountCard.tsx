@@ -42,7 +42,7 @@ export function DeleteAccountCard() {
 
   return (
     <Card className="border border-rose-500/25">
-      <CardHeader icon={<Trash2 className="h-4 w-4" />} title={ru ? 'Удалить аккаунт' : 'Нест кардани ҳисоб'} subtitle={ru ? 'Навсегда удаляет аккаунт и все ваши данные' : 'Ҳисоб ва ҳамаи маълумоти шуморо абадан нест мекунад'} />
+      <CardHeader icon={<Trash2 className="h-4 w-4" />} title={ru ? 'Удалить аккаунт' : 'Нест кардани ҳисоб'} subtitle={ru ? 'Аккаунт закрывается; через 30 дней данные удаляются навсегда' : 'Ҳисоб пӯшида мешавад; пас аз 30 рӯз маълумот абадан нест мешавад'} />
       <div className="flex flex-wrap gap-2 p-5 pt-3">
         <a href="/api/auth/me/export" className="btn-glass inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold" data-testid="export-all">
           <Download className="h-4 w-4" /> {ru ? 'Скачать мои данные (Excel)' : 'Маълумотамро гирам (Excel)'}
@@ -62,7 +62,7 @@ export function DeleteAccountCard() {
                 <li>• {ru ? 'Цели, привычки, лекарства, дети, машина' : 'Ҳадафҳо, одатҳо, доруҳо, кӯдакон, мошин'}</li>
                 <li>• {ru ? 'Связь с Telegram-ботом' : 'Пайвасти боти Telegram'}</li>
               </ul>
-              <p className="mt-2 text-sm font-bold text-rose-300">{ru ? 'Вернуть будет невозможно.' : 'Баргардонидан ғайриимкон аст.'}</p>
+              <p className="mt-2 text-sm font-bold text-rose-300">{ru ? 'Аккаунт сразу закроется. 30 дней его может восстановить администратор, потом всё удалится навсегда.' : 'Ҳисоб фавран пӯшида мешавад. 30 рӯз админ метавонад онро барқарор кунад, баъд ҳама абадан нест мешавад.'}</p>
               {user?.isOwner && <p className="mt-2 rounded-xl bg-amber-500/15 p-2 text-xs text-amber-200">👑 {ru ? 'Вы владелец платформы — права админа перейдут к следующему пользователю.' : 'Шумо соҳиби платформа ҳастед — ҳуқуқи админ ба корбари навбатӣ мегузарад.'}</p>}
               <input type="password" autoComplete="current-password" className="input mt-4 w-full" placeholder={ru ? 'Ваш пароль' : 'Пароли шумо'} value={password} onChange={(e) => setPassword(e.target.value)} data-testid="delete-password" />
               <label className="mt-3 block text-xs text-white/60">{ru ? <>Для подтверждения введите <b className="text-white">{word}</b></> : <>Барои тасдиқ <b className="text-white">{word}</b> нависед</>}</label>

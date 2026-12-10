@@ -113,6 +113,7 @@ router.post(
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(724001)`;
         if ((await tx.user.count()) > 0) throw telegramRequired();
       }
+      await tx.user.deleteMany({ where: { email: body.email, deletedAt: { not: null } } });
       const exists = await tx.user.findUnique({ where: { email: body.email } });
       if (exists) throw conflict('EMAIL_TAKEN', 'Ин email аллакай сабт шудааст');
       const u = await tx.user.create({
@@ -192,9 +193,11 @@ router.post(
         .refine((b) => !!(b.login || b.email), { message: 'Email ё рақамро ворид кунед', path: ['login'] }),
       req.body,
     );
-    const user = await findUserByLogin((body.login || body.email)!);
+    const found = await findUserByLogin((body.login || body.email)!);
+    const user = found?.deletedAt ? null : found;
     const ok = await verifyPassword(body.password, user?.passwordHash ?? (await getDummyHash()));
     if (!user || !ok) throw unauthorized('Рақам/email ё парол нодуруст аст');
+    if (user.deletedAt) throw unauthorized('Рақам/email ё парол нодуруст аст');
     if (user.blockedAt) throw unauthorized('Ҳисоби шумо баста шудааст');
     if (needsRehash(user.passwordHash)) {
       await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(body.password) } }).catch(() => undefined);
@@ -317,7 +320,7 @@ router.post(
     const v = verifyInitData(initData, telegramToken());
     if (!v) throw unauthorized('Маълумоти Telegram нодуруст ё кӯҳна аст');
     const link = await prisma.telegramLink.findUnique({ where: { chatId: v.telegramId }, select: { userId: true } });
-    const userId = link?.userId ?? (await prisma.user.findUnique({ where: { telegramUserId: v.telegramId }, select: { id: true } }))?.id;
+    const userId = link?.userId ?? (await prisma.user.findFirst({ where: { telegramUserId: v.telegramId, deletedAt: null }, select: { id: true } }))?.id;
     if (!userId) throw new HttpError(404, 'NOT_LINKED', 'Аввал ботро ба ҳисоби HISOB PRO пайваст кунед');
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: publicUser });
     const s = await createSession(user.id, { userAgent: req.get('user-agent'), ip: req.ip });
@@ -414,8 +417,9 @@ router.delete(
       if (telegramEnabled())
         await send(link.chatId, user.language === 'ru' ? '🗑 Ваш аккаунт HISOB PRO удалён вместе со всеми данными. Будем рады видеть вас снова!' : '🗑 Ҳисоби шумо дар HISOB PRO бо ҳамаи маълумот нест шуд. Боз хуш омадед!').catch(() => undefined);
     }
-    // CASCADE: ҳисобҳо, амалиётҳо, суратҳо, сессияҳо, Telegram ва ҳама чиз
-    await prisma.user.delete({ where: { id: user.id } });
+    // «Нарм»: 30 рӯз соҳиби платформа метавонад барқарор кунад, баъд абадан нест мешавад
+    const { softDeleteUser } = await import('../services/accountDelete.js');
+    await softDeleteUser(user.id);
     clearSessionCookie(res);
     res.json({ ok: true });
   }),

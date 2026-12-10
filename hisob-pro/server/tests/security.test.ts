@@ -269,11 +269,17 @@ describe.skipIf(!hasDb)('🔐 амният: ҷудоии маълумоти ко
     await C.delete('/api/auth/me').send({ password: 'galat1234', confirm: 'НЕСТ' }).expect(400);
     expect(await prisma.user.findUnique({ where: { id: u.id } })).toBeTruthy();
     await C.delete('/api/auth/me').send({ password: 'parol1234', confirm: 'нест' }).expect(200);
+    // «нарм»: пӯшида, вале 30 рӯз барқароршаванда
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).deletedAt).toBeTruthy();
+    await C.get('/api/accounts').expect(401);
+    await request(app).post('/api/auth/login').send({ login: 'leave@test.tj', password: 'parol1234' }).expect(401);
+    // пас аз 30 рӯз — абадан, бо ҳамаи маълумот (ҳамаи робитаҳо)
+    const { purgeDeleted } = await import('../src/services/accountDelete.js');
+    expect((await purgeDeleted(new Date())).purged).toBe(0);
+    expect((await purgeDeleted(new Date(Date.now() + 31 * 86_400_000))).purged).toBeGreaterThanOrEqual(1);
     expect(await prisma.user.findUnique({ where: { id: u.id } })).toBeNull();
     expect(await prisma.transaction.count({ where: { userId: u.id } })).toBe(0);
     expect(await prisma.account.count({ where: { userId: u.id } })).toBe(0);
-    await C.get('/api/accounts').expect(401);
-    await request(app).post('/api/auth/login').send({ login: 'leave@test.tj', password: 'parol1234' }).expect(401);
     // корбари дигар осеб надид
     expect((await A.get('/api/accounts').expect(200)).body.accounts.length).toBeGreaterThan(0);
   });

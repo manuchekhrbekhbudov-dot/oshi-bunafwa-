@@ -1054,6 +1054,7 @@ export async function runScheduledJobs(now = new Date()) {
     family: await safe('family', () => sendFamilyBoards(now)),
     todos: await safe('todos', () => sendTodoReminders(now)),
     cars: await safe('cars', () => sendCarReminders(now)),
+    purge: await safe('purge', async () => { const { purgeDeleted } = await import('../accountDelete.js'); return { sent: 0, ...(await purgeDeleted(now)) }; }),
     habits: await safe('habits', () => sendHabitReminders(now)),
     healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
     achievements: await safe('achievements', () => sendAchievementChecks(now)),
@@ -2113,6 +2114,7 @@ async function joinFamily(chatId: string, code: string) {
 }
 
 async function familyMessage(chatId: string, fam: { id: string; ownerId: string; name: string }, text: string) {
+  if ((await prisma.user.findUnique({ where: { id: fam.ownerId }, select: { deletedAt: true } }))?.deletedAt) return send(chatId, '⛔ Ин ҳисоби оилавӣ дигар фаъол нест.');
   const lang = await userLang(fam.ownerId);
   if (/^\/(oila|family)\b/i.test(text.trim())) return send(chatId, familyBoardText(await familyBoard(fam.ownerId, 'this'), lang, 'now'));
   const entry = parseQuickEntry(text);
@@ -2176,7 +2178,7 @@ function kidGoalText(k: { icon: string; name: string; goalTitle: string | null; 
 
 /** Ҳар ҳафта: пули ҷайбӣ худкор → баланси кӯдак + хароҷоти волидайн + хабар дар Telegram */
 export async function sendKidAllowances(now = new Date()) {
-  const kids = await prisma.kid.findMany({ where: { allowance: { gt: 0 } } });
+  const kids = await prisma.kid.findMany({ where: { allowance: { gt: 0 }, owner: { deletedAt: null } } });
   let sent = 0;
   for (const k of kids) {
     const day = allowanceDue(k, now);
