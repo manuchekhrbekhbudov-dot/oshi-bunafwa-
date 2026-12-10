@@ -10,7 +10,7 @@ import { Card, PageHeader } from '../components/ui/misc';
 import { useToast } from '../components/ui/Toast';
 
 interface Stats { total: number; newWeek: number; active7d: number; blocked: number; transactions: number }
-interface U { id: string; name: string; phone: string | null; email: string | null; createdAt: string; blocked: boolean; transactions: number; lastSeenAt: string | null; telegram: boolean; referred: boolean }
+interface U { id: string; name: string; phone: string | null; email: string | null; createdAt: string; blocked: boolean; transactions: number; lastSeenAt: string | null; telegram: boolean; botBlocked?: boolean; referred: boolean }
 
 const ago = (iso: string | null, ru: boolean) => {
   if (!iso) return '—';
@@ -72,7 +72,7 @@ export default function AdminPage() {
             <span className="gem gem-violet grid h-11 w-11 shrink-0 place-items-center rounded-xl font-black">{u.name.slice(0, 1).toUpperCase()}</span>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 truncate font-bold">
-                {u.name} {u.telegram && <Send className="h-3.5 w-3.5 text-sky-500" />} {u.referred && <span title="ref">🎁</span>} {u.blocked && <span className="rounded bg-rose-500/15 px-1.5 text-[10px] font-bold text-rose-500">{ru ? 'заблок.' : 'баста'}</span>}
+                {u.name} {u.telegram && (u.botBlocked ? <span title="bot blocked" className="text-xs">🚫</span> : <Send className="h-3.5 w-3.5 text-sky-500" />)} {u.referred && <span title="ref">🎁</span>} {u.blocked && <span className="rounded bg-rose-500/15 px-1.5 text-[10px] font-bold text-rose-500">{ru ? 'заблок.' : 'баста'}</span>}
               </p>
               <p className="truncate text-xs text-slate-500">{u.phone ?? u.email ?? '—'} · {ru ? 'с' : 'аз'} {new Date(u.createdAt).toLocaleDateString('ru-RU')} · {u.transactions} {ru ? 'зап.' : 'сабт'} · 👁 {ago(u.lastSeenAt, ru)}</p>
             </div>
@@ -102,7 +102,7 @@ export default function AdminPage() {
 
 interface Detail {
   id: string; name: string; phone: string | null; email: string | null; language: string; baseCurrency: string; createdAt: string; blocked: boolean;
-  telegram: { username: string | null; linkedAt: string } | null; referrer: string | null; invited: { name: string; createdAt: string }[]; achievements: number;
+  telegram: { username: string | null; linkedAt: string; blocked?: boolean } | null; referrer: string | null; invited: { name: string; createdAt: string }[]; achievements: number;
   counts: { transactions: number; accounts: number; debts: number; habits: number; kids: number; wishes: number; todos: number };
   activity: { month: string; count: number }[]; viaTelegram: number; recent6m: number;
   devices: { device: string; lastSeenAt: string; createdAt: string }[];
@@ -150,7 +150,7 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
               {[
                 ['📞', d.phone ?? '—'],
                 ['✉️', d.email ?? '—'],
-                ['✈️', d.telegram ? (d.telegram.username ? `@${d.telegram.username}` : ru ? 'подключён' : 'пайваст') : '—'],
+                ['✈️', d.telegram ? `${d.telegram.username ? `@${d.telegram.username}` : ru ? 'подключён' : 'пайваст'}${d.telegram.blocked ? ' · 🚫' : ''}` : '—'],
                 ['🌐', `${d.language.toUpperCase()} · ${d.baseCurrency}`],
                 ['🎁', d.referrer ? `${ru ? 'от' : 'аз'} ${d.referrer}` : ru ? 'сам пришёл' : 'худаш омад'],
                 ['🏆', `${d.achievements} ${ru ? 'медалей' : 'медал'}`],
@@ -185,7 +185,10 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
                 {d.devices.map((x, i) => <p key={i} className="flex justify-between py-0.5"><span>📱 {x.device}</span><span className="text-white/50">👁 {ago(x.lastSeenAt, ru)}</span></p>)}
               </div>
             )}
-            {d.telegram && (
+            {d.telegram?.blocked && (
+              <p className="rounded-2xl bg-rose-500/15 p-3 text-sm font-semibold text-rose-300">🚫 {ru ? 'Пользователь заблокировал бота — сообщения не доходят. Когда он снова откроет бота и нажмёт Start, отметка снимется сама.' : 'Корбар ботро баста — паём намерасад. Вақте ӯ ботро боз кушояд ва Start-ро пахш кунад, ин худ аз худ пок мешавад.'}</p>
+            )}
+            {d.telegram && !d.telegram.blocked && (
               <div className="flex gap-2">
                 <input className="input min-w-0 flex-1" placeholder={ru ? 'Сообщение в Telegram…' : 'Паём ба Telegram…'} value={msg} onChange={(e) => setMsg(e.target.value)} data-testid="admin-msg" />
                 <button className="seg-on grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white disabled:opacity-40" disabled={!msg.trim()} aria-label="send"

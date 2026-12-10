@@ -328,6 +328,7 @@ model TelegramLink {
   userId            String    @unique
   user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   chatId            String    @unique
+  botBlockedAt      DateTime? // корбар ботро block кард (Telegram 403) — паём намефиристем
   username          String?
   // Саволҳои аввал: манбаи даромад ва даромади моҳона → меъёри рӯзона
   step              String    @default("income_source") // income_source | monthly_income | done

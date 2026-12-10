@@ -93,7 +93,24 @@ export async function botUsername(): Promise<string | null> {
 }
 
 export async function send(chatId: string, text: string, extra: Record<string, unknown> = {}) {
-  return transport.call('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
+  // Агар маълум бошад, ки корбар ботро бастааст — ба Telegram беҳуда намефиристем
+  const { prisma } = await import('../../lib/prisma.js');
+  const blocked = await prisma.telegramLink.findUnique({ where: { chatId }, select: { botBlockedAt: true } }).catch(() => null);
+  if (blocked?.botBlockedAt) throw new Error('Telegram sendMessage: Forbidden: bot was blocked by the user');
+  try {
+    return await transport.call('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
+  } catch (e) {
+    // Корбар ботро баста → қайд мекунем (дар админ намоён; ҳангоми паёми навбатии ӯ худкор пок мешавад)
+    if (/blocked by the user|user is deactivated/i.test((e as Error).message ?? '')) await markBotBlocked(chatId, true);
+    throw e;
+  }
+}
+
+export async function markBotBlocked(chatId: string, blocked: boolean) {
+  const { prisma } = await import('../../lib/prisma.js');
+  await prisma.telegramLink
+    .updateMany({ where: { chatId, ...(blocked ? {} : { botBlockedAt: { not: null } }) }, data: { botBlockedAt: blocked ? new Date() : null } })
+    .catch(() => undefined);
 }
 
 /** Ҳуҷҷат (масалан нусхаи эҳтиётии Excel) */

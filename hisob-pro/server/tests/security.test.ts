@@ -212,4 +212,34 @@ describe.skipIf(!hasDb)('🔐 амният: ҷудоии маълумоти ко
     await request(app).post('/api/auth/login').send({ login: 'sec-b@test.tj', password: 'kuhna1234' }).expect(200);
     await request(app).post('/api/auth/login').send({ login: 'sec-b@test.tj', password: 'galat1234' }).expect(401);
   });
+
+  it('🚫 корбар ботро баст → қайд мешавад, паём намеравад; паёми нав → кушода', async () => {
+    const bot = await import('../src/services/telegram/bot.js');
+    const tr = await import('../src/services/telegram/transport.js');
+    let calls = 0;
+    bot.setTelegramSender(async (method) => {
+      if (method === 'sendMessage') { calls++; throw new Error('Telegram sendMessage: Forbidden: bot was blocked by the user'); }
+      return true;
+    });
+    const u = await prisma.user.findUniqueOrThrow({ where: { email: 'sec-a@test.tj' } });
+    await prisma.telegramLink.deleteMany({ where: { chatId: '990001' } });
+    await prisma.telegramLink.create({ data: { userId: u.id, chatId: '990001', step: 'done' } });
+    try {
+      await expect(tr.send('990001', 'салом')).rejects.toThrow(/blocked/);
+      expect((await prisma.telegramLink.findUniqueOrThrow({ where: { chatId: '990001' } })).botBlockedAt).toBeTruthy();
+      await expect(tr.send('990001', 'боз')).rejects.toThrow(/blocked/);
+      expect(calls).toBe(1); // дуюмаш ба Telegram нарафт
+      // корбар ботро кушод (my_chat_member) ё навишт
+      await bot.handleUpdate({ my_chat_member: { chat: { id: 990001, type: 'private' }, new_chat_member: { status: 'member' } } });
+      expect((await prisma.telegramLink.findUniqueOrThrow({ where: { chatId: '990001' } })).botBlockedAt).toBeNull();
+      await bot.handleUpdate({ my_chat_member: { chat: { id: 990001, type: 'private' }, new_chat_member: { status: 'kicked' } } });
+      expect((await prisma.telegramLink.findUniqueOrThrow({ where: { chatId: '990001' } })).botBlockedAt).toBeTruthy();
+      bot.setTelegramSender(async () => true);
+      await bot.handleUpdate({ message: { text: '/start', chat: { id: 990001, type: 'private' } } });
+      expect((await prisma.telegramLink.findUniqueOrThrow({ where: { chatId: '990001' } })).botBlockedAt).toBeNull();
+    } finally {
+      bot.setTelegramSender(null);
+      await prisma.telegramLink.deleteMany({ where: { chatId: '990001' } });
+    }
+  });
 });

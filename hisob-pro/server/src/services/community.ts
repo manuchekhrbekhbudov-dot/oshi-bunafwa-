@@ -74,8 +74,9 @@ export async function adminUsers(q: string | undefined, take = 100) {
   });
   const last = await prisma.session.groupBy({ by: ['userId'], where: { userId: { in: users.map((u) => u.id) } }, _max: { lastSeenAt: true } });
   const seen = new Map(last.map((l) => [l.userId, l._max.lastSeenAt]));
-  const tg = await prisma.telegramLink.findMany({ where: { userId: { in: users.map((u) => u.id) } }, select: { userId: true } });
+  const tg = await prisma.telegramLink.findMany({ where: { userId: { in: users.map((u) => u.id) } }, select: { userId: true, botBlockedAt: true } });
   const tgSet = new Set(tg.map((t) => t.userId));
+  const tgBlocked = new Set(tg.filter((t) => t.botBlockedAt).map((t) => t.userId));
   return users.map((u) => ({
     id: u.id,
     name: u.name,
@@ -86,6 +87,7 @@ export async function adminUsers(q: string | undefined, take = 100) {
     transactions: u._count.transactions,
     lastSeenAt: seen.get(u.id) ?? null,
     telegram: tgSet.has(u.id),
+    botBlocked: tgBlocked.has(u.id),
     referred: !!u.referredById,
   }));
 }
@@ -96,7 +98,7 @@ export async function adminUserDetail(id: string) {
     where: { id },
     select: {
       id: true, name: true, phone: true, email: true, language: true, baseCurrency: true, createdAt: true, blockedAt: true, referredById: true, refCode: true,
-      telegram: { select: { username: true, linkedAt: true } },
+      telegram: { select: { username: true, linkedAt: true, botBlockedAt: true } },
       _count: { select: { transactions: true, accounts: true, debts: true, habits: true, kids: true, wishes: true, todos: true } },
     },
   });
@@ -131,7 +133,7 @@ export async function adminUserDetail(id: string) {
   };
   return {
     id: u.id, name: u.name, phone: u.phone, email: u.email, language: u.language, baseCurrency: u.baseCurrency, createdAt: u.createdAt, blocked: !!u.blockedAt,
-    telegram: u.telegram ? { username: u.telegram.username, linkedAt: u.telegram.linkedAt } : null,
+    telegram: u.telegram ? { username: u.telegram.username, linkedAt: u.telegram.linkedAt, blocked: !!u.telegram.botBlockedAt } : null,
     referrer: referrer?.name ?? null, invited, achievements,
     counts: u._count,
     activity: [...months.entries()].map(([month, count]) => ({ month, count })),

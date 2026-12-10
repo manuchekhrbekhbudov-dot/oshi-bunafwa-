@@ -81,6 +81,7 @@ import {
 
 import {
   botUsername,
+  markBotBlocked,
   send,
   sendAlbum,
   sendDocument,
@@ -104,7 +105,7 @@ export async function setupWebhook(publicUrl: string) {
   await tgCall('setWebhook', {
     url: `${publicUrl.replace(/\/$/, '')}/api/telegram/webhook`,
     secret_token: webhookSecret(),
-    allowed_updates: ['message', 'callback_query'],
+    allowed_updates: ['message', 'callback_query', 'my_chat_member'],
     drop_pending_updates: false,
   });
   await tgCall('setMyCommands', {
@@ -1076,6 +1077,7 @@ interface TgPhotoSize {
 
 interface TgUpdate {
   update_id?: number;
+  my_chat_member?: { chat: { id: number; type: string }; new_chat_member?: { status?: string } };
   message?: {
     text?: string;
     caption?: string;
@@ -1295,6 +1297,15 @@ function alreadySeen(id: number | undefined) {
 
 export async function handleUpdate(update: TgUpdate) {
   if (alreadySeen(update.update_id)) return;
+  // 🚫/✅ Корбар ботро баст ё кушод
+  if (update.my_chat_member) {
+    const st = update.my_chat_member.new_chat_member?.status;
+    if (update.my_chat_member.chat.type === 'private' && st) await markBotBlocked(String(update.my_chat_member.chat.id), st === 'kicked');
+    return;
+  }
+  // Ҳар паём ё тугма аз корбар = бот кушода аст
+  const fromChat = update.message?.chat?.id ?? update.callback_query?.message?.chat?.id;
+  if (fromChat !== undefined) await markBotBlocked(String(fromChat), false);
   // Callback (тугмаҳо)
   if (update.callback_query) {
     const cq = update.callback_query;
