@@ -200,7 +200,7 @@ describe.skipIf(!hasDb)('ҷадвали Telegram: ёдраскунӣ, ҳафта
     const ExcelJS = (await import('exceljs')).default;
     const wb = new ExcelJS.Workbook();
     wb.addWorksheet('x');
-    await expect(restoreBackup(userId, Buffer.from(await wb.xlsx.writeBuffer()))).rejects.toThrow('нусхаи эҳтиётии HISOB PRO нест');
+    await expect(restoreBackup(userId, Buffer.from(await wb.xlsx.writeBuffer()))).rejects.toThrow('нусхаи эҳтиётии Ganj нест');
   });
 
   it('сайт: ҳисоботи давра бо муқоиса', async () => {

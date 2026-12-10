@@ -1,4 +1,4 @@
-// HISOB PRO — танзими якбора: .env → миграция → маълумоти демо
+// Ganj — танзими якбора: .env → миграция → маълумоти демо
 // Иҷро: npm run setup
 import { existsSync, copyFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';

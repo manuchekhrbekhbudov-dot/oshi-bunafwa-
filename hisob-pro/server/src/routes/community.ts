@@ -41,7 +41,7 @@ adminRouter.post(
     if (!r.restored) throw notFound('Ҳисоби нестшуда ёфт нашуд');
     if (r.chatId) {
       const { send, telegramEnabled } = await import('../services/telegram/transport.js');
-      if (telegramEnabled()) await send(r.chatId, '♻️ Ҳисоби шумо дар HISOB PRO барқарор шуд — ҳамаи маълумот бо шумост!').catch(() => undefined);
+      if (telegramEnabled()) await send(r.chatId, '♻️ Ҳисоби шумо дар Ganj барқарор шуд — ҳамаи маълумот бо шумост!').catch(() => undefined);
     }
     res.json({ ok: true, telegram: r.telegram });
   }),
@@ -79,7 +79,7 @@ adminRouter.post(
     const { send } = await import('../services/telegram/transport.js');
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     try {
-      await send(link.chatId, `📢 <b>HISOB PRO</b>\n\n${esc(text)}`);
+      await send(link.chatId, `📢 <b>Ganj</b>\n\n${esc(text)}`);
       res.json({ site: true, telegram: 'sent' });
     } catch (e) {
       const msg = (e as Error).message ?? '';

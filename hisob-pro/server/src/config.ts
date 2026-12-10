@@ -32,6 +32,6 @@ export const config = {
     port: num(process.env.SMTP_PORT, 587),
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
-    from: process.env.SMTP_FROM || 'HISOB PRO <no-reply@hisob.pro>',
+    from: process.env.SMTP_FROM || 'Ganj <no-reply@hisob.pro>',
   },
 } as const;

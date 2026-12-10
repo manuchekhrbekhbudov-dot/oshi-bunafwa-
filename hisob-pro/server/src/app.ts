@@ -71,7 +71,7 @@ export function createApp() {
     res.set('Access-Control-Allow-Origin', '*');
     res.set('Cross-Origin-Resource-Policy', 'cross-origin');
     res.set('Cache-Control', 'no-store');
-    res.json({ ok: true, name: 'HISOB PRO', time: new Date().toISOString() });
+    res.json({ ok: true, name: 'Ganj', time: new Date().toISOString() });
   });
 
   const api = express.Router();

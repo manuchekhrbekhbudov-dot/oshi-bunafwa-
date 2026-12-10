@@ -37,7 +37,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
             ))}
           </div>
         </div>
-        <p className="relative text-sm text-slate-400">© HISOB PRO · {t('appSlogan')}</p>
+        <p className="relative text-sm text-slate-400">© Ganj · {t('appSlogan')}</p>
       </div>
       <div className="flex flex-col px-5 py-8 sm:px-10">
         <div className="flex items-center justify-between">

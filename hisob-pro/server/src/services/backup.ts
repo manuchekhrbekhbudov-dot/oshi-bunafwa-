@@ -44,13 +44,13 @@ export async function buildBackup(userId: string) {
   ]);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'HISOB PRO';
+  wb.creator = 'Ganj';
   const now = new Date();
 
   // Хулоса — барои одам
   const summary = wb.addWorksheet('Хулоса');
   summary.columns = [{ width: 30 }, { width: 40 }];
-  summary.addRow(['HISOB PRO — нусхаи эҳтиётӣ']).font = { bold: true, size: 14 };
+  summary.addRow(['Ganj — нусхаи эҳтиётӣ']).font = { bold: true, size: 14 };
   summary.addRow(['Сана', `${formatLocal(now)} (Asia/Dushanbe)`]);
   summary.addRow(['Корбар', user.name]);
   summary.addRow(['Телефон / email', user.phone ?? user.email ?? '']);
@@ -166,7 +166,7 @@ export async function restoreBackup(userId: string, file: Buffer) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(file as unknown as ArrayBuffer);
   const info = Object.fromEntries(readSheet(wb, '_info').map((r) => [r.key, r.value]));
-  if (info.format !== BACKUP_FORMAT) throw new Error('Ин файл нусхаи эҳтиётии HISOB PRO нест');
+  if (info.format !== BACKUP_FORMAT) throw new Error('Ин файл нусхаи эҳтиётии Ganj нест');
   if (Number(info.version) > BACKUP_VERSION) throw new Error('Версияи файл навтар аст — барномаро нав кунед');
 
   const accounts = readSheet(wb, 'Accounts');

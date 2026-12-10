@@ -1,11 +1,11 @@
-/* HISOB PRO — service worker
+/* Ganj — service worker
  * - Маълумоти молиявӣ (/api/*) ҲЕҶ ГОҲ кэш намешавад — ҳамеша аз сервер (рақамҳо ҳамеша дуруст).
  * - Саҳифа (navigation): аввал шабака; бе интернет — нусхаи охирини барнома.
  * - /assets/* (номи файл бо hash, тағйирнопазир): аввал кэш.
  * - Нишонаҳо, manifest ва ғ.: кэш + навсозӣ дар замина.
  */
-const SHELL = 'hisob-shell-v2';
-const ASSETS = 'hisob-assets-v2';
+const SHELL = 'hisob-shell-v3';
+const ASSETS = 'hisob-assets-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (event) => {
           return (
             cached ||
             new Response(
-              '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#07070c;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center"><div><h2>HISOB PRO</h2><p>Интернет нест. Пайвастро санҷед ва саҳифаро аз нав кушоед.</p></div>',
+              '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#07070c;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center"><div><h2>Ganj</h2><p>Интернет нест. Пайвастро санҷед ва саҳифаро аз нав кушоед.</p></div>',
               { headers: { 'content-type': 'text/html; charset=utf-8' } },
             )
           );

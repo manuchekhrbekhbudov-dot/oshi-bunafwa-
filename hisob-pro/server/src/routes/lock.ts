@@ -130,7 +130,7 @@ router.post(
     if (!u.pinHash) throw new HttpError(400, 'NO_PIN', 'Аввал PIN гузоред');
     const { rpID } = rp(req);
     const options = await generateRegistrationOptions({
-      rpName: 'HISOB PRO',
+      rpName: 'Ganj',
       rpID,
       userName: u.email ?? u.phone ?? u.name,
       userDisplayName: u.name,

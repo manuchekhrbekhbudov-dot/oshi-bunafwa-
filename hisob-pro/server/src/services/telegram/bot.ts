@@ -110,7 +110,7 @@ export async function setupWebhook(publicUrl: string) {
   });
   await tgCall('setMyCommands', {
     commands: [
-      { command: 'app', description: '📊 Кушодани HISOB PRO / Открыть' },
+      { command: 'app', description: '📊 Кушодани Ganj / Открыть' },
       { command: 'today', description: 'Ҳисоботи имрӯз / Отчёт за сегодня' },
       { command: 'month', description: 'Ҳисоботи моҳ / Отчёт за месяц' },
       { command: 'balance', description: 'Баланс' },
@@ -144,9 +144,9 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'help', description: 'Кӯмак / Помощь' },
     ],
   }).catch(() => undefined);
-  // Тугмаи «📊 HISOB PRO» дар назди майдони навиштан → сайт дар дохили Telegram (бе парол)
+  // Тугмаи «📊 Ganj» дар назди майдони навиштан → сайт дар дохили Telegram (бе парол)
   await tgCall('setChatMenuButton', {
-    menu_button: { type: 'web_app', text: 'HISOB PRO', web_app: { url: `${publicUrl.replace(/\/$/, '')}/today` } },
+    menu_button: { type: 'web_app', text: 'Ganj', web_app: { url: `${publicUrl.replace(/\/$/, '')}/today` } },
   }).catch(() => undefined);
   return true;
 }
@@ -2113,7 +2113,7 @@ async function joinFamily(chatId: string, code: string) {
   if (!inv || !inv.expiresAt || inv.expiresAt < new Date()) return send(chatId, '⏳ Даъват кӯҳна шуд ё нодуруст аст. Аз соҳиби ҳисоб даъвати нав пурсед.\n\nПриглашение устарело — попросите новое.');
   const lang = await userLang(inv.ownerId);
   if (await prisma.telegramLink.findUnique({ where: { chatId } }))
-    return send(chatId, lang === 'ru' ? '⚠️ Этот Telegram уже подключён к своему аккаунту HISOB PRO.' : '⚠️ Ин Telegram аллакай ба ҳисоби худаш дар HISOB PRO пайваст аст.');
+    return send(chatId, lang === 'ru' ? '⚠️ Этот Telegram уже подключён к своему аккаунту Ganj.' : '⚠️ Ин Telegram аллакай ба ҳисоби худаш дар Ganj пайваст аст.');
   await prisma.familyMember.deleteMany({ where: { chatId } });
   await prisma.familyMember.update({ where: { id: inv.id }, data: { chatId, codeHash: null, expiresAt: null } });
   const owner = await prisma.user.findUniqueOrThrow({ where: { id: inv.ownerId }, select: { name: true, telegram: { select: { chatId: true } } } });

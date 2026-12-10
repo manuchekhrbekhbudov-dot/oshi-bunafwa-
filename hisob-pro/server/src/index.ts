@@ -29,7 +29,7 @@ if (process.env.WIPE_ALL_USERS?.trim()) {
 const app = createApp();
 
 const server = app.listen(config.port, () => {
-  console.log(`\n  HISOB PRO API → http://localhost:${config.port}/api  (${config.env})\n`);
+  console.log(`\n  Ganj API → http://localhost:${config.port}/api  (${config.env})\n`);
 });
 
 // Telegram-бот: webhook ба суроғаи сайт + ҷадвал (09:00 ёдраскунӣ, 21:00 ҳисобот/албом/нусха) ҳар 5 дақиқа

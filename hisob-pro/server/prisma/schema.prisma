@@ -1,4 +1,4 @@
-// HISOB PRO — схемаи базаи додаҳо
+// Ganj — схемаи базаи додаҳо
 // Ҳамаи маблағҳо Decimal(18,2) мебошанд (на float).
 // Ҳамаи вақтҳо дар UTC нигоҳ дошта мешаванд; ҳисоботҳо дар минтақаи Asia/Dushanbe ҳисоб мешаванд.
 
@@ -328,7 +328,7 @@ model ExchangeRate {
 
 // ---------------------------- Telegram-бот ----------------------------
 
-// Пайванди ҳисоби HISOB PRO бо чати Telegram
+// Пайванди ҳисоби Ganj бо чати Telegram
 model TelegramLink {
   id                String    @id @default(cuid())
   userId            String    @unique

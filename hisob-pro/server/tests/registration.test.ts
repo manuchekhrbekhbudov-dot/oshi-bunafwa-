@@ -122,7 +122,7 @@ describe.skipIf(!hasDb)('сабти ном тавассути рақами Teleg
     const r2 = await startReg(request.agent(app), 'Дубликат');
     await tgText(5002, `/start ${r2.code}`).expect(200);
     await tgContact(5002, '+992901234567', 5002).expect(200);
-    expect(last(5002)!.text).toContain('аллакай дар HISOB PRO сабт шудааст');
+    expect(last(5002)!.text).toContain('аллакай дар Ganj сабт шудааст');
     expect((await request(app).get(`/api/auth/register/telegram/status?token=${r2.pollToken}`)).body).toEqual({ status: 'error', code: 'PHONE_TAKEN' });
     expect(await prisma.user.count()).toBe(2);
   });
@@ -130,7 +130,7 @@ describe.skipIf(!hasDb)('сабти ном тавассути рақами Teleg
   it('як Telegram — як ҳисоб: ҳамон ҳисоби Telegram бори дуюм рад мешавад', async () => {
     const r3 = await startReg(request.agent(app), 'Карим 2');
     await tgText(5001, `/start ${r3.code}`).expect(200);
-    expect(last(5001)!.text).toContain('аллакай ба HISOB PRO пайваст');
+    expect(last(5001)!.text).toContain('аллакай ба Ganj пайваст');
   });
 
   it('линки кӯҳна/нодуруст', async () => {

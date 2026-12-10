@@ -45,7 +45,7 @@ export function FamilyCard() {
   };
   const share = async () => {
     if (!link) return;
-    const text = ru ? `Присоединяйся к нашему семейному счёту HISOB PRO: ${link.url}` : `Ба ҳисоби оилаи мо дар HISOB PRO ҳамроҳ шав: ${link.url}`;
+    const text = ru ? `Присоединяйся к нашему семейному счёту Ganj: ${link.url}` : `Ба ҳисоби оилаи мо дар Ganj ҳамроҳ шав: ${link.url}`;
     try {
       if (navigator.share) await navigator.share({ text });
       else {

@@ -247,7 +247,7 @@ function buildSlides(d: YearData, lang: 'tg' | 'ru'): ReactNode[] {
 export function shareText(d: YearData, lang: 'tg' | 'ru') {
   const t = T[lang];
   const [icon, title] = t.persona[d.persona];
-  return `${icon} ${t.outro} ${d.year} — «${title}»\n↗ ${t.income}: ${formatMoney(d.summary.income, d.base)}\n↘ ${t.expense}: ${formatMoney(d.summary.expense, d.base)}\n🟢 ${d.noSpendDays} ${t.noSpend}\n🔥 ${d.longestStreak} ${t.streak}\n\nHISOB PRO`;
+  return `${icon} ${t.outro} ${d.year} — «${title}»\n↗ ${t.income}: ${formatMoney(d.summary.income, d.base)}\n↘ ${t.expense}: ${formatMoney(d.summary.expense, d.base)}\n🟢 ${d.noSpendDays} ${t.noSpend}\n🔥 ${d.longestStreak} ${t.streak}\n\nGanj`;
 }
 
 export default function YearReviewPage() {
@@ -302,7 +302,7 @@ export default function YearReviewPage() {
           ))}
         </div>
         <div className="mt-3 flex items-center justify-between">
-          <div className="text-sm font-semibold text-white/85">HISOB PRO · {year}</div>
+          <div className="text-sm font-semibold text-white/85">Ganj · {year}</div>
           <button type="button" onClick={close} aria-label={t.close} className="rounded-full bg-white/15 p-2" data-testid="year-close"><X className="h-5 w-5" /></button>
         </div>
         <div

@@ -1,4 +1,4 @@
-/** 📬 Паёмҳо аз HISOB PRO дар худи сайт + 🚫 огоҳии «ботро бастаед» */
+/** 📬 Паёмҳо аз Ganj дар худи сайт + 🚫 огоҳии «ботро бастаед» */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,7 +44,7 @@ export function NoticeCenter() {
           <div className="fixed inset-0 z-[85] grid place-items-center bg-black/60 p-5 backdrop-blur-sm" data-testid="notice-modal">
             <div className="onboard-card w-full max-w-sm">
               <div className="onboard-icon">📬</div>
-              <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-white/50">HISOB PRO</p>
+              <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-white/50">Ganj</p>
               <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed text-white">{notice.text}</p>
               <p className="mt-3 text-[11px] text-white/40">{new Date(notice.createdAt).toLocaleString('ru-RU', { timeZone: 'Asia/Dushanbe' })}</p>
               <button onClick={() => void read(notice.id)} className="mt-5 w-full rounded-2xl bg-white px-4 py-3 text-sm font-bold text-slate-900" data-testid="notice-ok">{ru ? 'Понятно' : 'Фаҳмидам'}</button>

@@ -73,7 +73,7 @@ const SCHEMA = {
 } as const;
 
 const SYSTEM = (lang: 'tg' | 'ru') =>
-  'You are the friendly health & food-safety helper inside HISOB PRO, a personal app used in Tajikistan. ' +
+  'You are the friendly health & food-safety helper inside Ganj, a personal app used in Tajikistan. ' +
   'The user asks about food, drinks, snacks, artificial colours, E-number additives, sugar, salt, energy drinks, etc., ' +
   'or sends a photo of a product, its ingredient list (Russian/Tajik/English) or a meal. ' +
   'Judge using mainstream evidence (WHO, EFSA, national food agencies). Be honest and direct: if something is genuinely harmful ' +

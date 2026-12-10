@@ -102,7 +102,7 @@ interface PdfBar { label: string; value: number; text: string; color: string }
 
 function renderPdf(title: string, subtitle: string, kv: [string, string][], tables: PdfTable[], lang: Lang, bars: PdfBar[] = [], barsTitle = ''): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 36, info: { Title: title, Author: 'HISOB PRO' } });
+    const doc = new PDFDocument({ size: 'A4', margin: 36, info: { Title: title, Author: 'Ganj' } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -112,7 +112,7 @@ function renderPdf(title: string, subtitle: string, kv: [string, string][], tabl
 
     const W = doc.page.width - 72;
     doc.rect(0, 0, doc.page.width, 70).fill('#1e1b4b');
-    doc.fillColor('#ffffff').font('B').fontSize(18).text('HISOB PRO', 36, 20);
+    doc.fillColor('#ffffff').font('B').fontSize(18).text('Ganj', 36, 20);
     doc.font('R').fontSize(9).fillColor('#c4b5fd').text(L[lang].slogan, 36, 44);
     doc.fillColor('#111827').font('B').fontSize(14).text(title, 36, 90);
     doc.font('R').fontSize(9).fillColor('#6b7280').text(subtitle);
@@ -210,7 +210,7 @@ export async function exportTransactions(items: Tx[], format: ExportFormat, lang
   if (format === 'csv') return { buffer: toCsv([header, ...rows]), mime: MIME.csv, filename };
   if (format === 'xlsx') {
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'HISOB PRO';
+    wb.creator = 'Ganj';
     const ws = wb.addWorksheet(L[lang].transactions);
     ws.columns = header.map((h, i) => ({ header: h, width: [18, 16, 20, 14, 8, 18, 24, 12, 30][i] }));
     styleHeader(ws.getRow(1));
@@ -276,9 +276,9 @@ export async function exportReport(r: ReportLike, format: ExportFormat, lang: La
 
   if (format === 'xlsx') {
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'HISOB PRO';
+    wb.creator = 'Ganj';
     const ws = wb.addWorksheet(l.report);
-    ws.addRow(['HISOB PRO — ' + r.title]).font = { bold: true, size: 14 };
+    ws.addRow(['Ganj — ' + r.title]).font = { bold: true, size: 14 };
     ws.addRow([]);
     for (const [k, v] of kv) {
       const n = Number(v);

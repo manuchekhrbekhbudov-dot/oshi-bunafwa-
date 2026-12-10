@@ -15,7 +15,7 @@ export function ReferralCard() {
   const d = q.data;
   const share = async () => {
     if (!d) return;
-    const text = ru ? `Веду свои деньги в HISOB PRO — попробуй и ты: ${d.url}` : `Ман пулҳоямро дар HISOB PRO идора мекунам — ту ҳам кӯшиш кун: ${d.url}`;
+    const text = ru ? `Веду свои деньги в Ganj — попробуй и ты: ${d.url}` : `Ман пулҳоямро дар Ganj идора мекунам — ту ҳам кӯшиш кун: ${d.url}`;
     try {
       if (navigator.share) await navigator.share({ text });
       else {

@@ -82,7 +82,7 @@ export function Splash() {
         <div className="splash-logo grid h-24 w-24 place-items-center rounded-[28px] bg-gradient-to-br from-brand-500 via-brand-600 to-blue-600 text-5xl font-black text-white shadow-[0_0_80px_rgba(139,92,246,.7)]">
           H
         </div>
-        <p className="splash-title mt-7 text-4xl font-black">HISOB PRO</p>
+        <p className="splash-title mt-7 text-4xl font-black tracking-[0.15em]">GANJ</p>
         <p className="splash-sub mt-2 text-sm text-violet-200/80">Пулҳои худро оқилона идора кунед</p>
       </div>
     </div>

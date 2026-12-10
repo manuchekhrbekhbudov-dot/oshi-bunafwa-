@@ -144,7 +144,7 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
   const botQ = useQuery({ queryKey: ['tg-bot'], queryFn: () => api.get<{ botUsername: string | null }>('/telegram/settings'), staleTime: 3600_000 });
   const d = q.data;
   const botUrl = botQ.data?.botUsername ? `https://t.me/${botQ.data.botUsername}` : '';
-  const invite = d ? (ru ? `Здравствуйте, ${d.name}! Это HISOB PRO. Чтобы снова получать сообщения, откройте бота и нажмите «Start»: ${botUrl}` : `Салом, ${d.name}! Ин HISOB PRO. Барои гирифтани хабарҳо ботро кушоед ва «Start»-ро пахш кунед: ${botUrl}`) : '';
+  const invite = d ? (ru ? `Здравствуйте, ${d.name}! Это Ganj. Чтобы снова получать сообщения, откройте бота и нажмите «Start»: ${botUrl}` : `Салом, ${d.name}! Ин Ganj. Барои гирифтани хабарҳо ботро кушоед ва «Start»-ро пахш кунед: ${botUrl}`) : '';
   const digits = (d?.phone ?? '').replace(/\D/g, '');
   const check = async () => {
     setChecking(true);

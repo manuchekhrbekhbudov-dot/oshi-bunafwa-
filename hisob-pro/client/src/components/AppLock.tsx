@@ -19,14 +19,14 @@ const useLockState = () => useQuery({ queryKey: LOCK, queryFn: () => api.get<Loc
 
 const L = {
   tg: {
-    title: 'HISOB PRO қулф аст', enter: 'PIN-ро ворид кунед', faceId: 'Кушодан бо Face ID / изи ангушт', forgot: 'PIN-ро фаромӯш кардам — бо парол ворид шудан',
+    title: 'Ganj қулф аст', enter: 'PIN-ро ворид кунед', faceId: 'Кушодан бо Face ID / изи ангушт', forgot: 'PIN-ро фаромӯш кардам — бо парол ворид шудан',
     card: 'Қулфи барнома', cardHint: 'Ҳангоми кушодани барнома ё баъд аз 2 дақиқа PIN ё Face ID пурсида мешавад — ҳатто агар телефон дар дасти каси дигар бошад.',
     setPin: 'PIN гузоштан', changePin: 'Иваз кардани PIN', removePin: 'Қулфро хомӯш кардан', newPin: 'PIN-и нав (4 рақам)', repeat: 'Боз як бор ворид кунед', current: 'PIN-и ҳозира',
     mismatch: 'PIN-ҳо мувофиқ нестанд', pinOn: 'Қулф фаъол шуд 🔒', pinOff: 'Қулф хомӯш шуд', enableFace: 'Face ID / изи ангуштро фаъол кардан', faceOn: 'Face ID фаъол', faceAdded: 'Face ID фаъол шуд ✅',
     noFace: 'Ин дастгоҳ Face ID / изи ангушт надорад', on: 'Фаъол', off: 'Хомӯш', lockNow: 'Ҳозир қулф кардан',
   },
   ru: {
-    title: 'HISOB PRO заблокирован', enter: 'Введите PIN', faceId: 'Открыть по Face ID / отпечатку', forgot: 'Забыл PIN — войти с паролем',
+    title: 'Ganj заблокирован', enter: 'Введите PIN', faceId: 'Открыть по Face ID / отпечатку', forgot: 'Забыл PIN — войти с паролем',
     card: 'Блокировка приложения', cardHint: 'При открытии приложения или через 2 минуты будет запрошен PIN или Face ID — даже если телефон в чужих руках.',
     setPin: 'Установить PIN', changePin: 'Сменить PIN', removePin: 'Отключить блокировку', newPin: 'Новый PIN (4 цифры)', repeat: 'Повторите PIN', current: 'Текущий PIN',
     mismatch: 'PIN не совпадают', pinOn: 'Блокировка включена 🔒', pinOff: 'Блокировка отключена', enableFace: 'Включить Face ID / отпечаток', faceOn: 'Face ID включён', faceAdded: 'Face ID включён ✅',
@@ -275,7 +275,7 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
       <div className="lock-in relative flex flex-col items-center gap-3" style={{ animationDelay: '.3s' }}>
         {bio && <button type="button" onClick={face} className="vault-pill"><Fingerprint className="h-4 w-4 text-cyan-300" />{l.faceId}</button>}
         <button type="button" onClick={() => { clearUnlocked(); void logout(); }} className="text-xs text-white/45 underline-offset-4 hover:text-white/70 hover:underline" data-testid="lock-forgot">{l.forgot}</button>
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.25em] text-white/30"><ShieldCheck className="h-3.5 w-3.5" />HISOB PRO</div>
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.25em] text-white/30"><ShieldCheck className="h-3.5 w-3.5" />Ganj</div>
       </div>
     </div>
   );

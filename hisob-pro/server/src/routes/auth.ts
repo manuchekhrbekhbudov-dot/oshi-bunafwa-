@@ -232,7 +232,7 @@ router.post(
     const r = await restoreUser(user.id);
     await prisma.user.update({ where: { id: user.id }, data: { deleteReason: null, deleteRequestAt: null } });
     if (r.restored && r.chatId) {
-      await send(r.chatId, user.language === 'ru' ? '♻️ Ваш аккаунт HISOB PRO восстановлен. С возвращением!' : '♻️ Ҳисоби шумо дар HISOB PRO барқарор шуд. Хуш омадед!').catch(() => undefined);
+      await send(r.chatId, user.language === 'ru' ? '♻️ Ваш аккаунт Ganj восстановлен. С возвращением!' : '♻️ Ҳисоби шумо дар Ganj барқарор шуд. Хуш омадед!').catch(() => undefined);
     }
     const s = await createSession(user.id, { userAgent: req.get('user-agent'), ip: req.ip });
     setSessionCookie(res, s.token, s.expiresAt);
@@ -283,7 +283,7 @@ router.post(
       if (!sent && user.email) {
         await sendMail(
           user.email,
-          'HISOB PRO — коди барқарорсозӣ / код восстановления',
+          'Ganj — коди барқарорсозӣ / код восстановления',
           `Салом, ${user.name}!\n\nКоди барқарорсозии парол: ${code}\n(${RESET_CODE_TTL_MIN} дақиқа эътибор дорад)\n\nАгар шумо дархост накарда бошед, ин паёмро нодида гиред.`,
         );
       }
@@ -354,7 +354,7 @@ router.post(
     if (!v) throw unauthorized('Маълумоти Telegram нодуруст ё кӯҳна аст');
     const link = await prisma.telegramLink.findUnique({ where: { chatId: v.telegramId }, select: { userId: true } });
     const userId = link?.userId ?? (await prisma.user.findFirst({ where: { telegramUserId: v.telegramId, deletedAt: null }, select: { id: true } }))?.id;
-    if (!userId) throw new HttpError(404, 'NOT_LINKED', 'Аввал ботро ба ҳисоби HISOB PRO пайваст кунед');
+    if (!userId) throw new HttpError(404, 'NOT_LINKED', 'Аввал ботро ба ҳисоби Ganj пайваст кунед');
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: publicUser });
     const s = await createSession(user.id, { userAgent: req.get('user-agent'), ip: req.ip });
     // Telegram Desktop/Web сайтро дар iframe мекушояд → cookie бояд SameSite=None бошад
