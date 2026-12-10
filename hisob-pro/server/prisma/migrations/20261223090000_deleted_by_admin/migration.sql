@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "deletedByAdmin" BOOLEAN NOT NULL DEFAULT false;

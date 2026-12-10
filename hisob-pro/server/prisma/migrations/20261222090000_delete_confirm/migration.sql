@@ -1,0 +1,2 @@
+ALTER TABLE "User" ADD COLUMN "deleteRequestAt" TIMESTAMP(3);
+ALTER TABLE "User" ADD COLUMN "deleteReason" TEXT;

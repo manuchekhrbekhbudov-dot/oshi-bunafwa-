@@ -126,6 +126,9 @@ model User {
   notices       Notice[]
   deletedAt     DateTime? // 🗑 нест шуд (30 рӯз барқароршаванда)
   deletedChatId String?   // Telegram-и пешина — барои барқарор
+  deleteRequestAt DateTime? // дар Telegram тасдиқ интизор аст
+  deleteReason    String?
+  deletedByAdmin Boolean @default(false)
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)

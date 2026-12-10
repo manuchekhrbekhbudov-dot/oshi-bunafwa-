@@ -13,6 +13,7 @@ interface AuthCtx {
   offline: boolean;
   retry: () => void;
   login: (login: string, password: string) => Promise<void>;
+  restore: (login: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   setUser: (u: User) => void;
@@ -104,6 +105,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetData();
     setUser(r.user);
   };
+  const restore = async (loginId: string, password: string) => {
+    const r = await api.post<{ user: User }>('/auth/restore', { login: loginId, password });
+    markUnlocked();
+    resetData();
+    setUser(r.user);
+  };
   const register = async (name: string, email: string, password: string) => {
     const r = await api.post<{ user: User }>('/auth/register', { name, email, password, language: lang, ref: getRef() });
     markUnlocked();
@@ -126,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         offline: me.data === undefined && me.error instanceof ApiError && me.error.status === 0,
         retry,
         login,
+        restore,
         register,
         logout,
         setUser: (u) => setUser(u),

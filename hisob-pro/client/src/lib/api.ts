@@ -4,6 +4,7 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public fields: Record<string, string> = {},
+    public details: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -41,7 +42,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   if (!res.ok) {
     if (res.status === 401 && !url.startsWith('/auth/login') && !url.startsWith('/auth/me')) onUnauthorized?.();
     const e = data?.error ?? {};
-    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? `HTTP ${res.status}`, e.details?.fields ?? {});
+    throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? `HTTP ${res.status}`, e.details?.fields ?? {}, e.details ?? {});
   }
   return data as T;
 }

@@ -10,7 +10,7 @@ import { Card, PageHeader } from '../components/ui/misc';
 import { useToast } from '../components/ui/Toast';
 
 interface Stats { total: number; newWeek: number; active7d: number; blocked: number; transactions: number; deleted?: number }
-interface Del { id: string; name: string; phone: string | null; email: string | null; createdAt: string; deletedAt: string; transactions: number; daysLeft: number }
+interface Del { id: string; name: string; phone: string | null; email: string | null; createdAt: string; deletedAt: string; transactions: number; daysLeft: number; reason?: string | null }
 interface U { id: string; name: string; phone: string | null; email: string | null; createdAt: string; blocked: boolean; transactions: number; lastSeenAt: string | null; telegram: boolean; botBlocked?: boolean; referred: boolean }
 
 const ago = (iso: string | null, ru: boolean) => {
@@ -106,6 +106,7 @@ export default function AdminPage() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold text-slate-400 line-through decoration-rose-500/60">{u.name}</p>
                 <p className="truncate text-xs text-slate-500">{u.phone ?? u.email ?? '—'} · {u.transactions} {ru ? 'зап.' : 'сабт'} · ⏳ {u.daysLeft} {ru ? 'дн. до полного удаления' : 'рӯз то нест шудани абадӣ'}</p>
+                {u.reason && <p className="truncate text-xs italic text-slate-500">💬 {ru ? 'Причина' : 'Сабаб'}: {u.reason}</p>}
               </div>
               <div className="flex gap-1.5">
                 <button className="rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-500" data-testid="admin-restore"

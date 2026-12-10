@@ -55,19 +55,37 @@ function FormError({ msg }: { msg: string }) {
 
 export function LoginPage() {
   const { t } = useI18n();
-  const { login } = useAuth();
+  const { login, restore } = useAuth();
+  const { lang } = useI18n();
+  const ru = lang === 'ru';
   const nav = useNavigate();
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
+  const [deletedDays, setDeletedDays] = useState<number | null>(null);
   const registration = useRegistration();
+  const justDeleted = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('deleted');
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setErr('');
+    setDeletedDays(null);
     setLoading(true);
     try {
       await login(loginId, password);
+      nav('/', { replace: true });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'ACCOUNT_DELETED') setDeletedDays(Number(e.details.daysLeft) || 0);
+      else setErr(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+  const doRestore = async () => {
+    setErr('');
+    setLoading(true);
+    try {
+      await restore(loginId, password);
       nav('/', { replace: true });
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : String(e));
@@ -78,6 +96,22 @@ export function LoginPage() {
   return (
     <AuthLayout title={t('welcomeBack')} subtitle={t('loginSubtitle')}>
       <form onSubmit={submit} className="space-y-4">
+        {justDeleted && deletedDays === null && (
+          <p className="rounded-xl bg-slate-500/10 p-3 text-xs text-slate-500" data-testid="deleted-note">
+            🗑 {ru ? 'Аккаунт удалён. Передумали? 30 дней можно вернуть — просто войдите с паролем.' : 'Ҳисоб нест шуд. Пушаймон шудед? 30 рӯз баргардондан мумкин — бо парол ворид шавед.'}
+          </p>
+        )}
+        {deletedDays !== null && (
+          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm" data-testid="restore-box">
+            <p className="font-bold">♻️ {ru ? 'Ваш аккаунт удалён' : 'Ҳисоби шумо нест шудааст'}</p>
+            <p className="mt-1 text-slate-500">
+              {ru ? `Его ещё можно восстановить со всеми данными. Осталось дней: ${deletedDays}.` : `Онро бо ҳамаи маълумот ҳоло барқарор кардан мумкин. Рӯзҳои боқимонда: ${deletedDays}.`}
+            </p>
+            <Button type="button" className="mt-3 w-full justify-center" loading={loading} onClick={() => void doRestore()} data-testid="restore-go">
+              {ru ? 'Восстановить аккаунт' : 'Ҳисобро барқарор кунам'}
+            </Button>
+          </div>
+        )}
         <FormError msg={err} />
         <Field label={t('loginId')}>
           <Input

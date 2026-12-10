@@ -272,11 +272,20 @@ describe.skipIf(!hasDb)('🔐 амният: ҷудоии маълумоти ко
     // «нарм»: пӯшида, вале 30 рӯз барқароршаванда
     expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).deletedAt).toBeTruthy();
     await C.get('/api/accounts').expect(401);
+    // худаш бо парол 30 рӯз барқарор карда метавонад
+    await request(app).post('/api/auth/login').send({ login: 'leave@test.tj', password: 'parol1234' }).expect(409);
+    await C.post('/api/auth/restore').send({ login: 'leave@test.tj', password: 'parol1234' }).expect(200);
+    expect((await C.get('/api/accounts').expect(200)).body.accounts.length).toBeGreaterThan(0);
+    // Telegram нест → фавран нест
+    expect((await C.delete('/api/auth/me').send({ password: 'parol1234', confirm: 'нест', reason: 'тест' }).expect(200)).body.pending).toBeUndefined();
+    await C.get('/api/accounts').expect(401);
+    // пас аз 30 рӯз — воридшавӣ ҳам, барқарор ҳам не
+    await prisma.user.update({ where: { id: u.id }, data: { deletedAt: new Date(Date.now() - 30 * 86_400_000 - 1000) } });
     await request(app).post('/api/auth/login').send({ login: 'leave@test.tj', password: 'parol1234' }).expect(401);
+    await request(app).post('/api/auth/restore').send({ login: 'leave@test.tj', password: 'parol1234' }).expect(401);
     // пас аз 30 рӯз — абадан, бо ҳамаи маълумот (ҳамаи робитаҳо)
     const { purgeDeleted } = await import('../src/services/accountDelete.js');
-    expect((await purgeDeleted(new Date())).purged).toBe(0);
-    expect((await purgeDeleted(new Date(Date.now() + 31 * 86_400_000))).purged).toBeGreaterThanOrEqual(1);
+    expect((await purgeDeleted(new Date())).purged).toBeGreaterThanOrEqual(1); // санаро ба 30+ рӯз пеш гузоштем
     expect(await prisma.user.findUnique({ where: { id: u.id } })).toBeNull();
     expect(await prisma.transaction.count({ where: { userId: u.id } })).toBe(0);
     expect(await prisma.account.count({ where: { userId: u.id } })).toBe(0);

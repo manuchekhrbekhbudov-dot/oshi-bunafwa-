@@ -193,11 +193,16 @@ router.post(
         .refine((b) => !!(b.login || b.email), { message: 'Email ё рақамро ворид кунед', path: ['login'] }),
       req.body,
     );
-    const found = await findUserByLogin((body.login || body.email)!);
-    const user = found?.deletedAt ? null : found;
+    const user = await findUserByLogin((body.login || body.email)!);
     const ok = await verifyPassword(body.password, user?.passwordHash ?? (await getDummyHash()));
     if (!user || !ok) throw unauthorized('Рақам/email ё парол нодуруст аст');
-    if (user.deletedAt) throw unauthorized('Рақам/email ё парол нодуруст аст');
+    if (user.deletedAt) {
+      // ♻️ Пароли дуруст + то 30 рӯз → худаш метавонад барқарор кунад
+      const { daysLeft } = await import('../services/accountDelete.js');
+      const left = daysLeft(user.deletedAt);
+      if (left > 0 && !user.deletedByAdmin) throw new HttpError(409, 'ACCOUNT_DELETED', 'Ҳисоби шумо нест шудааст. Барқарор кунем?', { daysLeft: left });
+      throw unauthorized('Рақам/email ё парол нодуруст аст');
+    }
     if (user.blockedAt) throw unauthorized('Ҳисоби шумо баста шудааст');
     if (needsRehash(user.passwordHash)) {
       await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(body.password) } }).catch(() => undefined);
@@ -209,6 +214,34 @@ router.post(
     void _tg;
     void _u;
     res.json({ user: rest });
+  }),
+);
+
+/** ♻️ Худи корбар ҳисоби нестшудаашро (то 30 рӯз) бо пароли дуруст барқарор мекунад */
+router.post(
+  '/restore',
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const body = parse(z.object({ login: z.string().trim().min(1).max(200), password: z.string().min(1).max(128) }), req.body);
+    const user = await findUserByLogin(body.login);
+    const ok = await verifyPassword(body.password, user?.passwordHash ?? (await getDummyHash()));
+    if (!user || !ok) throw unauthorized('Рақам/email ё парол нодуруст аст');
+    const { daysLeft, restoreUser } = await import('../services/accountDelete.js');
+    if (!user.deletedAt || user.deletedByAdmin || daysLeft(user.deletedAt) <= 0) throw unauthorized('Рақам/email ё парол нодуруст аст');
+    if (user.blockedAt) throw unauthorized('Ҳисоби шумо баста шудааст');
+    const r = await restoreUser(user.id);
+    await prisma.user.update({ where: { id: user.id }, data: { deleteReason: null, deleteRequestAt: null } });
+    if (r.restored && r.chatId) {
+      await send(r.chatId, user.language === 'ru' ? '♻️ Ваш аккаунт HISOB PRO восстановлен. С возвращением!' : '♻️ Ҳисоби шумо дар HISOB PRO барқарор шуд. Хуш омадед!').catch(() => undefined);
+    }
+    const s = await createSession(user.id, { userAgent: req.get('user-agent'), ip: req.ip });
+    setSessionCookie(res, s.token, s.expiresAt);
+    const fresh = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const { passwordHash: _ph, telegramUserId: _tg, updatedAt: _u, ...rest } = fresh;
+    void _ph;
+    void _tg;
+    void _u;
+    res.json({ user: rest, restored: true });
   }),
 );
 
@@ -404,21 +437,35 @@ router.delete(
   requireAuth,
   authLimiter,
   asyncHandler(async (req, res) => {
-    const body = parse(z.object({ password: z.string().min(1).max(128), confirm: z.string().trim() }), req.body);
+    const body = parse(
+      z.object({ password: z.string().min(1).max(128), confirm: z.string().trim(), reason: z.string().trim().max(300).optional() }),
+      req.body,
+    );
     if (!['НЕСТ', 'УДАЛИТЬ', 'DELETE'].includes(body.confirm.toUpperCase())) throw badRequest('CONFIRM', 'Барои тасдиқ «НЕСТ» нависед', { fields: { confirm: 'Барои тасдиқ «НЕСТ» нависед' } });
     const user = await prisma.user.findUniqueOrThrow({ where: { id: uid(req) } });
     if (!(await verifyPassword(body.password, user.passwordHash))) {
       throw badRequest('WRONG_PASSWORD', 'Парол нодуруст аст', { fields: { password: 'Парол нодуруст аст' } });
     }
-    // Хайрбод дар Telegram (агар пайваст бошад) — пеш аз нест кардан
+    const reason = body.reason || null;
+    // Агар Telegram пайваст бошад — аввал дар бот мепурсем «Ҳа / Не»; танҳо баъди «Ҳа» нест мешавад
     const link = await prisma.telegramLink.findUnique({ where: { userId: user.id } });
-    if (link) {
-      const { send, telegramEnabled } = await import('../services/telegram/transport.js');
-      if (telegramEnabled())
-        await send(link.chatId, user.language === 'ru' ? '🗑 Ваш аккаунт HISOB PRO удалён вместе со всеми данными. Будем рады видеть вас снова!' : '🗑 Ҳисоби шумо дар HISOB PRO бо ҳамаи маълумот нест шуд. Боз хуш омадед!').catch(() => undefined);
+    const { send, telegramEnabled } = await import('../services/telegram/transport.js');
+    if (link && telegramEnabled() && !link.botBlockedAt) {
+      const { deleteConfirmMessage } = await import('../services/accountDelete.js');
+      const m = deleteConfirmMessage(user.language === 'ru' ? 'ru' : 'tg', reason);
+      const sent = await send(link.chatId, m.text, { reply_markup: m.reply_markup }).then(
+        () => true,
+        () => false,
+      );
+      if (sent) {
+        await prisma.user.update({ where: { id: user.id }, data: { deleteRequestAt: new Date(), deleteReason: reason } });
+        res.json({ ok: true, pending: true });
+        return;
+      }
     }
-    // «Нарм»: 30 рӯз соҳиби платформа метавонад барқарор кунад, баъд абадан нест мешавад
+    // Telegram нест / бот баста — фавран («нарм»: 30 рӯз барқароршаванда)
     const { softDeleteUser } = await import('../services/accountDelete.js');
+    await prisma.user.update({ where: { id: user.id }, data: { deleteReason: reason } });
     await softDeleteUser(user.id);
     clearSessionCookie(res);
     res.json({ ok: true });

@@ -146,9 +146,9 @@ export async function adminUserDetail(id: string) {
 /** 🗑 Ҳисобҳои нестшуда (барқароршаванда) */
 export async function adminDeleted() {
   const { RESTORE_DAYS } = await import('./accountDelete.js');
-  const list = await prisma.user.findMany({ where: { deletedAt: { not: null } }, orderBy: { deletedAt: 'desc' }, select: { id: true, name: true, phone: true, email: true, deletedAt: true, createdAt: true, _count: { select: { transactions: true } } } });
+  const list = await prisma.user.findMany({ where: { deletedAt: { not: null } }, orderBy: { deletedAt: 'desc' }, select: { id: true, name: true, phone: true, email: true, deletedAt: true, deleteReason: true, createdAt: true, _count: { select: { transactions: true } } } });
   return list.map((u) => ({
-    id: u.id, name: u.name, phone: u.phone, email: u.email, createdAt: u.createdAt, deletedAt: u.deletedAt, transactions: u._count.transactions,
+    id: u.id, name: u.name, phone: u.phone, email: u.email, createdAt: u.createdAt, deletedAt: u.deletedAt, reason: u.deleteReason, transactions: u._count.transactions,
     daysLeft: Math.max(0, RESTORE_DAYS - Math.floor((Date.now() - u.deletedAt!.getTime()) / 86_400_000)),
   }));
 }

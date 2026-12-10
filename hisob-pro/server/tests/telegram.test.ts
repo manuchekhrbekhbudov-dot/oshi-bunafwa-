@@ -225,6 +225,52 @@ describe.skipIf(!hasDb)('Telegram-бот (integration)', () => {
     expect(lastMsg()).toContain('Коди барқарорсозии парол');
   });
 
+  it('нест кардани ҳисоб: сабаб → Telegram «Ҳа/Не» → барқарор бо парол', async () => {
+    const del = (reason?: string) => A.delete('/api/auth/me').send({ password: 'tgparol99', confirm: 'НЕСТ', reason });
+    const me = (await A.get('/api/auth/me').expect(200)).body.user.id;
+    // 1) дархост → танҳо савол дар бот, ҳисоб ҳанӯз зинда
+    expect((await del('Истифода намебарам').expect(200)).body).toMatchObject({ pending: true });
+    expect(lastMsg()).toContain('мехоҳед');
+    expect(lastMsg()).toContain('Истифода намебарам');
+    const q = sent.filter((x) => x.method === 'sendMessage').at(-1)!;
+    expect(JSON.stringify(q.body.reply_markup)).toContain('del:yes');
+    await A.get('/api/auth/me').expect(200);
+    // 2) «Не» → бекор
+    await press('del:no');
+    expect(lastMsg()).toContain('Бекор шуд');
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: me } })).deleteRequestAt).toBeNull();
+    // «Ҳа» бе дархост → ҳеҷ чиз
+    await press('del:yes');
+    expect(lastMsg()).toContain('Дархости нест кардан нест');
+    await A.get('/api/auth/me').expect(200);
+    // 3) вақт гузашт → «Ҳа» кор намекунад
+    await del('Дигар').expect(200);
+    await prisma.user.update({ where: { id: me }, data: { deleteRequestAt: new Date(Date.now() - 31 * 60_000) } });
+    await press('del:yes');
+    expect(lastMsg()).toContain('Вақт гузашт');
+    await A.get('/api/auth/me').expect(200);
+    // 4) «Ҳа» → нест
+    await del('Барномаи дигар ёфтам').expect(200);
+    await press('del:yes');
+    expect(lastMsg()).toContain('Ҳисоб нест шуд');
+    await A.get('/api/auth/me').expect(401);
+    const gone = await prisma.user.findUniqueOrThrow({ where: { id: me } });
+    expect(gone.deletedAt).toBeTruthy();
+    expect(gone.deleteReason).toBe('Барномаи дигар ёфтам');
+    // 5) воридшавӣ → 409 бо рӯзҳои боқимонда; пароли нодуруст → 401
+    const r = await request(app).post('/api/auth/login').send({ login: 'tg@test.tj', password: 'tgparol99' }).expect(409);
+    expect(r.body.error).toMatchObject({ code: 'ACCOUNT_DELETED', details: { daysLeft: 30 } });
+    await request(app).post('/api/auth/login').send({ login: 'tg@test.tj', password: 'galat999' }).expect(401);
+    await request(app).post('/api/auth/restore').send({ login: 'tg@test.tj', password: 'galat999' }).expect(401);
+    // 6) худаш барқарор мекунад → сессия + Telegram боз пайваст
+    await A.post('/api/auth/restore').send({ login: 'tg@test.tj', password: 'tgparol99' }).expect(200);
+    await A.get('/api/auth/me').expect(200);
+    expect(lastMsg()).toContain('барқарор шуд');
+    expect((await A.get('/api/telegram/settings')).body.linked).toBe(true);
+    // зинда → restore дигар кор намекунад
+    await request(app).post('/api/auth/restore').send({ login: 'tg@test.tj', password: 'tgparol99' }).expect(401);
+  });
+
   it('/daily хомӯш мекунад; /stop ҷудо мекунад', async () => {
     await text('/daily');
     expect(lastMsg()).toContain('хомӯш');

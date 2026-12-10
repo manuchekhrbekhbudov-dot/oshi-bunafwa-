@@ -129,7 +129,7 @@ adminRouter.delete(
     if (req.params.id === uid(req)) throw badRequest('SELF', 'Худатонро нест карда наметавонед');
     const u = await prisma.user.findFirst({ where: { id: req.params.id, deletedAt: null }, select: { id: true } });
     if (!u) throw notFound('Корбар ёфт нашуд');
-    await softDeleteUser(u.id); // 30 рӯз барқароршаванда
+    await softDeleteUser(u.id, true); // 30 рӯз барқароршаванда
     res.json({ ok: true });
   }),
 );

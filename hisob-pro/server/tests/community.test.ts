@@ -82,6 +82,7 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     const del = (await O.get('/api/admin/deleted').expect(200)).body.users;
     expect(del[0]).toMatchObject({ id: uId, daysLeft: 30 });
     await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(401);
+    await request(app).post('/api/auth/restore').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(401); // админ нест кард → худаш не
     const T = request.agent(app);
     await T.post('/api/auth/login').send({ login: 'third@test.tj', password: 'parol1234' }).expect(200);
     await T.post(`/api/admin/users/${uId}/restore`).expect(403);

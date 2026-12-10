@@ -1089,7 +1089,7 @@ interface TgUpdate {
     chat: { id: number; type: string };
     from?: { id?: number; username?: string; first_name?: string };
   };
-  callback_query?: { id: string; data?: string; message?: { chat: { id: number; type: string } }; from?: { username?: string } };
+  callback_query?: { id: string; data?: string; message?: { message_id?: number; chat: { id: number; type: string } }; from?: { username?: string } };
 }
 
 function sourceKeyboard(lang: Lang) {
@@ -1395,6 +1395,19 @@ export async function handleUpdate(update: TgUpdate) {
     } else if (data.startsWith('td:')) {
       const r = await prisma.todo.updateMany({ where: { id: data.slice(3), userId: link.userId }, data: { done: true } });
       await send(chatId, r.count ? (lang === 'ru' ? '✅ Готово!' : '✅ Иҷро шуд!') : '—');
+    } else if (data === 'del:yes' || data === 'del:no') {
+      const { answerDeleteRequest } = await import('../accountDelete.js');
+      // хабари саволро тоза мекунем, то тугмаҳо дубора пахш нашаванд
+      if (cq.message?.message_id)
+        await tgCall('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => undefined);
+      const r = await answerDeleteRequest(link.userId, data === 'del:yes');
+      const msg = {
+        deleted: lang === 'ru' ? '🗑 Аккаунт удалён. 30 дней его можно восстановить: просто войдите на сайте со своим паролем.' : '🗑 Ҳисоб нест шуд. 30 рӯз барқароршаванда аст: дар сайт бо пароли худ ворид шавед.',
+        cancelled: lang === 'ru' ? '✅ Отменено. Ваш аккаунт в безопасности.' : '✅ Бекор шуд. Ҳисоби шумо бехатар аст.',
+        expired: lang === 'ru' ? '⏳ Время вышло. Если хотите удалить — повторите на сайте.' : '⏳ Вақт гузашт. Агар хоҳед — дар сайт аз нав кунед.',
+        none: lang === 'ru' ? 'Нет активного запроса на удаление.' : 'Дархости нест кардан нест.',
+      }[r];
+      await send(chatId, msg);
     } else if (data === 'wk:done') {
       const b = await markWorkout(link.userId);
       await send(chatId, lang === 'ru' ? `💪 Отлично! Тренировок подряд: <b>${b.workoutStreak}</b>` : `💪 Офарин! Машқ пай дар пай: <b>${b.workoutStreak}</b> рӯз`);
