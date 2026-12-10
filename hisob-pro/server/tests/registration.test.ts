@@ -177,6 +177,54 @@ describe.skipIf(!hasDb)('сабти ном тавассути рақами Teleg
     await request(app).post('/api/auth/login').send({ login: '901234567', password: 'navparol55' }).expect(200);
   });
 
+  it('📱 як тугма: нав → рақам → ҳисоб (номи Telegram); мавҷуда → «Ҳа, ин манам» → ворид', async () => {
+    const goStart = async (agent: ReturnType<typeof request.agent>) => {
+      const r = await agent.post('/api/auth/telegram/start').set('user-agent', 'Mozilla/5.0 (iPhone) Safari/604.1').send({}).expect(201);
+      expect(r.body.url).toMatch(/^https:\/\/t\.me\/hisob_test_bot\?start=go_[\w-]+$/);
+      return { code: r.body.url.split('start=')[1] as string, poll: r.body.pollToken as string };
+    };
+    const status = (agent: ReturnType<typeof request.agent>, token: string) => agent.get('/api/auth/register/telegram/status').query({ token });
+    const press = (chat: number, data: string) => hook({ callback_query: { id: 'q', data, from: { id: chat }, message: { message_id: 1, chat: { id: chat, type: 'private' } } } });
+
+    // 1) корбари нав: ном ва парол лозим нест
+    const N = request.agent(app);
+    const g1 = await goStart(N);
+    await tgText(6001, `/start ${g1.code}`);
+    expect(last(6001)!.text).toContain('Тасдиқи рақам');
+    expect((await status(N, g1.poll)).body).toMatchObject({ status: 'waiting', chatOpened: true });
+    await hook({ message: { contact: { phone_number: '+992 93 777 66 55', user_id: 6001, first_name: 'Зарина', last_name: 'Каримова' }, chat: { id: 6001, type: 'private' }, from: { id: 6001 } } });
+    expect(sent.filter((m) => m.chat === '6001').some((m) => m.text.includes('Сабти ном тамом шуд'))).toBe(true);
+    expect((await status(N, g1.poll)).body.status).toBe('done');
+    expect((await N.get('/api/auth/me').expect(200)).body.user).toMatchObject({ name: 'Зарина Каримова', phone: '+992937776655' });
+
+    // 2) ҳамон кас аз дастгоҳи дигар: воридшавӣ бо «Ҳа»
+    const L = request.agent(app);
+    const g2 = await goStart(L);
+    await tgText(6001, `/start ${g2.code}`);
+    const ask = last(6001)!;
+    expect(ask.text).toContain('Воридшавӣ ба Ganj');
+    expect(ask.text).toContain('iPhone');
+    const yes = JSON.stringify(ask.markup).match(/go:y:\w+/)![0];
+    // чати бегона ҳамин тугмаро истифода бурда наметавонад
+    await press(5001, yes);
+    expect((await status(L, g2.poll)).body.status).toBe('waiting');
+    await press(6001, yes);
+    expect(last(6001)!.text).toContain('шумо ворид шудед');
+    expect((await status(L, g2.poll)).body.status).toBe('done');
+    expect((await L.get('/api/auth/me').expect(200)).body.user.phone).toBe('+992937776655');
+    // токен як маротиба
+    expect((await status(request.agent(app), g2.poll)).status).toBe(410);
+
+    // 3) «Не» → бекор
+    const X = request.agent(app);
+    const g3 = await goStart(X);
+    await tgText(6001, `/start ${g3.code}`);
+    await press(6001, JSON.stringify(last(6001)!.markup).match(/go:n:\w+/)![0]);
+    expect(last(6001)!.text).toContain('бекор шуд');
+    expect((await status(X, g3.poll)).body).toMatchObject({ status: 'error', code: 'CANCELLED' });
+    await X.get('/api/auth/me').expect(401);
+  });
+
   it('соҳиб сабти номро мепӯшад; корбари дигар наметавонад', async () => {
     await karim.get('/api/auth/registration-settings').expect(401); // сессияи Карим бо иваз кардани парол бекор шуд
     await karim.post('/api/auth/login').send({ login: '901234567', password: 'navparol55' }).expect(200);

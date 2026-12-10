@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -21,7 +22,7 @@ import { createUserDefaults } from '../services/defaults.js';
 import { announceNewUser, referrerByCode } from '../services/community.js';
 import { codeHash, issueResetCode, RESET_CODE_MAX_ATTEMPTS, RESET_CODE_TTL_MIN } from '../services/passwordReset.js';
 import { sendMail } from '../services/mail.js';
-import { loginAlert, sendActivity } from '../services/activity.js';
+import { deviceName, loginAlert, sendActivity } from '../services/activity.js';
 import { currencySchema } from '../lib/validators.js';
 import {
   createPendingRegistration,
@@ -162,6 +163,27 @@ router.post(
       referredById: await referrerByCode(body.ref),
     });
     res.status(201).json({ url: `https://t.me/${bot}?start=reg_${code}`, pollToken, expiresInMinutes: PENDING_TTL_MIN });
+  }),
+);
+
+/** 📱 «Як тугма»: сабти ном ё воридшавӣ — танҳо бо Telegram (бе ном ва парол) */
+router.post(
+  '/telegram/start',
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const body = parse(z.object({ language: z.enum(['tg', 'ru']).optional(), ref: z.string().max(20).optional() }), req.body ?? {});
+    const bot = await botUsername();
+    if (!bot) throw new HttpError(502, 'TELEGRAM_UNAVAILABLE', 'Бо Telegram пайваст нашуд. Баъдтар кӯшиш кунед');
+    const { code, pollToken } = await createPendingRegistration({
+      name: '', // аз Telegram гирифта мешавад
+      email: null,
+      passwordHash: await hashPassword(crypto.randomBytes(24).toString('base64url')), // парол лозим нест; баъд дар танзимот гузоштан мумкин
+      language: body.language ?? 'tg',
+      referredById: await referrerByCode(body.ref),
+      mode: 'quick',
+      device: deviceName(req.get('user-agent')),
+    });
+    res.status(201).json({ url: `https://t.me/${bot}?start=go_${code}`, pollToken, expiresInMinutes: PENDING_TTL_MIN });
   }),
 );
 

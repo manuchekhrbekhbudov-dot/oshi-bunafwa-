@@ -11,6 +11,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { api, ApiError } from '../../lib/api';
 import type { User } from '../../lib/types';
 import type { DictKey } from '../../i18n/dict';
+import { OrDivider, TelegramQuick } from '../../components/TelegramQuick';
 
 function PasswordInput({ value, onChange, invalid, autoComplete }: { value: string; onChange: (v: string) => void; invalid?: boolean; autoComplete?: string }) {
   const [show, setShow] = useState(false);
@@ -95,6 +96,12 @@ export function LoginPage() {
   };
   return (
     <AuthLayout title={t('welcomeBack')} subtitle={t('loginSubtitle')}>
+      {registration?.botUsername && (
+        <>
+          <TelegramQuick mode="login" />
+          <OrDivider text={ru ? 'или по паролю' : 'ё бо парол'} />
+        </>
+      )}
       <form onSubmit={submit} className="space-y-4">
         {justDeleted && deletedDays === null && (
           <p className="rounded-xl bg-slate-500/10 p-3 text-xs text-slate-500" data-testid="deleted-note">
@@ -327,6 +334,7 @@ function TelegramRegisterForm() {
 export function RegisterPage() {
   const { t, lang } = useI18n();
   const [viaEmail, setViaEmail] = useState(false);
+  const [withPassword, setWithPassword] = useState(false);
   const registration = useRegistration();
   const closed = registration && !registration.open;
   return (
@@ -342,7 +350,15 @@ export function RegisterPage() {
         </div>
       ) : registration.telegram && !viaEmail ? (
         <>
-          <TelegramRegisterForm />
+          <TelegramQuick mode="register" />
+          <OrDivider text={lang === 'ru' ? 'или с паролем' : 'ё бо ном ва парол'} />
+          {withPassword ? (
+            <TelegramRegisterForm />
+          ) : (
+            <button type="button" onClick={() => setWithPassword(true)} className="w-full rounded-xl border border-slate-500/20 py-3 text-sm font-semibold text-slate-500 hover:text-brand-500" data-testid="reg-with-password">
+              {lang === 'ru' ? 'Указать имя и пароль' : 'Ном ва парол навиштан'}
+            </button>
+          )}
           {registration.email && (
             <button type="button" onClick={() => setViaEmail(true)} className="mt-4 w-full text-center text-xs text-slate-500 hover:underline" data-testid="reg-email-fallback">
               {lang === 'ru' ? 'Нет Telegram? Зарегистрироваться по email' : 'Telegram надоред? Бо email сабти ном'}

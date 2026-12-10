@@ -72,6 +72,8 @@ export async function createPendingRegistration(data: {
   passwordHash: string;
   language: Language;
   referredById?: string | null;
+  mode?: 'register' | 'quick';
+  device?: string | null;
 }) {
   const code = crypto.randomBytes(18).toString('base64url'); // 24 аломат — барои /start
   const pollToken = randomToken();
@@ -114,7 +116,7 @@ export type ContactResult =
 export async function completeRegistrationFromContact(
   chatId: string,
   fromId: string,
-  contact: { phone_number: string; user_id?: number },
+  contact: { phone_number: string; user_id?: number; first_name?: string; last_name?: string },
   username: string | null,
 ): Promise<ContactResult> {
   const p = await prisma.pendingRegistration.findFirst({
@@ -142,7 +144,7 @@ export async function completeRegistrationFromContact(
   try {
     const user = await prisma.$transaction(async (tx) => {
       const u = await tx.user.create({
-        data: { name: p.name, email: p.email, passwordHash: p.passwordHash, language, phone, telegramUserId: fromId, referredById: p.referredById },
+        data: { name: p.name || [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim().slice(0, 80) || 'Корбар', email: p.email, passwordHash: p.passwordHash, language, phone, telegramUserId: fromId, referredById: p.referredById },
         select: { id: true, name: true },
       });
       await createUserDefaults(tx, u.id);
@@ -161,4 +163,60 @@ export async function completeRegistrationFromContact(
 
 export function findPendingByPollToken(pollToken: string) {
   return prisma.pendingRegistration.findUnique({ where: { pollTokenHash: hashToken(pollToken) } });
+}
+
+
+/* ------------------- 📱 «Як тугма»: сабти ном ё воридшавӣ бо Telegram ------------------- */
+
+/** Корбари зиндаи ба ин Telegram тааллуқдошта (агар бошад) */
+async function userOfTelegram(chatId: string, telegramUserId: string) {
+  const link = await prisma.telegramLink.findUnique({ where: { chatId }, select: { user: { select: { id: true, name: true, language: true, blockedAt: true, deletedAt: true } } } });
+  if (link && !link.user.deletedAt) return link.user;
+  if (!telegramUserId) return null;
+  return prisma.user.findFirst({ where: { telegramUserId, deletedAt: null }, select: { id: true, name: true, language: true, blockedAt: true, deletedAt: true } });
+}
+
+export type QuickStart =
+  | { status: 'expired' }
+  | { status: 'blocked'; language: Language }
+  | { status: 'closed'; language: Language }
+  | { status: 'confirm_login'; language: Language; name: string; device: string | null; pendingId: string }
+  | { status: 'ask_contact'; language: Language };
+
+/** /start go_CODE */
+export async function startQuickAuth(code: string, chatId: string, telegramUserId: string): Promise<QuickStart> {
+  const p = await prisma.pendingRegistration.findUnique({ where: { codeHash: hashToken(code) } });
+  if (!p || p.mode !== 'quick' || p.expiresAt < new Date() || p.completedUserId || p.error) return { status: 'expired' };
+  const user = await userOfTelegram(chatId, telegramUserId);
+  if (user) {
+    if (user.blockedAt) return { status: 'blocked', language: user.language };
+    // «login:<chat>» — танҳо ҳамин чат тасдиқ карда метавонад; бо сабти ном омехта намешавад
+    await prisma.pendingRegistration.update({ where: { id: p.id }, data: { chatId: `login:${chatId}` } });
+    return { status: 'confirm_login', language: user.language, name: user.name, device: p.device, pendingId: p.id };
+  }
+  if (!(await registrationPolicy()).telegram) {
+    await prisma.pendingRegistration.update({ where: { id: p.id }, data: { error: 'CLOSED' } });
+    return { status: 'closed', language: p.language };
+  }
+  await prisma.pendingRegistration.updateMany({ where: { chatId, completedUserId: null, NOT: { id: p.id } }, data: { chatId: null } });
+  await prisma.pendingRegistration.update({ where: { id: p.id }, data: { chatId } });
+  return { status: 'ask_contact', language: p.language };
+}
+
+/** Тугмаҳои «✅ Ҳа, ин манам / ❌ Не» */
+export async function confirmQuickLogin(pendingId: string, chatId: string, telegramUserId: string, yes: boolean) {
+  const p = await prisma.pendingRegistration.findUnique({ where: { id: pendingId } });
+  if (!p || p.mode !== 'quick' || p.expiresAt < new Date() || p.completedUserId || p.error || p.chatId !== `login:${chatId}`) return 'expired' as const;
+  const user = await userOfTelegram(chatId, telegramUserId);
+  if (!user || user.blockedAt) return 'expired' as const;
+  if (!yes) {
+    await prisma.pendingRegistration.update({ where: { id: p.id }, data: { error: 'CANCELLED' } });
+    return 'cancelled' as const;
+  }
+  // Агар пайванд гум шуда бошад (масалан баъди /stop) — барқарор
+  if (!(await prisma.telegramLink.findUnique({ where: { userId: user.id } })) && !(await prisma.telegramLink.findUnique({ where: { chatId } }))) {
+    await prisma.telegramLink.create({ data: { userId: user.id, chatId, step: 'done' } });
+  }
+  await prisma.pendingRegistration.update({ where: { id: p.id }, data: { completedUserId: user.id } });
+  return 'ok' as const;
 }

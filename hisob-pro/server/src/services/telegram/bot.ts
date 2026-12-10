@@ -37,7 +37,7 @@ import { categoryBreakdown, categoryChanges, debtState, summarize, summarizeDebt
 import { buildBackup } from '../backup.js';
 import { accountBalances } from '../ledger.js';
 import { detectImageMime, MAX_PHOTO_BYTES, purchasePhotos, savePhoto } from '../photos.js';
-import { attachPendingToChat, completeRegistrationFromContact } from '../registration.js';
+import { attachPendingToChat, completeRegistrationFromContact, confirmQuickLogin, startQuickAuth } from '../registration.js';
 import { initialMarks, normalizeTime, routineDue } from '../routines.js';
 import { issueResetCode, RESET_CODE_TTL_MIN } from '../passwordReset.js';
 import { goalStats, recurringReminderDue } from '../plans.js';
@@ -1085,11 +1085,11 @@ interface TgUpdate {
     photo?: TgPhotoSize[];
     voice?: { file_id: string; duration?: number; file_size?: number; mime_type?: string };
     audio?: { file_id: string; duration?: number; file_size?: number; mime_type?: string; file_name?: string };
-    contact?: { phone_number: string; user_id?: number; first_name?: string };
+    contact?: { phone_number: string; user_id?: number; first_name?: string; last_name?: string };
     chat: { id: number; type: string };
     from?: { id?: number; username?: string; first_name?: string };
   };
-  callback_query?: { id: string; data?: string; message?: { message_id?: number; chat: { id: number; type: string } }; from?: { username?: string } };
+  callback_query?: { id: string; data?: string; message?: { message_id?: number; chat: { id: number; type: string } }; from?: { id?: number; username?: string } };
 }
 
 function sourceKeyboard(lang: Lang) {
@@ -1314,6 +1314,23 @@ export async function handleUpdate(update: TgUpdate) {
     const chat = cq.message?.chat;
     if (!chat || chat.type !== 'private') return;
     const chatId = String(chat.id);
+    // 📱 Тасдиқи воридшавӣ ба сайт
+    const go = cq.data?.match(/^go:([yn]):(\w{10,40})$/);
+    if (go) {
+      if (cq.message?.message_id)
+        await tgCall('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => undefined);
+      const r = await confirmQuickLogin(go[2], chatId, String(cq.from?.id ?? ''), go[1] === 'y');
+      const l = await prisma.telegramLink.findUnique({ where: { chatId }, select: { userId: true } });
+      const ru = l ? (await userLang(l.userId)) === 'ru' : false;
+      return send(
+        chatId,
+        r === 'ok'
+          ? ru ? '✅ Готово! Вернитесь на сайт — вы уже вошли.' : '✅ Тайёр! Ба сайт баргардед — шумо ворид шудед.'
+          : r === 'cancelled'
+            ? ru ? '❌ Вход отменён. Ваш аккаунт в безопасности.' : '❌ Воридшавӣ бекор шуд. Ҳисоби шумо бехатар аст.'
+            : ru ? '⏳ Ссылка устарела. Нажмите кнопку на сайте ещё раз.' : '⏳ Линк кӯҳна шуд. Дар сайт тугмаро аз нав пахш кунед.',
+      );
+    }
     const link = await prisma.telegramLink.findUnique({ where: { chatId } });
     if (!link) {
       // 👨‍👩‍👧 аъзои оила: танҳо «бекор кардан»
@@ -1609,6 +1626,23 @@ export async function handleUpdate(update: TgUpdate) {
   const cmd = cmdRaw.startsWith('/') ? cmdRaw.slice(1).split('@')[0].toLowerCase() : fromMenu ?? '';
   // Тугмаи меню (масалан «🛒 Рӯйхати харид») — бе аргумент
   const args = fromMenu ? [] : words;
+
+  // 📱 /start go_CODE — «як тугма»: корбари мавҷуда → тасдиқи воридшавӣ; нав → рақамро мепурсем
+  if (cmd === 'start' && args[0]?.startsWith('go_')) {
+    const r = await startQuickAuth(args[0].slice(3), chatId, String(msg.from?.id ?? ''));
+    if (r.status === 'expired') return send(chatId, T.tg.regExpired);
+    const ru = r.language === 'ru';
+    if (r.status === 'blocked') return send(chatId, ru ? '⛔ Ваш аккаунт заблокирован.' : '⛔ Ҳисоби шумо баста шудааст.');
+    if (r.status === 'closed') return send(chatId, ru ? '🔒 Регистрация сейчас закрыта.' : '🔒 Сабти ном ҳоло пӯшида аст.');
+    if (r.status === 'ask_contact') return send(chatId, T[r.language].regAskContact, { reply_markup: contactKeyboard(r.language) });
+    return send(
+      chatId,
+      ru
+        ? `🔐 <b>Вход в Ganj</b>\n👤 ${esc(r.name)}${r.device ? `\n📱 ${esc(r.device)}` : ''}\n\nВы сейчас нажали «Войти через Telegram» на сайте?\n⚠️ Если нет — нажмите «Нет» и никому не пересылайте ссылку.`
+        : `🔐 <b>Воридшавӣ ба Ganj</b>\n👤 ${esc(r.name)}${r.device ? `\n📱 ${esc(r.device)}` : ''}\n\nШумо ҳозир дар сайт «Бо Telegram ворид шудан»-ро пахш кардед?\n⚠️ Агар не — «Не»-ро пахш кунед ва линкро ба касе нафиристед.`,
+      { reply_markup: { inline_keyboard: [[{ text: ru ? '✅ Да, это я' : '✅ Ҳа, ин манам', callback_data: `go:y:${r.pendingId}` }, { text: ru ? '❌ Нет' : '❌ Не', callback_data: `go:n:${r.pendingId}` }]] } },
+    );
+  }
 
   // /start reg_CODE — сабти ном тавассути Telegram: рақамро мепурсем
   if (cmd === 'start' && args[0]?.startsWith('reg_')) {

@@ -406,6 +406,8 @@ model PendingRegistration {
   error           String?
   expiresAt       DateTime
   referredById    String?
+  mode            String   @default("register") // register | quick (як тугма: сабти ном ё воридшавӣ)
+  device          String? // «iPhone · Safari» — дар бот нишон дода мешавад
   createdAt       DateTime @default(now())
 
   @@index([chatId])
