@@ -1,4 +1,5 @@
 import { FamilyCard } from '../components/FamilyCard';
+import { DeleteAccountCard } from '../components/DeleteAccountCard';
 import { RateAlertCard, ReferralCard } from '../components/ReferralCard';
 import { RoutinesCard } from '../components/Routines';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -516,6 +517,9 @@ export default function SettingsPage() {
           <RatesCard />
           <CategoriesCard />
         </div>
+      </div>
+      <div className="mt-6">
+        <DeleteAccountCard />
       </div>
     </div>
   );

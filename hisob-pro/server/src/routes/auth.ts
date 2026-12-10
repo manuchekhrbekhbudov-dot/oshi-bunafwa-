@@ -381,6 +381,46 @@ router.patch(
   }),
 );
 
+/** 💾 Ҳамаи маълумоти худ — Excel (пеш аз нест кардани ҳисоб ҳам) */
+router.get(
+  '/me/export',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { buildBackup } = await import('../services/backup.js');
+    const b = await buildBackup(uid(req));
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="hisob-pro-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(b.buffer);
+  }),
+);
+
+/** 🗑 Корбар ҳисоби худро абадан нест мекунад (бо парол ва тасдиқ) */
+router.delete(
+  '/me',
+  requireAuth,
+  authLimiter,
+  asyncHandler(async (req, res) => {
+    const body = parse(z.object({ password: z.string().min(1).max(128), confirm: z.string().trim() }), req.body);
+    if (!['НЕСТ', 'УДАЛИТЬ', 'DELETE'].includes(body.confirm.toUpperCase())) throw badRequest('CONFIRM', 'Барои тасдиқ «НЕСТ» нависед', { fields: { confirm: 'Барои тасдиқ «НЕСТ» нависед' } });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: uid(req) } });
+    if (!(await verifyPassword(body.password, user.passwordHash))) {
+      throw badRequest('WRONG_PASSWORD', 'Парол нодуруст аст', { fields: { password: 'Парол нодуруст аст' } });
+    }
+    // Хайрбод дар Telegram (агар пайваст бошад) — пеш аз нест кардан
+    const link = await prisma.telegramLink.findUnique({ where: { userId: user.id } });
+    if (link) {
+      const { send, telegramEnabled } = await import('../services/telegram/transport.js');
+      if (telegramEnabled())
+        await send(link.chatId, user.language === 'ru' ? '🗑 Ваш аккаунт HISOB PRO удалён вместе со всеми данными. Будем рады видеть вас снова!' : '🗑 Ҳисоби шумо дар HISOB PRO бо ҳамаи маълумот нест шуд. Боз хуш омадед!').catch(() => undefined);
+    }
+    // CASCADE: ҳисобҳо, амалиётҳо, суратҳо, сессияҳо, Telegram ва ҳама чиз
+    await prisma.user.delete({ where: { id: user.id } });
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  }),
+);
+
 router.post(
   '/change-password',
   requireAuth,

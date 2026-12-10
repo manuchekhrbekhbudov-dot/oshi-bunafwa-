@@ -242,4 +242,39 @@ describe.skipIf(!hasDb)('🔐 амният: ҷудоии маълумоти ко
       await prisma.telegramLink.deleteMany({ where: { chatId: '990001' } });
     }
   });
+
+  it('🗑 корбар ҳисоби худро нест мекунад: парол + «НЕСТ», маълумот ҳама нест', async () => {
+    const C = request.agent(app);
+    process.env.REGISTRATION = 'open';
+    const u = (await C.post('/api/auth/register').send({ name: 'Рафтанӣ', email: 'leave@test.tj', password: 'parol1234' }).expect(201)).body.user;
+    delete process.env.REGISTRATION;
+    const acc = (await C.get('/api/accounts')).body.accounts[0].id;
+    await C.post('/api/transactions').send({ type: 'EXPENSE', amount: '10', accountId: acc, occurredAt: '2026-12-01T10:00' }).expect(201);
+    // ҳама намуди маълумот (бо робитаҳои Restrict) — то нест кардан ба хато наафтад
+    const d = (await C.post('/api/debts').send({ direction: 'LENT', counterparty: 'К', amount: '50', currency: 'TJS', issuedAt: '2026-12-01T10:00', accountId: acc }).expect(201)).body.debt;
+    await C.post(`/api/debts/${d.id}/payments`).send({ amount: '10', accountId: acc, paidAt: '2026-12-02T10:00' }).expect(201);
+    const g = (await C.post('/api/goals').send({ title: 'Г', target: '100' }).expect(201)).body.goal;
+    await C.post(`/api/goals/${g.id}/contributions`).send({ amount: '5', accountId: acc }).expect(201);
+    const acc2 = (await C.post('/api/accounts').send({ name: 'К2', type: 'CARD', currency: 'TJS' }).expect(201)).body.account.id;
+    await C.post('/api/transfers').send({ fromAccountId: acc, toAccountId: acc2, amount: '3', occurredAt: '2026-12-01T11:00' }).expect(201);
+    await C.post('/api/recurring').send({ title: 'И', amount: '20', dayOfMonth: 3, accountId: acc }).expect(201);
+    await C.post('/api/kids').send({ name: 'Б' }).expect(201);
+    await C.post('/api/family/invite').send({ name: 'З' });
+    await C.post('/api/cars').send({ name: 'М' }).expect(201);
+    await C.post('/api/wishes').send({ title: 'О', price: '9' }).expect(201);
+    await C.put('/api/lock/pin').send({ pin: '1234' });
+    const x = await C.get('/api/auth/me/export').expect(200);
+    expect(x.headers['content-type']).toContain('spreadsheetml');
+    await C.delete('/api/auth/me').send({ password: 'parol1234', confirm: 'ҳа' }).expect(400);
+    await C.delete('/api/auth/me').send({ password: 'galat1234', confirm: 'НЕСТ' }).expect(400);
+    expect(await prisma.user.findUnique({ where: { id: u.id } })).toBeTruthy();
+    await C.delete('/api/auth/me').send({ password: 'parol1234', confirm: 'нест' }).expect(200);
+    expect(await prisma.user.findUnique({ where: { id: u.id } })).toBeNull();
+    expect(await prisma.transaction.count({ where: { userId: u.id } })).toBe(0);
+    expect(await prisma.account.count({ where: { userId: u.id } })).toBe(0);
+    await C.get('/api/accounts').expect(401);
+    await request(app).post('/api/auth/login').send({ login: 'leave@test.tj', password: 'parol1234' }).expect(401);
+    // корбари дигар осеб надид
+    expect((await A.get('/api/accounts').expect(200)).body.accounts.length).toBeGreaterThan(0);
+  });
 });
