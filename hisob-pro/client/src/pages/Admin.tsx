@@ -116,7 +116,25 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-user', id], queryFn: () => api.get<Detail>(`/admin/users/${id}`) });
   const [msg, setMsg] = useState('');
+  const [checking, setChecking] = useState(false);
+  const botQ = useQuery({ queryKey: ['tg-bot'], queryFn: () => api.get<{ botUsername: string | null }>('/telegram/settings'), staleTime: 3600_000 });
   const d = q.data;
+  const botUrl = botQ.data?.botUsername ? `https://t.me/${botQ.data.botUsername}` : '';
+  const invite = d ? (ru ? `Здравствуйте, ${d.name}! Это HISOB PRO. Чтобы снова получать сообщения, откройте бота и нажмите «Start»: ${botUrl}` : `Салом, ${d.name}! Ин HISOB PRO. Барои гирифтани хабарҳо ботро кушоед ва «Start»-ро пахш кунед: ${botUrl}`) : '';
+  const digits = (d?.phone ?? '').replace(/\D/g, '');
+  const check = async () => {
+    setChecking(true);
+    try {
+      const r = await api.post<{ status: 'ok' | 'blocked' | 'error' | 'none'; detail?: string }>(`/admin/users/${id}/tg-check`, {});
+      toast(r.status === 'ok' ? (ru ? '✅ Бот доступен — сообщения доходят' : '✅ Бот дастрас — паёмҳо мерасанд') : r.status === 'none' ? (ru ? 'Telegram не подключён' : 'Telegram пайваст нест') : r.detail ?? '—', r.status === 'ok' ? 'success' : 'error');
+      void qc.invalidateQueries({ queryKey: ['admin-user', id] });
+      onChanged();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : String(e), 'error');
+    } finally {
+      setChecking(false);
+    }
+  };
   const max = Math.max(1, ...(d?.activity.map((a) => a.count) ?? [1]));
   const act = async (fn: () => Promise<unknown>, ok: string, closeAfter = false) => {
     try {
@@ -185,6 +203,17 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
                 {d.devices.map((x, i) => <p key={i} className="flex justify-between py-0.5"><span>📱 {x.device}</span><span className="text-white/50">👁 {ago(x.lastSeenAt, ru)}</span></p>)}
               </div>
             )}
+            {/* 📞 Роҳҳои дигари тамос — вақте бот баста аст ҳам */}
+            <div className="rounded-2xl bg-white/[0.06] p-3">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/50">{ru ? 'Связаться' : 'Тамос'}</p>
+              <div className="grid grid-cols-2 gap-2 text-sm font-semibold">
+                {d.telegram && <button onClick={() => void check()} disabled={checking} className="rounded-xl bg-white/10 px-3 py-2.5" data-testid="admin-tg-check">🔎 {checking ? '…' : ru ? 'Проверить бота' : 'Санҷидани бот'}</button>}
+                {d.telegram?.username && <a href={`https://t.me/${d.telegram.username}`} target="_blank" rel="noreferrer" className="rounded-xl bg-sky-500/20 px-3 py-2.5 text-center text-sky-200">✈️ {ru ? 'Написать лично' : 'Шахсан навиштан'}</a>}
+                {digits && <a href={`https://wa.me/${digits}?text=${encodeURIComponent(invite)}`} target="_blank" rel="noreferrer" className="rounded-xl bg-emerald-500/20 px-3 py-2.5 text-center text-emerald-200">💬 WhatsApp</a>}
+                {digits && <a href={`sms:+${digits}?&body=${encodeURIComponent(invite)}`} className="rounded-xl bg-white/10 px-3 py-2.5 text-center">✉️ SMS</a>}
+              </div>
+              {d.telegram?.blocked && <p className="mt-2 text-[11px] text-white/50">{ru ? 'В WhatsApp/SMS уже готов текст со ссылкой на бота.' : 'Дар WhatsApp/SMS матн бо пайванди бот тайёр аст.'}</p>}
+            </div>
             {d.telegram?.blocked && (
               <p className="rounded-2xl bg-rose-500/15 p-3 text-sm font-semibold text-rose-300">🚫 {ru ? 'Пользователь заблокировал бота — сообщения не доходят. Когда он снова откроет бота и нажмёт Start, отметка снимется сама.' : 'Корбар ботро баста — паём намерасад. Вақте ӯ ботро боз кушояд ва Start-ро пахш кунад, ин худ аз худ пок мешавад.'}</p>
             )}

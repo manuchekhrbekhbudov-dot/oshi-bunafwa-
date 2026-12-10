@@ -59,6 +59,28 @@ adminRouter.post(
   }),
 );
 
+/** 🔎 Ҳолати ҳақиқии Telegram-и корбар (бе фиристодани паём: «typing…») */
+adminRouter.post(
+  '/users/:id/tg-check',
+  asyncHandler(async (req, res) => {
+    const link = await prisma.telegramLink.findUnique({ where: { userId: req.params.id } });
+    if (!link) return res.json({ status: 'none' });
+    const { tgCall, markBotBlocked } = await import('../services/telegram/transport.js');
+    try {
+      await tgCall('sendChatAction', { chat_id: link.chatId, action: 'typing' });
+      await markBotBlocked(link.chatId, false);
+      return res.json({ status: 'ok' });
+    } catch (e) {
+      const msg = (e as Error).message ?? '';
+      if (/blocked by the user|user is deactivated/i.test(msg)) {
+        await markBotBlocked(link.chatId, true);
+        return res.json({ status: 'blocked', detail: telegramErrorText(msg) });
+      }
+      return res.json({ status: 'error', detail: telegramErrorText(msg) });
+    }
+  }),
+);
+
 adminRouter.post(
   '/users/:id/block',
   asyncHandler(async (req, res) => {

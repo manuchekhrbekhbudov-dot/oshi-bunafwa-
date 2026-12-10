@@ -56,6 +56,8 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     await U.get(`/api/admin/users/${uId}`).expect(403);
     await O.get('/api/admin/users/nope').expect(404);
     await O.post(`/api/admin/users/${uId}/message`).send({ text: 'Салом' }).expect(400); // Telegram нест
+    expect((await O.post(`/api/admin/users/${uId}/tg-check`).expect(200)).body.status).toBe('none');
+    await U.post(`/api/admin/users/${uId}/tg-check`).expect(403);
         // бастан → сессия ва воридшавӣ рад
     await O.post(`/api/admin/users/${uId}/block`).send({ blocked: true }).expect(200);
     await U.get('/api/accounts').expect(401);
