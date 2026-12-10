@@ -55,7 +55,15 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     expect(JSON.stringify(det)).not.toMatch(/"amount"|"balance"/);
     await U.get(`/api/admin/users/${uId}`).expect(403);
     await O.get('/api/admin/users/nope').expect(404);
-    await O.post(`/api/admin/users/${uId}/message`).send({ text: 'Салом' }).expect(400); // Telegram нест
+    // 📬 паём ҳамеша дар сайт мерасад (Telegram набошад ҳам)
+    expect((await O.post(`/api/admin/users/${uId}/message`).send({ text: 'Салом аз админ' }).expect(200)).body).toMatchObject({ site: true, telegram: 'none' });
+    const n = (await U.get('/api/notices').expect(200)).body;
+    expect(n.notices).toMatchObject([{ text: 'Салом аз админ' }]);
+    expect(n.botBlocked).toBe(false);
+    await O.post(`/api/notices/${n.notices[0].id}/read`).expect(200); // каси дигар хонда наметавонад
+    expect((await U.get('/api/notices')).body.notices).toHaveLength(1);
+    await U.post(`/api/notices/${n.notices[0].id}/read`).expect(200);
+    expect((await U.get('/api/notices')).body.notices).toHaveLength(0);
     expect((await O.post(`/api/admin/users/${uId}/tg-check`).expect(200)).body.status).toBe('none');
     await U.post(`/api/admin/users/${uId}/tg-check`).expect(403);
         // бастан → сессия ва воридшавӣ рад

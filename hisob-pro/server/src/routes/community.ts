@@ -39,23 +39,26 @@ adminRouter.get(
   }),
 );
 
-/** ✉️ Паём ба корбар тавассути бот */
+/** ✉️ Паём ба корбар: ҲАМЕША дар сайт (📬 block намешавад) + кӯшиш тавассути бот */
 adminRouter.post(
   '/users/:id/message',
   asyncHandler(async (req, res) => {
     const { text } = parse(z.object({ text: z.string().trim().min(1).max(2000) }), req.body);
-    const link = await prisma.telegramLink.findUnique({ where: { userId: req.params.id } });
-    if (!link) throw badRequest('NO_TELEGRAM', 'Ин корбар Telegram-ро пайваст накардааст');
+    const user = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true } });
+    if (!user) throw notFound('Корбар ёфт нашуд');
+    await prisma.notice.create({ data: { userId: user.id, text } });
+    const link = await prisma.telegramLink.findUnique({ where: { userId: user.id } });
+    if (!link) return res.json({ site: true, telegram: 'none' });
     const { send } = await import('../services/telegram/transport.js');
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     try {
       await send(link.chatId, `📢 <b>HISOB PRO</b>\n\n${esc(text)}`);
+      res.json({ site: true, telegram: 'sent' });
     } catch (e) {
       const msg = (e as Error).message ?? '';
       console.error('[admin message]', msg);
-      throw new HttpError(502, 'TELEGRAM_FAILED', telegramErrorText(msg));
+      res.json({ site: true, telegram: /blocked by the user|user is deactivated/i.test(msg) ? 'blocked' : 'failed', detail: telegramErrorText(msg) });
     }
-    res.json({ ok: true });
   }),
 );
 
@@ -99,6 +102,26 @@ adminRouter.delete(
     if (req.params.id === uid(req)) throw badRequest('SELF', 'Худатонро нест карда наметавонед');
     const r = await prisma.user.deleteMany({ where: { id: req.params.id } });
     if (!r.count) throw notFound('Корбар ёфт нашуд');
+    res.json({ ok: true });
+  }),
+);
+
+/* 📬 Паёмҳои сайт барои худи корбар */
+export const noticeRouter = Router();
+noticeRouter.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const [notices, link] = await Promise.all([
+      prisma.notice.findMany({ where: { userId: uid(req), readAt: null }, orderBy: { createdAt: 'asc' }, take: 20, select: { id: true, text: true, createdAt: true } }),
+      prisma.telegramLink.findUnique({ where: { userId: uid(req) }, select: { botBlockedAt: true } }),
+    ]);
+    res.json({ notices, botBlocked: !!link?.botBlockedAt });
+  }),
+);
+noticeRouter.post(
+  '/:id/read',
+  asyncHandler(async (req, res) => {
+    await prisma.notice.updateMany({ where: { id: req.params.id, userId: uid(req), readAt: null }, data: { readAt: new Date() } });
     res.json({ ok: true });
   }),
 );

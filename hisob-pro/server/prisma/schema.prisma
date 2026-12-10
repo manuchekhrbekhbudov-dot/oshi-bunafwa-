@@ -123,6 +123,7 @@ model User {
   meters            UtilityMeter[]
   vehicles          Vehicle[]
   todos             Todo[]
+  notices       Notice[]
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)
@@ -901,4 +902,16 @@ model Todo {
   createdAt  DateTime  @default(now())
 
   @@index([userId, done])
+}
+
+// 📬 Паёмҳо дар худи сайт (block карда намешаванд)
+model Notice {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([userId, readAt])
 }

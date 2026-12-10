@@ -217,11 +217,20 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
             {d.telegram?.blocked && (
               <p className="rounded-2xl bg-rose-500/15 p-3 text-sm font-semibold text-rose-300">🚫 {ru ? 'Пользователь заблокировал бота — сообщения не доходят. Когда он снова откроет бота и нажмёт Start, отметка снимется сама.' : 'Корбар ботро баста — паём намерасад. Вақте ӯ ботро боз кушояд ва Start-ро пахш кунад, ин худ аз худ пок мешавад.'}</p>
             )}
-            {d.telegram && !d.telegram.blocked && (
+            {(
               <div className="flex gap-2">
-                <input className="input min-w-0 flex-1" placeholder={ru ? 'Сообщение в Telegram…' : 'Паём ба Telegram…'} value={msg} onChange={(e) => setMsg(e.target.value)} data-testid="admin-msg" />
+                <input className="input min-w-0 flex-1" placeholder={ru ? 'Сообщение (сайт + Telegram)…' : 'Паём (сайт + Telegram)…'} value={msg} onChange={(e) => setMsg(e.target.value)} data-testid="admin-msg" />
                 <button className="seg-on grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white disabled:opacity-40" disabled={!msg.trim()} aria-label="send"
-                  onClick={() => void act(() => api.post(`/admin/users/${d.id}/message`, { text: msg }), ru ? 'Отправлено' : 'Фиристода шуд').then(() => setMsg(''))}>
+                  onClick={async () => {
+                    try {
+                      const r = await api.post<{ telegram: 'sent' | 'blocked' | 'failed' | 'none'; detail?: string }>(`/admin/users/${d.id}/message`, { text: msg });
+                      setMsg('');
+                      toast(r.telegram === 'sent' ? (ru ? '✅ Отправлено: сайт + Telegram' : '✅ Фиристода шуд: сайт + Telegram') : ru ? '📬 Дойдёт на сайте (Telegram недоступен)' : '📬 Дар сайт мерасад (Telegram дастрас нест)');
+                      void qc.invalidateQueries({ queryKey: ['admin-user', id] });
+                    } catch (e) {
+                      toast(e instanceof ApiError ? e.message : String(e), 'error');
+                    }
+                  }}>
                   <MessageSquare className="h-4 w-4" />
                 </button>
               </div>

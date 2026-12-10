@@ -34,7 +34,7 @@ import aiRouter from './routes/ai.js';
 import familyRouter from './routes/family.js';
 import bodyRouter from './routes/body.js';
 import kidsRouter from './routes/kids.js';
-import { adminRouter, referralRouter } from './routes/community.js';
+import { adminRouter, noticeRouter, referralRouter } from './routes/community.js';
 import { carRouter, giftRouter, todoRouter, utilityRouter, wishRouter } from './routes/extras.js';
 import voiceRouter from './routes/voice.js';
 
@@ -108,6 +108,7 @@ export function createApp() {
   api.use('/kids', requireAuth, kidsRouter);
   api.use('/admin', requireAuth, adminRouter);
   api.use('/referral', requireAuth, referralRouter);
+  api.use('/notices', requireAuth, noticeRouter);
   api.use('/wishes', requireAuth, wishRouter);
   api.use('/gifts', requireAuth, giftRouter);
   api.use('/utilities', requireAuth, utilityRouter);

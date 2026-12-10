@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { VoiceButton } from '../Voice';
 import { OfflineSync } from '../OfflineSync';
 import { Onboarding } from '../Onboarding';
+import { NoticeCenter } from '../NoticeCenter';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import {
@@ -362,6 +363,7 @@ export function AppLayout() {
         <Topbar onMenu={() => setDrawer(true)} />
         <main ref={mainRef} className="mx-auto max-w-[1400px] px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pb-12">
           {/* 🎬 ҳар саҳифа бо ҳамворӣ пайдо мешавад */}
+          <NoticeCenter />
           <div key={location.pathname} className="page-enter">
             {/* Ҳангоми боргирии саҳифа сарлавҳа ва меню мемонанд — танҳо скелет */}
             <Suspense fallback={<PageSkeleton />}>
