@@ -60,7 +60,8 @@ export async function registrationPolicy(): Promise<RegistrationPolicy> {
   const mode = registrationMode();
   if (mode === 'closed') return { email: false, telegram: false };
   if (mode === 'open') return { email: true, telegram: telegramEnabled() };
-  if ((await prisma.user.count({ where: { deletedAt: null } })) === 0) return { email: true, telegram: false };
+  // Корбари аввал (соҳиб): Telegram (асосӣ) ё email (захира, агар бот кор накунад)
+  if ((await prisma.user.count({ where: { deletedAt: null } })) === 0) return { email: true, telegram: telegramEnabled() };
   const setting = ((await getSetting('registration')) ?? 'telegram') as OwnerRegistration;
   return { email: false, telegram: setting === 'telegram' && telegramEnabled() };
 }

@@ -62,7 +62,7 @@ describe.skipIf(!hasDb)('сабти ном тавассути рақами Teleg
   });
 
   it('корбари аввал (соҳиб) бо email сабти ном мекунад', async () => {
-    expect((await request(app).get('/api/auth/registration')).body).toMatchObject({ open: true, email: true, telegram: false });
+    expect((await request(app).get('/api/auth/registration')).body).toMatchObject({ open: true, email: true, telegram: true });
     await owner.post('/api/auth/register').send({ name: 'Соҳиб', email: 'owner@test.tj', password: 'parol1234' }).expect(201);
     expect((await owner.get('/api/auth/me')).body.user.isOwner).toBe(true);
   });

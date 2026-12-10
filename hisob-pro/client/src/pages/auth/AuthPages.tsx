@@ -325,7 +325,8 @@ function TelegramRegisterForm() {
 }
 
 export function RegisterPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const [viaEmail, setViaEmail] = useState(false);
   const registration = useRegistration();
   const closed = registration && !registration.open;
   return (
@@ -339,10 +340,17 @@ export function RegisterPage() {
           <ShieldCheck className="h-5 w-5 shrink-0" />
           {t('registrationClosed')}
         </div>
-      ) : registration.email ? (
-        <EmailRegisterForm />
+      ) : registration.telegram && !viaEmail ? (
+        <>
+          <TelegramRegisterForm />
+          {registration.email && (
+            <button type="button" onClick={() => setViaEmail(true)} className="mt-4 w-full text-center text-xs text-slate-500 hover:underline" data-testid="reg-email-fallback">
+              {lang === 'ru' ? 'Нет Telegram? Зарегистрироваться по email' : 'Telegram надоред? Бо email сабти ном'}
+            </button>
+          )}
+        </>
       ) : (
-        <TelegramRegisterForm />
+        <EmailRegisterForm />
       )}
       <p className="mt-6 text-center text-sm text-slate-500">
         {t('haveAccount')}{' '}
