@@ -50,8 +50,10 @@ adminRouter.post(
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     try {
       await send(link.chatId, `📢 <b>HISOB PRO</b>\n\n${esc(text)}`);
-    } catch {
-      throw new HttpError(502, 'TELEGRAM_FAILED', 'Паём фиристода нашуд');
+    } catch (e) {
+      const msg = (e as Error).message ?? '';
+      console.error('[admin message]', msg);
+      throw new HttpError(502, 'TELEGRAM_FAILED', telegramErrorText(msg));
     }
     res.json({ ok: true });
   }),
@@ -90,3 +92,13 @@ referralRouter.get(
     res.json({ code, url: `${config.appUrl.replace(/\/$/, '')}/register?ref=${code}`, count });
   }),
 );
+
+/** Хатои Telegram → матни фаҳмо барои соҳиб */
+export function telegramErrorText(msg: string) {
+  if (/blocked by the user/i.test(msg)) return 'Ин корбар ботро баста (block) кардааст — паём ба ӯ намерасад';
+  if (/chat not found|user is deactivated|PEER_ID_INVALID/i.test(msg)) return 'Чати Telegram-и ин корбар ёфт нашуд (шояд аккаунташро нест кардааст ё ботро пок кардааст)';
+  if (/Too Many Requests|retry after/i.test(msg)) return 'Telegram муваққатан маҳдуд кард — пас аз чанд сония боз кӯшиш кунед';
+  if (/can't parse entities/i.test(msg)) return 'Матн аломати нодуруст дорад';
+  if (/fetch failed|ECONN|ETIMEDOUT|ENOTFOUND/i.test(msg)) return 'Сервер ба Telegram пайваст шуда натавонист — баъдтар кӯшиш кунед';
+  return `Telegram: ${msg.replace(/^Telegram sendMessage:\s*/, '').slice(0, 160) || 'хато'}`;
+}

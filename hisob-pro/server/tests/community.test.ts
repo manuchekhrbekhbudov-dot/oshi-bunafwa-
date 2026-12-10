@@ -70,3 +70,12 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     expect(await prisma.user.findUnique({ where: { id: uId } })).toBeNull();
   });
 });
+
+import { telegramErrorText } from '../src/routes/community.js';
+describe('✉️ хатои Telegram барои админ', () => {
+  it('матни фаҳмо', () => {
+    expect(telegramErrorText('Telegram sendMessage: Forbidden: bot was blocked by the user')).toContain('ботро баста');
+    expect(telegramErrorText('Telegram sendMessage: Bad Request: chat not found')).toContain('ёфт нашуд');
+    expect(telegramErrorText('Telegram sendMessage: Bad Request: something new')).toBe('Telegram: Bad Request: something new');
+  });
+});
