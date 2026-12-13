@@ -1,0 +1,13 @@
+out/ganj-reel-silent.mp4
+out/audio.wav
+out/build.log
+out/frames/t-*.png
+!out/frames/t-0.00.png
+!out/frames/t-1.20.png
+!out/frames/t-6.60.png
+!out/frames/t-9.80.png
+!out/frames/t-13.80.png
+!out/frames/t-17.80.png
+!out/frames/t-21.20.png
+!out/frames/t-25.00.png
+node_modules/
