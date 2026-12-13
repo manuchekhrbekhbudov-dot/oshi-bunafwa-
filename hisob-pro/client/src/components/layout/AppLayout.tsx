@@ -297,7 +297,7 @@ function BottomNav() {
   ];
   const active = items.findIndex((i) => (i.to === '/' ? pathname === '/' : pathname.startsWith(i.to)));
   return (
-    // Шишаи торик бо «ҳаби» лағжанда — танҳо нишонаҳо; номҳо барои screen reader мемонанд
+    // Шиша бо «ҳаби» лағжанда; нишона + номи кӯтоҳ (дар ранги равшан — шишаи сафед)
     <nav className="dock dock-ig fixed inset-x-3 z-30 grid grid-cols-5 lg:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }} aria-label="Menu">
       <span
         className="dock-ig-pill"
@@ -307,7 +307,7 @@ function BottomNav() {
       {items.map((i, n) => (
         <NavLink key={i.to} to={i.to} end={i.to === '/'} className={clsx('dock-item dock-ig-item', n === active && 'is-active')} aria-label={t(i.key)} title={t(i.key)}>
           <i.icon className="dock-ig-icon" strokeWidth={n === active ? 2.6 : 2} />
-          <span className="sr-only">{t(i.key)}</span>
+          <span className="dock-ig-label">{t(i.key)}</span>
         </NavLink>
       ))}
     </nav>
