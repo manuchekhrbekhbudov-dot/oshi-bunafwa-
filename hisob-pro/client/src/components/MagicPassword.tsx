@@ -6,7 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Check, Eye, EyeOff, Lock } from 'lucide-react';
+import { Eye, EyeOff, Lock } from 'lucide-react';
 import { useI18n } from '../i18n';
 
 export type PwFx = 'idle' | 'break' | 'success';
@@ -51,8 +51,8 @@ export function MagicPassword({ value, onChange, invalid, autoComplete, fx = 'id
     ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     frozen.current = Math.max(1, Math.min(value.length || 1, 24));
     const w = Math.max(6, ctx.measureText('•'.repeat(frozen.current)).width / frozen.current);
-    setDots({ x: parseFloat(cs.paddingLeft) + w / 2, center: el.clientWidth / 2 });
-    const tmo = setTimeout(() => onFxEnd?.(fx), fx === 'break' ? 1100 : 800);
+    setDots({ x: parseFloat(cs.paddingLeft) + w / 2, center: (el.parentElement?.getBoundingClientRect().width ?? el.offsetWidth) / 2 });
+    const tmo = setTimeout(() => onFxEnd?.(fx), fx === 'break' ? 1200 : 1000);
     return () => clearTimeout(tmo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fx]);
@@ -91,9 +91,21 @@ export function MagicPassword({ value, onChange, invalid, autoComplete, fx = 'id
               } as React.CSSProperties;
               return <span key={i} className="mp-dot" style={style} />;
             })}
+            {fx === 'break' && (
+              <svg className="mp-crack" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden>
+                <path d="M2 11 L14 8 L22 13 L33 6 L41 12 L52 7 L60 14 L71 8 L79 12 L90 7 L98 10" pathLength={1} />
+              </svg>
+            )}
             {fx === 'success' && (
-              <span className="mp-check" style={{ left: `${dots.center}px` }}>
-                <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+              <span className="mp-burst" style={{ left: `${dots.center}px` }}>
+                <span className="mp-ring" />
+                <span className="mp-ring mp-ring2" />
+                {Array.from({ length: 14 }, (_, k) => (
+                  <span key={k} className="mp-spark" style={{ '--a': `${(360 / 14) * k}deg`, '--d': `${46 + (k % 3) * 18}px`, '--k': k } as React.CSSProperties} />
+                ))}
+                <span className="mp-check">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>
+                </span>
               </span>
             )}
           </span>
@@ -102,8 +114,15 @@ export function MagicPassword({ value, onChange, invalid, autoComplete, fx = 'id
           {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
+      {st && value && (
+        <div className="mp-meter mt-2 grid grid-cols-3 gap-1.5" aria-hidden>
+          {[1, 2, 3].map((k) => (
+            <span key={k} className={clsx('mp-seg', st.level >= k && `on lv${st.level}`)} />
+          ))}
+        </div>
+      )}
       {st && (
-        <p className={clsx('mt-1.5 text-xs font-medium transition-colors', fx === 'break' || st.level === 1 ? 'text-rose-500' : st.level >= 2 ? 'text-emerald-500' : 'text-slate-500')} data-testid="mp-hint">
+        <p className={clsx('mt-1.5 text-xs font-medium transition-colors', fx === 'break' || st.level === 1 ? 'text-rose-500' : st.level === 3 ? 'text-emerald-500' : st.level === 2 ? 'text-violet-500' : 'text-slate-500')} data-testid="mp-hint">
           {st.text}
         </p>
       )}
@@ -114,5 +133,5 @@ export function MagicPassword({ value, onChange, invalid, autoComplete, fx = 'id
 /** Корти воридшавӣ нарм хира мешавад (баъди ✓) */
 export function dissolveAuthCard() {
   document.querySelector('.auth-card')?.classList.add('auth-leave');
-  return new Promise((r) => setTimeout(r, 420));
+  return new Promise((r) => setTimeout(r, 470));
 }

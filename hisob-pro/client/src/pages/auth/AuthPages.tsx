@@ -79,7 +79,7 @@ export function LoginPage() {
       const commit = await loginDeferred(loginId, password);
       // ✓-и сабз → корт хира мешавад → саҳифаи асосӣ
       setFx('success');
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, 1000));
       await dissolveAuthCard();
       commit();
       nav('/', { replace: true });
