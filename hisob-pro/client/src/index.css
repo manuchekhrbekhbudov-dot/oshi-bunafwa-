@@ -775,3 +775,32 @@ html:not(.dark) .dock-ig-item.is-active { color: #fff; }
   .app-header .ml-auto .rounded-xl.p-1 button { padding-left: .35rem; padding-right: .35rem; }
   .app-header > div { gap: .4rem; padding-left: .6rem; padding-right: .6rem; }
 }
+
+/* ═════════ 🔑 Майдони парол: «шикаст» ва «✓» ═════════ */
+.mp-hide { color: transparent !important; -webkit-text-fill-color: transparent; caret-color: transparent; }
+.mp-dot { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 9999px; background: currentColor; color: #0f172a; }
+.dark .mp-dot { color: #fff; }
+/* пароли нодуруст: майдон кач мешавад, нуқтаҳо меафтанд */
+.mp-break { animation: mp-tilt 1.1s cubic-bezier(.3, .7, .3, 1) both; transform-origin: 14% 50%; }
+.mp-break .input { border-color: #f43f5e !important; box-shadow: 0 0 0 4px rgba(244, 63, 94, .15) !important; }
+.mp-break .mp-dot { animation: mp-fall .95s cubic-bezier(.45, 0, .8, .4) both; animation-delay: calc(var(--rev) * 28ms + 80ms); }
+@keyframes mp-tilt {
+  0% { transform: rotate(0); } 14% { transform: rotate(4.5deg) translateY(2px); } 55% { transform: rotate(5.5deg) translateY(3px); }
+  80% { transform: rotate(-1deg); } 100% { transform: rotate(0); }
+}
+@keyframes mp-fall {
+  0% { transform: translate(0, 0); opacity: 1; }
+  25% { transform: translate(calc(var(--dx) * .3), 8px); opacity: 1; }
+  100% { transform: translate(var(--dx), 160px) rotate(40deg); opacity: 0; }
+}
+/* пароли дуруст: нуқтаҳо ба марказ → ✓ */
+.mp-success .input { border-color: #22c55e !important; box-shadow: 0 0 0 4px rgba(34, 197, 94, .15) !important; }
+.mp-success .mp-dot { animation: mp-gather .38s cubic-bezier(.5, 0, .2, 1) both; animation-delay: calc(var(--i) * 12ms); }
+@keyframes mp-gather { to { transform: translateX(var(--to)) scale(.5); opacity: 0; } }
+.mp-check { position: absolute; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 9999px; background: #22c55e; color: #fff;
+  display: grid; place-items: center; box-shadow: 0 0 0 6px rgba(34, 197, 94, .18); animation: mp-pop .4s .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes mp-pop { from { transform: scale(0); } to { transform: scale(1); } }
+/* корт хира шуда мепарад → саҳифаи асосӣ */
+.auth-card.auth-leave { animation: auth-leave .42s ease-in forwards; }
+@keyframes auth-leave { to { opacity: 0; filter: blur(10px); transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .mp-break, .mp-break .mp-dot, .mp-success .mp-dot, .mp-check, .auth-card.auth-leave { animation-duration: 1ms !important; } }

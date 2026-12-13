@@ -14,6 +14,8 @@ interface AuthCtx {
   retry: () => void;
   login: (login: string, password: string) => Promise<void>;
   restore: (login: string, password: string) => Promise<void>;
+  /** Воридшавӣ бе гузариши фаврӣ: аввал ✓ нишон дода мешавад, баъд commit() */
+  loginDeferred: (login: string, password: string) => Promise<() => void>;
   /** Забонро иваз мекунад ва дар ҳисоб ҳам сабт мекунад (то пас аз навсозӣ барнагардад) */
   changeLanguage: (l: 'tg' | 'ru') => void;
   register: (name: string, email: string, password: string) => Promise<void>;
@@ -121,6 +123,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetData();
     setUser(r.user);
   };
+  const loginDeferred = async (loginId: string, password: string) => {
+    const r = await api.post<{ user: User }>('/auth/login', { login: loginId, password });
+    return () => {
+      markUnlocked();
+      resetData();
+      setUser(r.user);
+    };
+  };
   const restore = async (loginId: string, password: string) => {
     const r = await api.post<{ user: User }>('/auth/restore', { login: loginId, password });
     markUnlocked();
@@ -150,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         retry,
         login,
         restore,
+        loginDeferred,
         changeLanguage,
         register,
         logout,

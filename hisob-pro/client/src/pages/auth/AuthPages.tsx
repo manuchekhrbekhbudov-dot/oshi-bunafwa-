@@ -12,6 +12,7 @@ import { api, ApiError } from '../../lib/api';
 import type { User } from '../../lib/types';
 import type { DictKey } from '../../i18n/dict';
 import { OrDivider, TelegramQuick } from '../../components/TelegramQuick';
+import { MagicPassword, dissolveAuthCard, passwordStrength, type PwFx } from '../../components/MagicPassword';
 
 function PasswordInput({ value, onChange, invalid, autoComplete }: { value: string; onChange: (v: string) => void; invalid?: boolean; autoComplete?: string }) {
   const [show, setShow] = useState(false);
@@ -56,7 +57,7 @@ function FormError({ msg }: { msg: string }) {
 
 export function LoginPage() {
   const { t } = useI18n();
-  const { login, restore } = useAuth();
+  const { loginDeferred, restore } = useAuth();
   const { lang } = useI18n();
   const ru = lang === 'ru';
   const nav = useNavigate();
@@ -65,21 +66,29 @@ export function LoginPage() {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
   const [deletedDays, setDeletedDays] = useState<number | null>(null);
+  const [fx, setFx] = useState<PwFx>('idle');
   const registration = useRegistration();
   const justDeleted = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('deleted');
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setErr('');
     setDeletedDays(null);
+    if (fx !== 'idle') return;
     setLoading(true);
     try {
-      await login(loginId, password);
+      const commit = await loginDeferred(loginId, password);
+      // ✓-и сабз → корт хира мешавад → саҳифаи асосӣ
+      setFx('success');
+      await new Promise((r) => setTimeout(r, 800));
+      await dissolveAuthCard();
+      commit();
       nav('/', { replace: true });
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'ACCOUNT_DELETED') setDeletedDays(Number(e.details.daysLeft) || 0);
-      else setErr(e instanceof ApiError ? e.message : String(e));
-    } finally {
       setLoading(false);
+      if (e instanceof ApiError && e.code === 'ACCOUNT_DELETED') return setDeletedDays(Number(e.details.daysLeft) || 0);
+      setErr(e instanceof ApiError ? e.message : String(e));
+      // пароли нодуруст: майдон «мешиканад», нуқтаҳо меафтанд
+      if (e instanceof ApiError && e.status === 401 && password) setFx('break');
     }
   };
   const doRestore = async () => {
@@ -132,15 +141,26 @@ export function LoginPage() {
           />
         </Field>
         <Field label={t('password')}>
-          <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" />
+          <MagicPassword
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+            fx={fx}
+            onFxEnd={(f) => {
+              if (f === 'break') {
+                setPassword('');
+                setFx('idle');
+              }
+            }}
+          />
         </Field>
         <div className="text-right">
           <Link to="/forgot-password" className="text-xs font-semibold text-brand-500 hover:underline">
             {t('forgotPassword')}
           </Link>
         </div>
-        <Button type="submit" size="lg" className="w-full justify-center" loading={loading}>
-          {t('login')}
+        <Button type="submit" size="lg" className={fx === 'success' ? 'w-full justify-center !bg-none !bg-emerald-500 !shadow-emerald-500/30' : 'w-full justify-center'} loading={loading && fx !== 'success'} data-testid="login-go">
+          {fx === 'success' ? `✓ ${ru ? 'Вход выполнен' : 'Ворид шудед'}` : t('login')}
         </Button>
         {registration?.open && (
           <p className="text-center text-sm text-slate-500">
@@ -157,7 +177,8 @@ export function LoginPage() {
 
 /** Корбари аввал (соҳиб) ё реҷаи open: ном + email + парол */
 function EmailRegisterForm() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const [fx, setFx] = useState<PwFx>('idle');
   const { register } = useAuth();
   const nav = useNavigate();
   const [name, setName] = useState('');
@@ -170,6 +191,7 @@ function EmailRegisterForm() {
     e.preventDefault();
     setErr('');
     setFields({});
+    if (passwordStrength(password, lang === 'ru').level < 2) return setFx('break');
     setLoading(true);
     try {
       await register(name, email, password);
@@ -192,8 +214,19 @@ function EmailRegisterForm() {
       <Field label={t('email')} error={fields.email}>
         <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail className="h-4 w-4" />} autoComplete="email" invalid={!!fields.email} required />
       </Field>
-      <Field label={t('password')} error={fields.password} hint={t('passwordRule')}>
-        <PasswordInput value={password} onChange={setPassword} invalid={!!fields.password} autoComplete="new-password" />
+      <Field label={t('password')} error={fields.password}>
+        <MagicPassword
+          value={password}
+          onChange={setPassword}
+          invalid={!!fields.password}
+          autoComplete="new-password"
+          strength
+          fx={fx}
+          onFxEnd={() => {
+            setPassword('');
+            setFx('idle');
+          }}
+        />
       </Field>
       <Button type="submit" size="lg" className="w-full justify-center" loading={loading}>
         {t('register')}
@@ -217,11 +250,13 @@ function TelegramRegisterForm() {
   const [loading, setLoading] = useState(false);
   const [flow, setFlow] = useState<{ url: string; pollToken: string } | null>(null);
   const [chatOpened, setChatOpened] = useState(false);
+  const [fx, setFx] = useState<PwFx>('idle');
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setErr('');
     setFields({});
+    if (passwordStrength(password, lang === 'ru').level < 2) return setFx('break');
     setLoading(true);
     try {
       const r = await api.post<{ url: string; pollToken: string }>('/auth/register/telegram', {
@@ -318,8 +353,19 @@ function TelegramRegisterForm() {
       <Field label={t('name')} error={fields.name}>
         <Input value={name} onChange={(e) => setName(e.target.value)} leading={<UserIcon className="h-4 w-4" />} autoComplete="name" invalid={!!fields.name} required />
       </Field>
-      <Field label={t('password')} error={fields.password} hint={t('passwordRule')}>
-        <PasswordInput value={password} onChange={setPassword} invalid={!!fields.password} autoComplete="new-password" />
+      <Field label={t('password')} error={fields.password}>
+        <MagicPassword
+          value={password}
+          onChange={setPassword}
+          invalid={!!fields.password}
+          autoComplete="new-password"
+          strength
+          fx={fx}
+          onFxEnd={() => {
+            setPassword('');
+            setFx('idle');
+          }}
+        />
       </Field>
       <Field label={t('emailOptional')} error={fields.email}>
         <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail className="h-4 w-4" />} autoComplete="email" invalid={!!fields.email} />
