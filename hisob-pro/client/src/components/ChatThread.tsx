@@ -13,7 +13,7 @@ const time = (iso: string) =>
   new Date(iso).toLocaleString('ru-RU', { timeZone: 'Asia/Dushanbe', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /** mode=admin: паёмҳои админ — рост; mode=user: паёмҳои корбар — рост */
-export function ChatThread({ mode, userId, className = '' }: { mode: 'admin' | 'user'; userId?: string; className?: string }) {
+export function ChatThread({ mode, userId, className = '', initialText = '' }: { mode: 'admin' | 'user'; userId?: string; className?: string; initialText?: string }) {
   const { lang } = useI18n();
   const ru = lang === 'ru';
   const toast = useToast();
@@ -21,7 +21,7 @@ export function ChatThread({ mode, userId, className = '' }: { mode: 'admin' | '
   const key = mode === 'admin' ? ['admin-chat', userId] : ['support-chat'];
   const url = mode === 'admin' ? `/admin/users/${userId}/chat` : '/notices/chat';
   const q = useQuery({ queryKey: key, queryFn: () => api.get<{ messages: Msg[] }>(url), refetchInterval: 10_000, refetchOnWindowFocus: true });
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const msgs = q.data?.messages ?? [];
@@ -81,7 +81,7 @@ export function ChatThread({ mode, userId, className = '' }: { mode: 'admin' | '
       </div>
       <div className="flex gap-2 border-t border-slate-200 p-2 dark:border-white/10">
         <textarea
-          rows={1}
+          rows={Math.min(4, Math.max(1, text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 26)), 0)))}
           className="input min-h-[44px] min-w-0 flex-1 resize-none py-2.5"
           placeholder={mode === 'admin' ? (ru ? 'Сообщение клиенту…' : 'Паём ба клиент…') : ru ? 'Ваше сообщение…' : 'Паёми шумо…'}
           value={text}

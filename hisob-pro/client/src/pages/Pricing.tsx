@@ -58,6 +58,21 @@ export default function PricingPage() {
           <p className="mt-1 text-3xl font-black">{b?.prices.month ?? 19} <span className="text-base font-semibold text-slate-500">{ru ? 'сомони / мес' : 'сомонӣ / моҳ'}</span></p>
           <p className="text-sm font-semibold text-emerald-500">{ru ? `или ${b?.prices.year ?? 149} сомони в год (−35%)` : `ё ${b?.prices.year ?? 149} сомонӣ дар сол (−35%)`}</p>
           <ul className="mt-4 space-y-2 text-sm">{PRO.map((f) => <li key={f} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />{f}</li>)}</ul>
+          {b?.enabled && !b.owner && (
+            <div className="mt-5 grid gap-2" data-testid="buy">
+              {([['month', b.prices.month, ru ? '1 месяц' : '1 моҳ'], ['year', b.prices.year, ru ? '1 год' : '1 сол']] as const).map(([k, price, label]) => (
+                <button
+                  key={k}
+                  onClick={() => nav(`/support?text=${encodeURIComponent(ru ? `Здравствуйте! Хочу купить Ganj Pro на ${label} (${price} сомони).` : `Салом! Мехоҳам Ganj Pro барои ${label} (${price} сомонӣ) харам.`)}`)}
+                  className={clsx('flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-black', k === 'year' ? 'bg-gradient-to-r from-amber-300 to-amber-500 text-slate-900' : 'border border-slate-300 bg-slate-50 dark:border-white/15 dark:bg-white/10')}
+                  data-testid={`buy-${k}`}
+                >
+                  <span>💳 {ru ? 'Купить' : 'Харидан'} — {label}</span>
+                  <span>{price} {ru ? 'сомони' : 'сомонӣ'}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {b?.trialAvailable && (
             <button onClick={() => void trial()} className="mt-5 w-full rounded-2xl bg-gradient-to-r from-amber-300 to-amber-500 py-3 text-sm font-black text-slate-900" data-testid="trial">
               🎁 {ru ? `${b.prices.trialDays} дней бесплатно` : `${b.prices.trialDays} рӯз ройгон`}
@@ -73,7 +88,7 @@ export default function PricingPage() {
             <li>{ru ? 'Отправьте фото чека в «Поддержку».' : 'Акси чекро ба «Дастгирӣ» фиристед.'}</li>
             <li>{ru ? 'Мы включим Pro — придёт сообщение в Telegram.' : 'Мо Pro-ро фаъол мекунем — дар Telegram хабар меояд.'}</li>
           </ol>
-          <button onClick={() => nav('/support')} className="mt-4 w-full rounded-2xl bg-white/10 py-3 font-bold" data-testid="pay-support">💬 {ru ? 'Написать в поддержку' : 'Ба дастгирӣ навиштан'}</button>
+          <button onClick={() => nav('/support')} className="mt-4 w-full rounded-2xl border border-slate-300 bg-slate-50 py-3 font-bold dark:border-white/15 dark:bg-white/10" data-testid="pay-support">💬 {ru ? 'Написать в поддержку' : 'Ба дастгирӣ навиштан'}</button>
         </Card>
       )}
     </div>
