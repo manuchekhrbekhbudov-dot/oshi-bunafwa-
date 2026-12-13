@@ -82,6 +82,7 @@ import {
 import {
   botUsername,
   markBotBlocked,
+  runBulk,
   send,
   sendAlbum,
   sendDocument,
@@ -294,11 +295,9 @@ export async function sendDailySummaries(now = new Date()) {
   const hour = Number(formatInTimeZone(now, TZ, 'H'));
   if (hour < DAILY_HOUR) return { sent: 0, waiting: true };
   const day = todayKey(now);
-  const links = await prisma.telegramLink.findMany({
-    where: { notifyDaily: true, step: 'done', OR: [{ lastDailyDay: null }, { lastDailyDay: { not: day } }] },
-  });
+  const links = pagedLinks({ notifyDaily: true, step: 'done', OR: [{ lastDailyDay: null }, { lastDailyDay: { not: day } }] });
   let sent = 0;
-  for (const link of links) {
+  for await (const link of links) {
     const claimed = await prisma.telegramLink.updateMany({
       where: { id: link.id, OR: [{ lastDailyDay: null }, { lastDailyDay: { not: day } }] },
       data: { lastDailyDay: day },
@@ -346,14 +345,24 @@ async function release(linkId: string, field: ScheduleField, prev: string | null
   await prisma.telegramLink.update({ where: { id: linkId }, data: { [field]: prev } });
 }
 
+/** Ҳамаи пайвастҳо қисм-қисм (500-тоӣ) — бо садҳо ҳазор корбар ҳам хотира пур намешавад */
+const LINK_PAGE = 500;
+async function* pagedLinks(where: Prisma.TelegramLinkWhereInput) {
+  let last = '';
+  for (;;) {
+    const page = await prisma.telegramLink.findMany({ where: { AND: [where, { id: { gt: last } }] }, orderBy: { id: 'asc' }, take: LINK_PAGE });
+    for (const l of page) yield l;
+    if (page.length < LINK_PAGE) return;
+    last = page[page.length - 1].id;
+  }
+}
+
 function dueLinks(field: ScheduleField, key: string, onlyNotify = false) {
-  return prisma.telegramLink.findMany({
-    where: {
-      step: 'done',
-      ...(onlyNotify ? { notifyDaily: true } : {}),
-      OR: [{ [field]: null }, { [field]: { not: key } }],
-    } as Prisma.TelegramLinkWhereInput,
-  });
+  return pagedLinks({
+    step: 'done',
+    ...(onlyNotify ? { notifyDaily: true } : {}),
+    OR: [{ [field]: null }, { [field]: { not: key } }],
+  } as Prisma.TelegramLinkWhereInput);
 }
 
 async function periodData(userId: string, from: string, to: string) {
@@ -377,7 +386,7 @@ export async function sendDebtReminders(now = new Date()) {
   const today = todayKey(now);
   const tomorrow = shiftDay(today, 1);
   let sent = 0;
-  for (const link of await dueLinks('lastReminderDay', today)) {
+  for await (const link of dueLinks('lastReminderDay', today)) {
     const debts = await prisma.debt.findMany({ where: { userId: link.userId, dueDate: { not: null } }, include: { payments: true } });
     const items: ReminderItem[] = [];
     const nudges: { name: string; amount: string; phone: string | null; due: string }[] = [];
@@ -425,7 +434,7 @@ export async function sendWeeklyReports(now = new Date()) {
   else return { sent: 0, waiting: true };
   const to = shiftDay(from, 6);
   let sent = 0;
-  for (const link of await dueLinks('lastWeeklyKey', from, true)) {
+  for await (const link of dueLinks('lastWeeklyKey', from, true)) {
     if (!(await claim(link.id, 'lastWeeklyKey', from))) continue;
     try {
       const d = await comparePeriods(link.userId, from, to);
@@ -448,7 +457,7 @@ export async function sendMonthlyReports(now = new Date()) {
   const from = `${month}-01`;
   const to = shiftDay(`${today.slice(0, 7)}-01`, -1);
   let sent = 0;
-  for (const link of await dueLinks('lastMonthlyKey', month, true)) {
+  for await (const link of dueLinks('lastMonthlyKey', month, true)) {
     if (!(await claim(link.id, 'lastMonthlyKey', month))) continue;
     try {
       const d = await comparePeriods(link.userId, from, to);
@@ -484,7 +493,7 @@ export async function sendBackups(now = new Date()) {
   if (localHour(now) < DAILY_HOUR) return { sent: 0, waiting: true };
   const today = todayKey(now);
   let sent = 0;
-  for (const link of await dueLinks('lastBackupDay', today)) {
+  for await (const link of dueLinks('lastBackupDay', today)) {
     if (!(await claim(link.id, 'lastBackupDay', today))) continue;
     try {
       const b = await buildBackup(link.userId);
@@ -902,9 +911,9 @@ export async function sendHealthWeekly(now = new Date()) {
   else if (dow === 1) from = weekStart(shiftDay(today, -1));
   else return { sent: 0, waiting: true };
   const to = shiftDay(from, 6);
-  const links = await prisma.telegramLink.findMany({ where: { step: 'done', OR: [{ lastHealthWeekKey: null }, { lastHealthWeekKey: { not: from } }] } });
+  const links = pagedLinks({ step: 'done', OR: [{ lastHealthWeekKey: null }, { lastHealthWeekKey: { not: from } }] });
   let sent = 0;
-  for (const link of links) {
+  for await (const link of links) {
     const claimed = await prisma.telegramLink.updateMany({
       where: { id: link.id, OR: [{ lastHealthWeekKey: null }, { lastHealthWeekKey: { not: from } }] },
       data: { lastHealthWeekKey: from },
@@ -939,11 +948,9 @@ export const EMPTY_ASK_HOUR = 20;
 export async function sendEmptyDayAsks(now = new Date()) {
   if (!telegramEnabled() || localHour(now) < EMPTY_ASK_HOUR) return { sent: 0 };
   const day = todayKey(now);
-  const links = await prisma.telegramLink.findMany({
-    where: { step: 'done', notifyDaily: true, OR: [{ lastEmptyAskDay: null }, { lastEmptyAskDay: { not: day } }] },
-  });
+  const links = pagedLinks({ step: 'done', notifyDaily: true, OR: [{ lastEmptyAskDay: null }, { lastEmptyAskDay: { not: day } }] });
   let sent = 0;
-  for (const link of links) {
+  for await (const link of links) {
     const [count, mark] = await Promise.all([
       prisma.transaction.count({
         where: { userId: link.userId, type: { in: ['INCOME', 'EXPENSE'] }, occurredAt: { gte: startOfDayTz(day), lt: endOfDayExclusiveTz(day) } },
@@ -994,10 +1001,17 @@ async function createDebtFromBot(userId: string, direction: 'LENT' | 'BORROWED',
 export async function sendAchievementChecks(now = new Date()) {
   if (!telegramEnabled() || localHour(now) !== DAILY_HOUR) return { checked: 0 };
   const { evaluateAndNotify } = await import('../achievements.js');
-  const links = await prisma.telegramLink.findMany({ where: { step: 'done' }, select: { userId: true } });
-  let unlocked = 0;
-  for (const l of links) unlocked += (await evaluateAndNotify(l.userId, now).catch(() => ({ fresh: [] }))).fresh.length;
-  return { checked: links.length, unlocked };
+  // як бор дар рӯз (пештар ҳар 5 дақиқа дар давоми соати 21 — 12 маротиба ҳамаи корбарон)
+  const { getSetting, setSetting } = await import('../registration.js');
+  const today = todayKey(now);
+  if ((await getSetting('achievements:day')) === today) return { checked: 0, done: true };
+  await setSetting('achievements:day', today);
+  let unlocked = 0, checked = 0;
+  for await (const l of pagedLinks({ step: 'done' })) {
+    checked++;
+    unlocked += (await evaluateAndNotify(l.userId, now).catch(() => ({ fresh: [] }))).fresh.length;
+  }
+  return { checked, unlocked };
 }
 
 /** 💵 Паёми «Имрӯз чанд сарф кунам?» */
@@ -1033,7 +1047,18 @@ export function planMessage(p: Awaited<ReturnType<typeof spendPlan>>, lang: Lang
   return lines.join('\n');
 }
 
+let jobsRunning = false;
+/** Ҷадвал: агар даври қаблӣ ҳанӯз тамом нашуда бошад — даври нав сар намешавад (бо садҳо ҳазор корбар даврҳо болои ҳам ҷамъ нашаванд) */
 export async function runScheduledJobs(now = new Date()) {
+  if (jobsRunning && process.env.NODE_ENV !== 'test') return { busy: true } as const;
+  jobsRunning = true;
+  try {
+    return await runBulk(() => runScheduledJobsInner(now));
+  } finally {
+    jobsRunning = false;
+  }
+}
+async function runScheduledJobsInner(now: Date) {
   const safe = async <R>(name: string, fn: () => Promise<R>) => {
     try {
       return await fn();
@@ -2098,12 +2123,23 @@ function foodAskText(lang: 'tg' | 'ru', buys: { time: string; what: string }[]) 
 /** Ҳар дақиқа: шом (бо пешфарз 22:00) «Имрӯз чӣ хӯрдед?» — як бор дар рӯз */
 export async function sendFoodAsks(now = new Date()) {
   if (!telegramEnabled() || !foodEnabled()) return { sent: 0 };
-  const links = await prisma.telegramLink.findMany({
-    where: { step: 'done' },
-    select: { chatId: true, userId: true, user: { select: { language: true, health: true } } },
-  });
+  // қисм-қисм — ин кор ҳар дақиқа иҷро мешавад
+  async function* foodLinks() {
+    let last = '';
+    for (;;) {
+      const page = await prisma.telegramLink.findMany({
+        where: { step: 'done', id: { gt: last } },
+        orderBy: { id: 'asc' },
+        take: 500,
+        select: { id: true, chatId: true, userId: true, user: { select: { language: true, health: true } } },
+      });
+      yield* page;
+      if (page.length < 500) return;
+      last = page[page.length - 1].id;
+    }
+  }
   let sent = 0;
-  for (const l of links) {
+  for await (const l of foodLinks()) {
     const h = l.user.health ?? { foodOn: true, foodTime: '22:00', lastFoodAskDay: null };
     const day = foodAskDue(h, now);
     if (!day) continue;

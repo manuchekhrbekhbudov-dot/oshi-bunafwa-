@@ -3,6 +3,24 @@
  * Дар тестҳо ҳамаи ин ба функсияҳои санҷишӣ иваз карда мешавад (setTelegramTransport).
  */
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+/* 🚦 Паёмҳои оммавӣ (ҷадвал) — на зиёда аз ~22/сония, то Telegram ботро барои «flood» манъ накунад (лимит ≈30/с).
+   Ҷавобҳои фаврӣ ба корбар (вақте ӯ ба бот менависад) аз ин навбат озоданд — интизор намешаванд. */
+const bulkCtx = new AsyncLocalStorage<boolean>();
+const BULK_RATE = Number(process.env.TG_BULK_RATE || 22);
+let nextBulkSlot = 0;
+export function runBulk<T>(fn: () => Promise<T>) {
+  return bulkCtx.run(true, fn);
+}
+async function bulkThrottle(method: string) {
+  if (!bulkCtx.getStore() || BULK_RATE <= 0 || process.env.NODE_ENV === 'test') return;
+  if (!/^send/.test(method)) return;
+  const now = Date.now();
+  const slot = Math.max(now, nextBulkSlot);
+  nextBulkSlot = slot + 1000 / BULK_RATE;
+  if (slot > now) await new Promise((r) => setTimeout(r, slot - now));
+}
 
 export type TgSender = (method: string, body: Record<string, unknown>) => Promise<unknown>;
 
@@ -69,12 +87,18 @@ export function setTelegramTransport(t: Partial<TgTransport> | null) {
   transport = t ? { ...transport, ...t } : { ...real };
 }
 
-export const tgCall: TgSender = (method, body) => transport.call(method, body);
-export const tgUpload: TgTransport['upload'] = (method, fields, files) => transport.upload(method, fields, files);
+export const tgCall: TgSender = async (method, body) => {
+  await bulkThrottle(method);
+  return transport.call(method, body);
+};
+export const tgUpload: TgTransport['upload'] = async (method, fields, files) => {
+  await bulkThrottle(method);
+  return transport.upload(method, fields, files);
+};
 
 /** Файли Telegram-ро (масалан сурат) бо file_id мегирад */
 export async function tgDownloadFile(fileId: string): Promise<Buffer> {
-  const file = (await transport.call('getFile', { file_id: fileId })) as { file_path?: string };
+  const file = (await tgCall('getFile', { file_id: fileId })) as { file_path?: string };
   if (!file.file_path) throw new Error('Telegram getFile: file_path нест');
   return transport.download(file.file_path);
 }
@@ -84,7 +108,7 @@ export async function botUsername(): Promise<string | null> {
   if (!telegramEnabled()) return null;
   if (cachedBotUsername) return cachedBotUsername;
   try {
-    const me = (await transport.call('getMe', {})) as { username?: string };
+    const me = (await tgCall('getMe', {})) as { username?: string };
     cachedBotUsername = me.username ?? null;
   } catch {
     return null;
@@ -98,7 +122,7 @@ export async function send(chatId: string, text: string, extra: Record<string, u
   const blocked = await prisma.telegramLink.findUnique({ where: { chatId }, select: { botBlockedAt: true } }).catch(() => null);
   if (blocked?.botBlockedAt) throw new Error('Telegram sendMessage: Forbidden: bot was blocked by the user');
   try {
-    return await transport.call('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
+    return await tgCall('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra });
   } catch (e) {
     // Корбар ботро баста → қайд мекунем (дар админ намоён; ҳангоми паёми навбатии ӯ худкор пок мешавад)
     if (/blocked by the user|user is deactivated/i.test((e as Error).message ?? '')) await markBotBlocked(chatId, true);
@@ -115,7 +139,7 @@ export async function markBotBlocked(chatId: string, blocked: boolean) {
 
 /** Ҳуҷҷат (масалан нусхаи эҳтиётии Excel) */
 export async function sendDocument(chatId: string, file: Omit<TgFile, 'field'>, caption: string, silent = true) {
-  return transport.upload(
+  return tgUpload(
     'sendDocument',
     { chat_id: chatId, caption, parse_mode: 'HTML', disable_notification: silent ? 'true' : 'false' },
     [{ ...file, field: 'document' }],
@@ -147,12 +171,12 @@ export async function sendAlbum(chatId: string, items: AlbumItem[]) {
     if (media.length === 1) {
       const m = media[0];
       if (files.length) {
-        await transport.upload('sendPhoto', { chat_id: chatId, caption: m.caption }, [{ ...files[0], field: 'photo' }]);
+        await tgUpload('sendPhoto', { chat_id: chatId, caption: m.caption }, [{ ...files[0], field: 'photo' }]);
       } else {
-        await transport.call('sendPhoto', { chat_id: chatId, photo: m.media, caption: m.caption });
+        await tgCall('sendPhoto', { chat_id: chatId, photo: m.media, caption: m.caption });
       }
     } else {
-      await transport.upload('sendMediaGroup', { chat_id: chatId, media: JSON.stringify(media) }, files);
+      await tgUpload('sendMediaGroup', { chat_id: chatId, media: JSON.stringify(media) }, files);
     }
   }
 }

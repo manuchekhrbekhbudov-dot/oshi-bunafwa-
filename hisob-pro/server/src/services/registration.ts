@@ -36,8 +36,17 @@ export function setSetting(key: string, value: string) {
 }
 
 /** Соҳиби платформа — аввалин корбар */
+let ownerCache: { id: string; at: number } | null = null;
+const OWNER_TTL = process.env.NODE_ENV === 'test' ? 0 : 30_000;
+/** Кеши соҳибро тоза мекунад (баъди нест/барқарор кардани ҳисоб) */
+export function resetOwnerCache() {
+  ownerCache = null;
+}
 export async function ownerId(): Promise<string | null> {
+  if (ownerCache && Date.now() - ownerCache.at < OWNER_TTL) return ownerCache.id;
+  // индекси User(createdAt) — бо миллион корбар ҳам фаврӣ
   const u = await prisma.user.findFirst({ where: { deletedAt: null }, orderBy: { createdAt: 'asc' }, select: { id: true } });
+  ownerCache = u ? { id: u.id, at: Date.now() } : null;
   return u?.id ?? null;
 }
 
@@ -61,7 +70,7 @@ export async function registrationPolicy(): Promise<RegistrationPolicy> {
   if (mode === 'closed') return { email: false, telegram: false };
   if (mode === 'open') return { email: true, telegram: telegramEnabled() };
   // Корбари аввал (соҳиб): Telegram (асосӣ) ё email (захира, агар бот кор накунад)
-  if ((await prisma.user.count({ where: { deletedAt: null } })) === 0) return { email: true, telegram: telegramEnabled() };
+  if (!(await prisma.user.findFirst({ where: { deletedAt: null }, select: { id: true } }))) return { email: true, telegram: telegramEnabled() };
   const setting = ((await getSetting('registration')) ?? 'telegram') as OwnerRegistration;
   return { email: false, telegram: setting === 'telegram' && telegramEnabled() };
 }

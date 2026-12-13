@@ -129,6 +129,11 @@ model User {
   deleteRequestAt DateTime? // дар Telegram тасдиқ интизор аст
   deleteReason    String?
   deletedByAdmin Boolean @default(false)
+
+  @@index([createdAt]) // соҳиб (аввалин), рӯйхати админ — бо миллион корбар фаврӣ
+  @@index([deletedAt])
+  @@index([blockedAt])
+  @@index([referredById]) // «даъватҳо»
 }
 
 /// Face ID / Touch ID / изи ангушт (WebAuthn)

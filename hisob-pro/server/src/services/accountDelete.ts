@@ -3,10 +3,12 @@
  * (соҳиби платформа метавонад барқарор кунад), баъд худкор абадан нест мешавад.
  */
 import { prisma } from '../lib/prisma.js';
+import { resetOwnerCache } from './registration.js';
 
 export const RESTORE_DAYS = 30;
 
 export async function softDeleteUser(userId: string, byAdmin = false) {
+  resetOwnerCache();
   const link = await prisma.telegramLink.findUnique({ where: { userId } });
   await prisma.$transaction([
     prisma.session.deleteMany({ where: { userId } }),
@@ -18,6 +20,7 @@ export async function softDeleteUser(userId: string, byAdmin = false) {
 
 /** Барқарор: ҳисоб боз кушода мешавад; Telegram — агар чат озод бошад */
 export async function restoreUser(userId: string) {
+  resetOwnerCache();
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { deletedAt: true, deletedChatId: true } });
   if (!u?.deletedAt) return { restored: false as const };
   let telegram = false;
@@ -31,12 +34,14 @@ export async function restoreUser(userId: string) {
 
 /** Ҳисобҳое, ки 30 рӯз пеш нест шуданд → абадан */
 export async function purgeDeleted(now = new Date()) {
+  resetOwnerCache();
   const r = await prisma.user.deleteMany({ where: { deletedAt: { lt: new Date(now.getTime() - RESTORE_DAYS * 86_400_000) } } });
   return { purged: r.count };
 }
 
 /** Агар телефон/email/Telegram ба ҳисоби нестшуда тааллуқ дошта бошад ва ҳамон кас аз нав сабти ном кунад — кӯҳнаашро тоза мекунем */
 export async function freeIdentity(where: { phone?: string | null; email?: string | null; telegramUserId?: string | null }) {
+  resetOwnerCache();
   const or = [where.phone ? { phone: where.phone } : null, where.email ? { email: where.email } : null, where.telegramUserId ? { telegramUserId: where.telegramUserId } : null].filter(Boolean) as object[];
   if (!or.length) return 0;
   const r = await prisma.user.deleteMany({ where: { deletedAt: { not: null }, OR: or } });
