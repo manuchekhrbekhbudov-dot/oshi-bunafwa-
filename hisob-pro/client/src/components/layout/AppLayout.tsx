@@ -296,71 +296,74 @@ function BottomNav() {
     { to: '/reports', key: 'navs_reports' as const, icon: BarChart3 },
   ];
   const active = items.findIndex((i) => (i.to === '/' ? pathname === '/' : pathname.startsWith(i.to)));
-  // 👆 Мисли Instagram: ангуштро кашед — «ҳаб» аз паи ангушт меравад; раҳо кунед — ба тугмаи наздик меафтад
+  // 👆 Ангуштро кашед — «ҳаб» фавран аз паи ангушт меравад (бе re-render: мустақим ба DOM); раҳо — ба тугма
   const navigate = useNavigate();
   const ref = useRef<HTMLElement>(null);
-  const [drag, setDrag] = useState<{ x: number; startX: number; moved: boolean } | null>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  const st = useRef<{ startX: number; moved: boolean; left: number; w: number; width: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [hover, setHover] = useState(-1);
   const lastIdx = useRef(-1);
-  const geom = () => {
-    const el = ref.current!;
-    const r = el.getBoundingClientRect();
-    const w = (r.width - 12) / items.length;
-    return { r, w };
-  };
-  const idxAt = (clientX: number) => {
-    const { r, w } = geom();
-    return Math.max(0, Math.min(items.length - 1, Math.floor((clientX - r.left - 6) / w)));
+  const restPill = () => `translateX(${Math.max(active, 0) * 100}%)`;
+  const idxOf = (x: number, s0 = st.current!) => Math.max(0, Math.min(items.length - 1, Math.floor((x - 6) / s0.w)));
+  const place = (x: number) => {
+    const s0 = st.current!;
+    const left = Math.max(6, Math.min(s0.width - 6 - s0.w, x - s0.w / 2));
+    if (pill.current) pill.current.style.transform = `translate3d(${left - 6}px,0,0) scale(1.08, 1.2)`;
   };
   const onDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const x = e.clientX - geom().r.left;
-    lastIdx.current = idxAt(e.clientX);
-    setDrag({ x, startX: x, moved: false });
+    const r = ref.current!.getBoundingClientRect();
+    st.current = { startX: e.clientX - r.left, moved: false, left: r.left, w: (r.width - 12) / items.length, width: r.width };
+    lastIdx.current = idxOf(e.clientX - r.left, st.current);
   };
   const onMove = (e: React.PointerEvent) => {
-    if (!drag) return;
-    const x = e.clientX - geom().r.left;
-    const moved = drag.moved || Math.abs(x - drag.startX) > 8;
-    if (moved && !drag.moved) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    const idx = idxAt(e.clientX);
-    if (moved && idx !== lastIdx.current) {
-      lastIdx.current = idx;
-      navigator.vibrate?.(6);
+    const s0 = st.current;
+    if (!s0) return;
+    const x = e.clientX - s0.left;
+    if (!s0.moved && Math.abs(x - s0.startX) > 6) {
+      s0.moved = true;
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      setDragging(true);
+      setHover(lastIdx.current);
     }
-    setDrag({ ...drag, x, moved });
+    if (!s0.moved) return;
+    place(x);
+    const idx = idxOf(x);
+    if (idx !== lastIdx.current) {
+      lastIdx.current = idx;
+      setHover(idx);
+      navigator.vibrate?.(5);
+    }
   };
   const onUp = (e: React.PointerEvent) => {
-    if (!drag) return;
-    const moved = drag.moved;
-    setDrag(null);
-    // танҳо пахш — NavLink худаш мегузарад; кашидан — ба тугмаи зери ангушт
-    if (moved) navigate(items[idxAt(e.clientX)].to);
+    const s0 = st.current;
+    st.current = null;
+    if (!s0) return;
+    if (s0.moved) {
+      const to = items[idxOf(e.clientX - s0.left, s0)].to;
+      setDragging(false);
+      if (pill.current) pill.current.style.transform = '';
+      navigate(to);
+    }
   };
-  let pillStyle: React.CSSProperties;
-  if (drag) {
-    const { r, w } = geom();
-    const left = Math.max(6, Math.min(r.width - 6 - w, drag.x - w / 2));
-    pillStyle = { transform: `translateX(${left - 6}px) scale(1.1, 1.22)`, transition: 'transform .12s ease-out', opacity: 1 };
-  } else {
-    pillStyle = { transform: `translateX(${Math.max(active, 0) * 100}%)`, opacity: active < 0 ? 0 : 1 };
-  }
   return (
-    // Шишаи торик (мисли Instagram) бо «ҳаби» лағжанда, ки аз паи ангушт меравад
+    // Шиша бо ранги сайт; «ҳаб»-и бунафш → кабуд, ки аз паи ангушт меравад
     <nav
       ref={ref}
-      className={clsx('dock dock-ig fixed inset-x-3 z-30 grid grid-cols-5 lg:hidden', drag && 'is-pressed')}
+      className={clsx('dock dock-ig fixed inset-x-3 z-30 grid grid-cols-5 lg:hidden', dragging && 'is-pressed')}
       style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}
       aria-label="Menu"
       data-testid="dock"
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={() => setDrag(null)}
-      onClickCapture={(e) => { if (drag?.moved) e.preventDefault(); }}
+      onPointerCancel={() => { st.current = null; setDragging(false); if (pill.current) pill.current.style.transform = ''; }}
+      onClickCapture={(e) => { if (dragging) e.preventDefault(); }}
     >
-      <span className="dock-ig-pill" aria-hidden style={pillStyle} />
+      <span ref={pill} className="dock-ig-pill" aria-hidden style={{ transform: dragging ? undefined : restPill(), opacity: active < 0 && !dragging ? 0 : 1 }} />
       {items.map((i, n) => (
-        <NavLink key={i.to} to={i.to} end={i.to === '/'} draggable={false} className={clsx('dock-item dock-ig-item', n === active && !drag && 'is-active')} aria-label={t(i.key)} title={t(i.key)}>
+        <NavLink key={i.to} to={i.to} end={i.to === '/'} draggable={false} className={clsx('dock-item dock-ig-item', (dragging ? n === hover : n === active) && 'is-active')} aria-label={t(i.key)} title={t(i.key)}>
           <i.icon className="dock-ig-icon" strokeWidth={n === active ? 2.6 : 2} />
           <span className="dock-ig-label">{t(i.key)}</span>
         </NavLink>
