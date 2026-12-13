@@ -1153,20 +1153,26 @@ const skipKeyboard = (lang: Lang) => ({ inline_keyboard: [[{ text: T[lang].skip,
 export function menuKeyboard(lang: Lang) {
   const m = T[lang].menu;
   return {
+    // Танҳо 2 қатор — чат калон мемонад; боқимонда дар «☰ Боз»
     keyboard: [
-      [{ text: m.today }, { text: m.month }],
-      [{ text: m.pul }, { text: m.balance }],
-      [{ text: m.debts }, { text: m.budget }, { text: m.goal }],
-      [{ text: m.dori }, { text: m.odat }, { text: m.ob }],
-      [{ text: m.list }, { text: m.ruzho }, { text: m.medal }],
-      [{ text: m.advice }, { text: m.limit }, { text: m.qadam }],
-      [{ text: m.routine }, { text: m.photos }],
-      [{ text: m.app }, { text: m.help }],
+      [{ text: m.today }, { text: m.pul }, { text: m.balance }],
+      [{ text: m.month }, { text: m.debts }, { text: moreLabel(lang) }],
     ],
     resize_keyboard: true,
     is_persistent: true,
     input_field_placeholder: lang === 'ru' ? '50 еда · +3000 зарплата' : '50 хӯрок · +3000 маош',
   };
+}
+
+const moreLabel = (lang: Lang) => (lang === 'ru' ? '☰ Ещё' : '☰ Боз');
+/** Фармонҳое, ки дар «☰ Боз» ҳастанд (тугмаҳои inline) */
+const MORE_CMDS = ['goal', 'budget', 'advice', 'limit', 'dori', 'odat', 'ob', 'list', 'ruzho', 'medal', 'qadam', 'routine', 'photos', 'app', 'help'] as const;
+export function moreKeyboard(lang: Lang) {
+  const m = T[lang].menu;
+  const btn = (k: (typeof MORE_CMDS)[number]) => ({ text: m[k], callback_data: `menu:${k}` });
+  const rows: { text: string; callback_data: string }[][] = [];
+  for (let i = 0; i < MORE_CMDS.length; i += 3) rows.push(MORE_CMDS.slice(i, i + 3).map(btn));
+  return { inline_keyboard: rows };
 }
 
 /** Тугмаҳои меню (ҳар ду забон) → фармон */
@@ -1179,6 +1185,7 @@ function menuCommand(text: string): string | null {
     if (text === m.debts) return 'debts';
     if (text === m.help) return 'help';
     if (text === m.photos) return 'photos';
+    if (text === moreLabel(lang)) return 'more';
     for (const k of ['pul', 'budget', 'goal', 'advice', 'limit', 'dori', 'odat', 'ob', 'list', 'ruzho', 'medal', 'qadam', 'routine', 'app'] as const) {
       if (text === m[k]) return k;
     }
@@ -1349,6 +1356,11 @@ export async function handleUpdate(update: TgUpdate) {
     const chat = cq.message?.chat;
     if (!chat || chat.type !== 'private') return;
     const chatId = String(chat.id);
+    // ☰ «Боз» → ҳамон фармон, мисли навиштани /cmd
+    const mm = cq.data?.match(/^menu:(\w{2,12})$/);
+    if (mm && (MORE_CMDS as readonly string[]).includes(mm[1])) {
+      return handleUpdate({ message: { text: `/${mm[1]}`, chat: { id: chat.id, type: 'private' }, from: cq.from } });
+    }
     // 📱 Тасдиқи воридшавӣ ба сайт
     const go = cq.data?.match(/^go:([yn]):(\w{10,40})$/);
     if (go) {
@@ -1964,6 +1976,8 @@ export async function handleUpdate(update: TgUpdate) {
     case 'start':
     case 'help':
       return send(chatId, t.help, { reply_markup: menuKeyboard(lang) });
+    case 'more':
+      return send(chatId, lang === 'ru' ? '☰ <b>Ещё</b> — выберите:' : '☰ <b>Боз</b> — интихоб кунед:', { reply_markup: moreKeyboard(lang) });
     case 'balance':
       return send(chatId, await balanceMessage(link.userId, lang), { reply_markup: menuKeyboard(lang) });
     case 'photos': {

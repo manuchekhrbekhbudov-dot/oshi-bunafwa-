@@ -117,9 +117,18 @@ describe.skipIf(!hasDb)('нақшаи сарф ва тақвим (integration)',
   });
 
   it('менюи поёни бот: ҳамаи фармонҳо тугма доранд', async () => {
+    // поён: танҳо 6 тугма (2 қатор), боқимонда дар «☰ Боз»
     const kb = bot.menuKeyboard('tg').keyboard.flat().map((b) => b.text);
-    expect(kb).toEqual(expect.arrayContaining(['💵 Чанд сарф кунам?', '💊 Доруҳо', '🛒 Рӯйхати харид', '🏆 Медалҳо', '❓ Кӯмак']));
-    expect(kb.length).toBeGreaterThanOrEqual(20);
+    expect(kb).toEqual(['📊 Имрӯз', '💵 Чанд сарф кунам?', '💰 Баланс', '🗓 Моҳ', '🤝 Қарзҳо', '☰ Боз']);
+    const more = bot.moreKeyboard('tg').inline_keyboard.flat().map((b) => b.text);
+    expect(more).toEqual(expect.arrayContaining(['💊 Доруҳо', '🛒 Рӯйхати харид', '🏆 Медалҳо', '❓ Кӯмак']));
+    expect(kb.length + more.length).toBeGreaterThanOrEqual(20);
+    await say('☰ Боз');
+    expect(last()).toContain('Боз');
+    // тугмаи «🚦 Меъёр» аз «☰ Боз» ҳамон фармонро иҷро мекунад
+    await hook({ callback_query: { id: 'm', data: 'menu:limit', message: { chat: { id: CHAT, type: 'private' } }, from: { id: CHAT } } });
+    expect(last()).toContain('Меъёри ҳозира');
+    // тугмаҳои кӯҳна (клавиатураи пешина) ҳам кор мекунанд
     await say('💵 Чанд сарф кунам?');
     expect(last()).toContain('Имрӯз сарф кардан мумкин:');
     await say('🚦 Меъёр');

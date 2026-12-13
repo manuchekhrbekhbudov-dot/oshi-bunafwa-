@@ -191,7 +191,7 @@ describe.skipIf(!hasDb)('Telegram-бот (integration)', () => {
     await text('салом');
     expect(lastMsg()).toContain('50 хӯрок');
     const kb = sent.filter((x) => x.method === 'sendMessage').at(-1)!.body.reply_markup as { keyboard: unknown[] };
-    expect(kb.keyboard.length).toBe(8);
+    expect(kb.keyboard.length).toBe(2); // менюи ихчам: 2 қатор + «☰ Боз»
   });
 
   it('паёми бегона аз чати дигар бекор карда наметавонад', async () => {
