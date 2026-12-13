@@ -360,6 +360,31 @@ describe.skipIf(!hasDb)('Telegram-бот (integration)', () => {
     });
   });
 
+  it('💬 матни оддӣ баъди паёми админ → ба дастгирӣ; /savol; бе паёми админ — «намефаҳмам»', async () => {
+    const userId = (await A.get('/api/auth/me')).body.user.id;
+    const count = () => prisma.notice.count({ where: { userId, fromUser: true } });
+    // паёми админ ҳаст (аз тести қаблӣ) → матни оддӣ (на хароҷот) ба Ganj меравад
+    const c0 = await count();
+    await text('Ман як савол дорам дар бораи қарз');
+    expect(lastMsg()).toContain('Паёми шумо ба Ganj рафт');
+    expect(await count()).toBe(c0 + 1);
+    // хароҷот ҳамон тавр кор мекунад — ба дастгирӣ намеравад
+    await text('15 нон');
+    expect(lastMsg()).not.toContain('Паёми шумо ба Ganj рафт');
+    expect(await count()).toBe(c0 + 1);
+    // /savol
+    await text('/savol Ҳисоботи моҳро чӣ тавр гирам?');
+    expect(lastMsg()).toContain('Саволи шумо ба Ganj рафт');
+    expect(await count()).toBe(c0 + 2);
+    await text('/savol');
+    expect(lastMsg()).toContain('/savol');
+    // бе паёми наздики админ — «намефаҳмам» + маслиҳати /savol
+    await prisma.notice.updateMany({ where: { userId, fromUser: false }, data: { createdAt: new Date(Date.now() - 40 * 86_400_000) } });
+    await text('ин чӣ буд');
+    expect(lastMsg()).toContain('/savol');
+    expect(await count()).toBe(c0 + 2);
+  });
+
   it('/daily хомӯш мекунад; /stop ҷудо мекунад', async () => {
     await text('/daily');
     expect(lastMsg()).toContain('хомӯш');

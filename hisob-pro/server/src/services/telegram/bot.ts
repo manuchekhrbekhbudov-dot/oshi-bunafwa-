@@ -142,6 +142,7 @@ export async function setupWebhook(publicUrl: string) {
       { command: 'qadam', description: 'Қадамҳо: /qadam 7532 / Шаги' },
       { command: 'list', description: 'Рӯйхати харид / Покупки' },
       { command: 'advice', description: 'Маслиҳати моҳ / Совет' },
+      { command: 'savol', description: '💬 Савол ба Ganj / Вопрос в поддержку' },
       { command: 'help', description: 'Кӯмак / Помощь' },
     ],
   }).catch(() => undefined);
@@ -1925,7 +1926,28 @@ export async function handleUpdate(update: TgUpdate) {
   if (!cmd) {
     const entry = parseQuickEntry(text);
     if (entry) return quickAdd(chatId, link.userId, lang, entry);
-    return send(chatId, `${t.unknown}\n\n${t.quickHint}`, { reply_markup: menuKeyboard(lang) });
+    // 💬 Матни нофаҳмо: агар админ ба корбар наздикӣ навишта бошад — ин ҷавоб ба ӯст
+    const sc = await import('../supportChat.js');
+    if (text.trim().length >= 2 && (await sc.recentAdminMessage(link.userId, 7))) {
+      const r = await sc.userReply(link.userId, text, 'telegram');
+      if (r && 'limited' in r) return send(chatId, lang === 'ru' ? '⏳ Слишком много сообщений — напишите чуть позже.' : '⏳ Паёмҳо зиёд — каме баъдтар нависед.');
+      if (r) return send(chatId, lang === 'ru' ? '✅ Сообщение отправлено в Ganj. Ответ придёт сюда.' : '✅ Паёми шумо ба Ganj рафт. Ҷавоб ба ҳамин ҷо меояд.');
+    }
+    return send(
+      chatId,
+      `${t.unknown}\n\n${t.quickHint}\n\n${lang === 'ru' ? '💬 Написать в поддержку: <code>/savol ваш вопрос</code>' : '💬 Ба дастгирӣ навиштан: <code>/savol саволи шумо</code>'}`,
+      { reply_markup: menuKeyboard(lang) },
+    );
+  }
+
+  // 💬 /savol матн — паём ба соҳиби Ganj (дастгирӣ)
+  if (['savol', 'support', 'yordam', 'vopros'].includes(cmd)) {
+    const q = args.join(' ').trim();
+    if (!q) return send(chatId, lang === 'ru' ? '💬 Напишите вопрос после команды, например:\n<code>/savol Как удалить долг?</code>' : '💬 Саволро баъди фармон нависед, масалан:\n<code>/savol Қарзро чӣ тавр нест кунам?</code>');
+    const { userReply } = await import('../supportChat.js');
+    const r = await userReply(link.userId, q, 'telegram');
+    if (r && 'limited' in r) return send(chatId, lang === 'ru' ? '⏳ Слишком много сообщений — напишите чуть позже.' : '⏳ Паёмҳо зиёд — каме баъдтар нависед.');
+    return send(chatId, lang === 'ru' ? '✅ Вопрос отправлен в Ganj. Ответ придёт сюда.' : '✅ Саволи шумо ба Ganj рафт. Ҷавоб ба ҳамин ҷо меояд.');
   }
 
   switch (cmd) {

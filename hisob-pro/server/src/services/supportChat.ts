@@ -55,9 +55,15 @@ export async function userReply(userId: string, text: string, via: 'site' | 'tel
 /** Ҷавоби Telegram бо «Ответить» ба паёми админ? */
 export async function replyFromTelegram(userId: string, replyToMessageId: number, text: string) {
   const orig = await prisma.notice.findFirst({ where: { userId, fromUser: false, tgMessageId: replyToMessageId }, select: { id: true } });
-  if (!orig) return null;
+  // паёмҳои кӯҳна (бе рақам) — агар админ дар 30 рӯзи охир навишта бошад, ҳар «Ответить» ба бот = ҷавоб
+  if (!orig && !(await recentAdminMessage(userId, 30))) return null;
   await prisma.notice.updateMany({ where: { userId, fromUser: false, readAt: null }, data: { readAt: new Date() } });
   return userReply(userId, text, 'telegram');
+}
+
+/** Админ дар N рӯзи охир ба ин корбар навиштааст? */
+export async function recentAdminMessage(userId: string, days: number) {
+  return !!(await prisma.notice.findFirst({ where: { userId, fromUser: false, createdAt: { gte: new Date(Date.now() - days * 86_400_000) } }, select: { id: true } }));
 }
 
 /** Корбароне, ки ҷавоби нохондашуда доранд (барои «📥 Паёмҳои нав» дар админ) */
