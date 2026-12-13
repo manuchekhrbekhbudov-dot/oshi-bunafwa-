@@ -196,7 +196,8 @@ function QuickAddButton() {
 }
 
 function Topbar({ onMenu }: { onMenu: () => void }) {
-  const { lang, setLang, t } = useI18n();
+  const { lang, t } = useI18n();
+  const { changeLanguage: setLang } = useAuth();
   const { theme, toggle } = useTheme();
   const location = useLocation();
   const current = NAV.flatMap((g) => g.items).find((i) => (i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to)));

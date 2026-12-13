@@ -17,12 +17,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Шрифт намоишро манъ намекунад: аввал шрифти система, баъд Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <title>Ganj</title>
-    <script>
-      // Мавзӯъ пеш аз React (бе «дурахш»)
-      try { if (localStorage.getItem('hisob-theme') === 'light') document.documentElement.classList.remove('dark'); } catch (e) {}
-    </script>
+    <!-- Мавзӯъ пеш аз React (бе «дурахш»). Файли алоҳида: CSP-и production скрипти дохилиро манъ мекунад -->
+    <script src="/theme-init.js"></script>
     <style>
       /* Экрани аввал фавран — пеш аз бор шудани JavaScript (на экрани сиёҳ) */
       html, body { margin: 0; background: #0b0b12; }

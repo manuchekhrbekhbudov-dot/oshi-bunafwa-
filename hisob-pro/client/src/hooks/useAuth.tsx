@@ -14,6 +14,8 @@ interface AuthCtx {
   retry: () => void;
   login: (login: string, password: string) => Promise<void>;
   restore: (login: string, password: string) => Promise<void>;
+  /** Забонро иваз мекунад ва дар ҳисоб ҳам сабт мекунад (то пас аз навсозӣ барнагардад) */
+  changeLanguage: (l: 'tg' | 'ru') => void;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   setUser: (u: User) => void;
@@ -82,6 +84,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [qc, lang, setLang],
   );
 
+  const changeLanguage = useCallback(
+    (l: 'tg' | 'ru') => {
+      setLang(l);
+      const cur = qc.getQueryData<User | null>(ME);
+      if (!cur || cur.language === l) return;
+      qc.setQueryData(ME, { ...cur, language: l }); // фавран — то эффекти поён забонро барнагардонад
+      void api.patch<{ user: User }>('/auth/profile', { language: l }).then(
+        (r) => qc.setQueryData(ME, r.user),
+        () => undefined,
+      );
+    },
+    [qc, setLang],
+  );
+
   useEffect(() => {
     if (me.data && me.data.language !== lang) setLang(me.data.language);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         retry,
         login,
         restore,
+        changeLanguage,
         register,
         logout,
         setUser: (u) => setUser(u),
