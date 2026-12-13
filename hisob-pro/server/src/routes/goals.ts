@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { asyncHandler, parse, uid } from '../lib/http.js';
+import { HttpError } from '../lib/errors.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { parseAmount } from '../lib/money.js';
 import { amountSchema, currencySchema, daySchema, optionalText } from '../lib/validators.js';
@@ -61,7 +62,11 @@ router.post(
   asyncHandler(async (req, res) => {
     const userId = uid(req);
     const data = parse(body, req.body);
-    if ((await prisma.goal.count({ where: { userId } })) >= 50) throw badRequest('TOO_MANY', 'Ҳадди аксар 50 мақсад');
+    const goalCount = await prisma.goal.count({ where: { userId } });
+    if (goalCount >= 50) throw badRequest('TOO_MANY', 'Ҳадди аксар 50 мақсад');
+    // 👑 ройгон — то 2 мақсад (танҳо вақте ки тарифҳо фаъоланд)
+    const { isPro, PRICES, proRequiredMessage } = await import('../services/billing.js');
+    if (goalCount >= PRICES.freeGoals && !(await isPro(userId))) throw new HttpError(402, 'PRO_REQUIRED', proRequiredMessage());
     const g = await prisma.goal.create({ data: { ...data, deadline: data.deadline ?? null, monthly: data.monthly ?? null, userId }, include });
     res.status(201).json({ goal: serialize(g) });
   }),

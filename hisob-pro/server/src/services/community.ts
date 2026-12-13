@@ -109,7 +109,7 @@ export async function adminUserDetail(id: string) {
   const u = await prisma.user.findUnique({
     where: { id },
     select: {
-      id: true, name: true, phone: true, email: true, language: true, baseCurrency: true, createdAt: true, blockedAt: true, referredById: true, refCode: true,
+      id: true, name: true, phone: true, email: true, language: true, baseCurrency: true, createdAt: true, blockedAt: true, referredById: true, refCode: true, proUntil: true, trialUsedAt: true,
       telegram: { select: { username: true, linkedAt: true, botBlockedAt: true } },
     },
   });
@@ -154,6 +154,7 @@ export async function adminUserDetail(id: string) {
     telegram: u.telegram ? { username: u.telegram.username, linkedAt: u.telegram.linkedAt, blocked: !!u.telegram.botBlockedAt } : null,
     referrer: referrer?.name ?? null, invited, achievements,
     counts,
+    proUntil: u.proUntil, trialUsedAt: u.trialUsedAt,
     activity: [...months.entries()].map(([month, count]) => ({ month, count })),
     viaTelegram, recent6m: tx.length,
     devices: sessions.map((s) => ({ device: device(s.userAgent), lastSeenAt: s.lastSeenAt, createdAt: s.createdAt })),

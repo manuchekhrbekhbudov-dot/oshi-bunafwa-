@@ -7,6 +7,7 @@ import { readReceipt, receiptEnabled, receiptTotal, type ReceiptData } from '../
 import { checkFood, foodEnabled, foodToTelegram } from '../foodCheck.js';
 import { askMoney, moneyChatEnabled } from '../aiChat.js';
 import { familyBoard } from '../familyBoard.js';
+import { proRequiredMessage } from '../billing.js';
 import { addReading, carWarnings, giftHint, parseTodo, vehicles } from '../extras.js';
 import { localClock } from '../routines.js';
 import { allowanceDue, kidTx, kidsList, parseKidCommand } from '../kids.js';
@@ -1048,6 +1049,12 @@ export function planMessage(p: Awaited<ReturnType<typeof spendPlan>>, lang: Lang
   return lines.join('\n');
 }
 
+/** 👑 Pro (вақте ки тарифҳо фаъоланд) */
+async function proOk(userId: string) {
+  const { isPro } = await import('../billing.js');
+  return isPro(userId);
+}
+
 let jobsRunning = false;
 /** Ҷадвал: агар даври қаблӣ ҳанӯз тамом нашуда бошад — даври нав сар намешавад (бо садҳо ҳазор корбар даврҳо болои ҳам ҷамъ нашаванд) */
 export async function runScheduledJobs(now = new Date()) {
@@ -1080,6 +1087,7 @@ async function runScheduledJobsInner(now: Date) {
     family: await safe('family', () => sendFamilyBoards(now)),
     todos: await safe('todos', () => sendTodoReminders(now)),
     cars: await safe('cars', () => sendCarReminders(now)),
+    pro: await safe('pro', async () => { const { sendProReminders } = await import('../billing.js'); return sendProReminders(now); }),
     purge: await safe('purge', async () => { const { purgeDeleted } = await import('../accountDelete.js'); return { sent: 0, ...(await purgeDeleted(now)) }; }),
     habits: await safe('habits', () => sendHabitReminders(now)),
     healthWeekly: await safe('healthWeekly', () => sendHealthWeekly(now)),
@@ -1572,7 +1580,7 @@ export async function handleUpdate(update: TgUpdate) {
         const data = await tgDownloadFile(best.file_id);
         const mime = detectImageMime(data);
         if (!mime) return send(chatId, T[lang].photoHint);
-        return foodReply(chatId, lang, cap.replace(FOOD_RE, '').trim(), { data, mime });
+        return foodReply(chatId, lang, cap.replace(FOOD_RE, '').trim(), { data, mime }, link.userId);
       } catch (e) {
         console.error('[telegram] food photo failed', e);
         return send(chatId, lang === 'ru' ? '😕 Не удалось проверить. Попробуйте ещё раз.' : '😕 Санҷида нашуд. Боз кӯшиш кунед.');
@@ -1598,6 +1606,7 @@ export async function handleUpdate(update: TgUpdate) {
     if (!entry) {
       const ru = lang === 'ru';
       if (!photo) return send(chatId, T[lang].photoHint);
+      if (!(await proOk(link.userId))) return send(chatId, proRequiredMessage(lang));
       await send(chatId, ru ? '🧾 Читаю чек…' : '🧾 Чекро мехонам…');
       let r: ReceiptData;
       try {
@@ -1822,6 +1831,7 @@ export async function handleUpdate(update: TgUpdate) {
           ? '🤖 <b>Спросите о своих деньгах</b>\n\nНапример:\n<code>/ai куда ушли деньги в этом месяце?</code>\n<code>/ai как накопить 500 сомони?</code>'
           : '🤖 <b>Дар бораи пулатон пурсед</b>\n\nМасалан:\n<code>/ai ин моҳ пулам ба куҷо рафт?</code>\n<code>/ai чӣ тавр 500 сомонӣ ҷамъ кунам?</code>',
       );
+    if (!(await proOk(link.userId))) return send(chatId, proRequiredMessage(lang));
     await send(chatId, lang === 'ru' ? '🤖 Думаю…' : '🤖 Фикр мекунам…');
     try {
       const a = await askMoney(link.userId, [{ role: 'user', content: q.slice(0, 2000) }], lang);
@@ -1866,7 +1876,7 @@ export async function handleUpdate(update: TgUpdate) {
           ? '🥗 <b>Спросите о еде</b>\n\nНапишите: <code>? вредны ли искусственные красители</code>\nили отправьте фото состава с подписью <code>?</code>'
           : '🥗 <b>Дар бораи хӯрок пурсед</b>\n\nНависед: <code>? ранги маснуӣ зарар дорад</code>\nё сурати таркиби маҳсулотро бо навиштаи <code>?</code> фиристед',
       );
-    return foodReply(chatId, lang, q);
+    return foodReply(chatId, lang, q, undefined, link.userId);
   }
 
   // Саволи даромади моҳона (бе фармон)
@@ -2126,7 +2136,8 @@ export async function handleUpdate(update: TgUpdate) {
 
 const FOOD_RE = /^(\?|санҷ|санч|хӯрок|хурок|зарар|проверь|вредно|food|калория|калори|ккал|kcal|calories)\s*/i;
 
-async function foodReply(chatId: string, lang: 'tg' | 'ru', text: string, image?: { data: Buffer; mime: string }) {
+async function foodReply(chatId: string, lang: 'tg' | 'ru', text: string, image?: { data: Buffer; mime: string }, userId?: string) {
+  if (userId && !(await proOk(userId))) return send(chatId, proRequiredMessage(lang));
   await send(chatId, lang === 'ru' ? '🥗 Проверяю…' : '🥗 Месанҷам…');
   try {
     const r = await checkFood({ text: text || undefined, image, lang });

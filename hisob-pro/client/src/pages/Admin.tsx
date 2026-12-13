@@ -81,6 +81,7 @@ export default function AdminPage() {
           </Card>
         ))}
       </div>
+      <BillingCard />
       <Card className="p-4">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -148,6 +149,7 @@ interface Detail {
   telegram: { username: string | null; linkedAt: string; blocked?: boolean } | null; referrer: string | null; invited: { name: string; createdAt: string }[]; achievements: number;
   counts: { transactions: number; accounts: number; debts: number; habits: number; kids: number; wishes: number; todos: number };
   activity: { month: string; count: number }[]; viaTelegram: number; recent6m: number;
+  proUntil?: string | null; trialUsedAt?: string | null;
   devices: { device: string; lastSeenAt: string; createdAt: string }[];
 }
 
@@ -260,6 +262,20 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
             {d.telegram?.blocked && (
               <p className="rounded-2xl bg-rose-500/15 p-3 text-sm font-semibold text-rose-300">🚫 {ru ? 'Пользователь заблокировал бота — сообщения не доходят. Когда он снова откроет бота и нажмёт Start, отметка снимется сама.' : 'Корбар ботро баста — паём намерасад. Вақте ӯ ботро боз кушояд ва Start-ро пахш кунад, ин худ аз худ пок мешавад.'}</p>
             )}
+            <div className="rounded-2xl bg-amber-400/10 p-3" data-testid="admin-pro">
+              <p className="text-sm font-bold">
+                👑 {d.proUntil && new Date(d.proUntil) > new Date() ? `Pro ${ru ? 'до' : 'то'} ${new Date(d.proUntil).toLocaleDateString('ru-RU', { timeZone: 'Asia/Dushanbe' })}` : ru ? 'Бесплатный тариф' : 'Тарифи ройгон'}
+                {d.trialUsedAt && <span className="ml-2 text-[11px] font-normal text-white/50">{ru ? '(пробный использован)' : '(ройгон истифода шуд)'}</span>}
+              </p>
+              <div className="mt-2 grid grid-cols-3 gap-2 text-xs font-bold">
+                {([[1, ru ? '+1 мес.' : '+1 моҳ'], [12, ru ? '+1 год' : '+1 сол'], [0, ru ? 'Отменить' : 'Бекор']] as const).map(([m, l]) => (
+                  <button key={m} className={clsx('rounded-xl py-2.5', m ? 'bg-amber-400 text-slate-900' : 'bg-white/10')}
+                    onClick={() => void act(() => api.post(`/admin/users/${d.id}/pro`, { months: m }), m ? (ru ? '👑 Pro продлён' : '👑 Pro дароз шуд') : ru ? 'Pro отменён' : 'Pro бекор шуд')}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div>
               <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/50">💬 {ru ? 'Чат с клиентом' : 'Чат бо клиент'}</p>
               <ChatThread mode="admin" userId={d.id} />
@@ -281,5 +297,55 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** 👑 Танзими тарифҳо (хомӯш/фаъол, рақами корт барои пардохт) */
+function BillingCard() {
+  const { lang } = useI18n();
+  const ru = lang === 'ru';
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['admin-billing'], queryFn: () => api.get<{ enabled: boolean; payInfo: string; proUsers: number; prices: { month: number; year: number } }>('/admin/billing') });
+  const [pay, setPay] = useState<string | null>(null);
+  const b = q.data;
+  if (!b) return null;
+  const save = async (patch: { enabled?: boolean; payInfo?: string }) => {
+    try {
+      await api.put('/admin/billing', patch);
+      await qc.invalidateQueries({ queryKey: ['admin-billing'] });
+      await qc.invalidateQueries({ queryKey: ['billing'] });
+      toast(ru ? 'Сохранено' : 'Сабт шуд');
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : String(e), 'error');
+    }
+  };
+  return (
+    <Card className="border border-amber-400/30 p-4" >
+      <div className="flex items-center justify-between gap-3" data-testid="admin-billing">
+        <div>
+          <p className="text-sm font-black">👑 {ru ? 'Тарифы Ganj Pro' : 'Тарифҳои Ganj Pro'}</p>
+          <p className="text-xs text-slate-500">
+            {b.enabled ? (ru ? `Включены · Pro: ${b.proUsers} чел.` : `Фаъол · Pro: ${b.proUsers} нафар`) : ru ? 'Выключены — всё бесплатно для всех' : 'Хомӯш — ҳама чиз барои ҳама ройгон'}
+          </p>
+        </div>
+        <button
+          className={clsx('shrink-0 rounded-xl px-4 py-2 text-sm font-bold', b.enabled ? 'bg-rose-500/15 text-rose-400' : 'bg-amber-400 text-slate-900')}
+          onClick={() => {
+            const msg = b.enabled
+              ? ru ? 'Выключить тарифы? Все функции снова станут бесплатными.' : 'Тарифҳоро хомӯш кунем? Ҳама имкониятҳо боз ройгон мешаванд.'
+              : ru ? `Включить тарифы? AI, семья, дети, машина и цели больше 2 станут платными (${b.prices.month} сомони/мес).` : `Тарифҳоро фаъол кунем? AI, оила, кӯдакон, мошин ва зиёда аз 2 мақсад пулакӣ мешаванд (${b.prices.month} сомонӣ/моҳ).`;
+            if (window.confirm(msg)) void save({ enabled: !b.enabled });
+          }}
+          data-testid="billing-toggle"
+        >
+          {b.enabled ? (ru ? 'Выключить' : 'Хомӯш кардан') : ru ? 'Включить' : 'Фаъол кардан'}
+        </button>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <input className="input min-w-0 flex-1" placeholder={ru ? 'Куда платить: напр. «Алиф: 0000 0000 0000 0000»' : 'Ба куҷо пардохт: масалан «Алиф: 0000 0000 0000 0000»'} value={pay ?? b.payInfo} onChange={(e) => setPay(e.target.value)} data-testid="billing-payinfo" />
+        <button className="seg-on shrink-0 rounded-xl px-4 text-sm font-bold text-white" disabled={pay === null} onClick={() => void save({ payInfo: pay ?? '' })}>{ru ? 'Сохр.' : 'Сабт'}</button>
+      </div>
+    </Card>
   );
 }

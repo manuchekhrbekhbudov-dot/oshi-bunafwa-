@@ -41,6 +41,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   const data = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
   if (!res.ok) {
     if (res.status === 401 && !url.startsWith('/auth/login') && !url.startsWith('/auth/me')) onUnauthorized?.();
+    if (res.status === 402) window.dispatchEvent(new Event('ganj:pro-required')); // 👑 тирезаи Pro
     const e = data?.error ?? {};
     throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? `HTTP ${res.status}`, e.details?.fields ?? {}, e.details ?? {});
   }

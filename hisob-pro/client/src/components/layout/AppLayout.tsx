@@ -3,6 +3,9 @@ import { VoiceButton } from '../Voice';
 import { OfflineSync } from '../OfflineSync';
 import { Onboarding } from '../Onboarding';
 import { NoticeCenter } from '../NoticeCenter';
+import { ProGate } from '../ProGate';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../lib/api';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import {
@@ -64,6 +67,8 @@ const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof L
 function SidebarContent({ onNavigate, mobile }: { onNavigate?: () => void; mobile?: boolean }) {
   const { t } = useI18n();
   const { user, logout } = useAuth();
+  // 👑 «Тарифҳо» дар меню — танҳо вақте ки соҳиб тарифҳоро фаъол кардааст
+  const billingOn = !!useQuery({ queryKey: ['billing'], queryFn: () => api.get<{ enabled: boolean }>('/billing'), staleTime: 300_000 }).data?.enabled;
   return (
     // Дар телефон тамоми меню як scroll-и ҳамвор дорад (на scroll дар дохили scroll)
     <div
@@ -77,7 +82,9 @@ function SidebarContent({ onNavigate, mobile }: { onNavigate?: () => void; mobil
         <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">{t('appSlogan')}</p>
       </div>
       <nav className={clsx('space-y-6 px-3 py-4', mobile ? 'flex-none' : 'scrollbar-thin flex-1 overflow-y-auto')}>
-        {(user?.isOwner ? [...NAV, { section: 'nav_admin' as DictKey, items: [{ to: '/admin', key: 'nav_admin' as DictKey, icon: Crown }] }] : NAV).map((g) => (
+        {(user?.isOwner ? [...NAV, { section: 'nav_admin' as DictKey, items: [{ to: '/admin', key: 'nav_admin' as DictKey, icon: Crown }] }] : NAV)
+          .map((g) => (billingOn && g.section === 'nav_analytics' ? { ...g, items: [...g.items, { to: '/pricing', key: 'nav_pricing' as DictKey, icon: Crown }] } : g))
+          .map((g) => (
           <div key={g.section}>
             <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
               {t(g.section)}
@@ -396,6 +403,7 @@ export function AppLayout() {
         <main ref={mainRef} className="mx-auto max-w-[1400px] px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pb-12">
           {/* 🎬 ҳар саҳифа бо ҳамворӣ пайдо мешавад */}
           <NoticeCenter />
+          <ProGate />
           <div key={location.pathname} className="page-enter">
             {/* Ҳангоми боргирии саҳифа сарлавҳа ва меню мемонанд — танҳо скелет */}
             <Suspense fallback={<PageSkeleton />}>

@@ -58,6 +58,7 @@ const PAGES = {
   Reports: () => import('./pages/Reports'),
   Settings: () => import('./pages/Settings'),
   Support: () => import('./pages/Support'),
+  Pricing: () => import('./pages/Pricing'),
   NotFound: () => import('./pages/NotFound'),
 };
 
@@ -91,6 +92,7 @@ const Debts = lazy(PAGES.Debts);
 const Reports = lazy(PAGES.Reports);
 const Settings = lazy(PAGES.Settings);
 const Support = lazy(PAGES.Support);
+const Pricing = lazy(PAGES.Pricing);
 const NotFound = lazy(PAGES.NotFound);
 
 function Protected({ children }: { children: ReactNode }) {
@@ -142,6 +144,7 @@ export default function App() {
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
           <Route path="support" element={<Support />} />
+          <Route path="pricing" element={<Pricing />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

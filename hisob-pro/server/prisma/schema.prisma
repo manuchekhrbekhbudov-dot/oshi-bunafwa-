@@ -129,6 +129,10 @@ model User {
   deleteRequestAt DateTime? // дар Telegram тасдиқ интизор аст
   deleteReason    String?
   deletedByAdmin Boolean @default(false)
+  // 👑 Ganj Pro (тариф) — танҳо вақте ки соҳиб тарифҳоро фаъол кардааст
+  proUntil       DateTime?
+  trialUsedAt    DateTime?
+  proRemindedAt  DateTime?
 
   @@index([createdAt]) // соҳиб (аввалин), рӯйхати админ — бо миллион корбар фаврӣ
   @@index([deletedAt])

@@ -85,6 +85,43 @@ adminRouter.post(
   }),
 );
 
+/** 👑 Pro додан: { months: 1 | 12 | 0 (бекор) } — баъди гирифтани пардохт */
+adminRouter.post(
+  '/users/:id/pro',
+  asyncHandler(async (req, res) => {
+    const { months } = parse(z.object({ months: z.number().int().min(0).max(36) }), req.body);
+    const u = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true, language: true } });
+    if (!u) throw notFound('Корбар ёфт нашуд');
+    const { grantPro } = await import('../services/billing.js');
+    const until = await grantPro(u.id, months);
+    if (until) {
+      const d = until.toLocaleDateString('ru-RU', { timeZone: 'Asia/Dushanbe' });
+      const { adminSend } = await import('../services/supportChat.js');
+      await adminSend(u.id, u.language === 'ru' ? `👑 Ganj Pro активирован до ${d}. Спасибо!` : `👑 Ganj Pro то ${d} фаъол шуд. Раҳмат!`).catch(() => undefined);
+    }
+    res.json({ ok: true, proUntil: until });
+  }),
+);
+/** 👑 Танзими тарифҳо: фаъол/хомӯш ва маълумоти пардохт (рақами корт) */
+adminRouter.get(
+  '/billing',
+  asyncHandler(async (_req, res) => {
+    const { billingConfig, PRICES } = await import('../services/billing.js');
+    const c = await billingConfig();
+    const pro = await prisma.user.count({ where: { deletedAt: null, proUntil: { gt: new Date() } } });
+    res.json({ enabled: c.enabled, payInfo: c.payInfo, prices: PRICES, proUsers: pro });
+  }),
+);
+adminRouter.put(
+  '/billing',
+  asyncHandler(async (req, res) => {
+    const b = parse(z.object({ enabled: z.boolean().optional(), payInfo: z.string().max(500).optional() }), req.body);
+    const { setBilling } = await import('../services/billing.js');
+    const c = await setBilling(b);
+    res.json({ enabled: c.enabled, payInfo: c.payInfo });
+  }),
+);
+
 /** 💬 Чат бо корбар: ҳамаи паёмҳо; ҷавобҳои корбар «хонда шуд» мешаванд */
 adminRouter.get(
   '/users/:id/chat',
