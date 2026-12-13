@@ -1,6 +1,6 @@
 /** 📱 «Як тугма»: сабти ном ё воридшавӣ бо Telegram — бе ном ва парол */
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Loader2, Send } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useI18n } from '../i18n';
@@ -123,6 +123,15 @@ export function TelegramQuick({ mode }: { mode: 'login' | 'register' }) {
         {mode === 'register' ? (ru ? 'Регистрация через Telegram' : 'Сабти ном бо Telegram') : ru ? 'Войти через Telegram' : 'Бо Telegram ворид шудан'}
       </button>
       <p className="text-center text-xs text-slate-500">{ru ? '1 нажатие · без пароля · номер подтверждает Telegram' : '1 тугма · бе парол · рақамро Telegram тасдиқ мекунад'}</p>
+      {mode === 'register' && (
+        <p className="text-center text-[11px] text-slate-500" data-testid="consent">
+          {ru ? 'Регистрируясь, вы принимаете ' : 'Бо сабти ном шумо ба '}
+          <Link to="/terms" className="underline hover:text-brand-500">{ru ? 'Условия' : 'Шартҳо'}</Link>
+          {ru ? ' и ' : ' ва '}
+          <Link to="/privacy" className="underline hover:text-brand-500">{ru ? 'Политику конфиденциальности' : 'Сиёсати махфият'}</Link>
+          {ru ? '' : ' розӣ мешавед'}
+        </p>
+      )}
     </div>
   );
 }

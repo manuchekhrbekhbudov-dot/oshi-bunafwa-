@@ -1,3 +1,4 @@
+import { InfoLinks, OwnerContact } from './InfoPages';
 import { FamilyCard } from '../components/FamilyCard';
 import { DeleteAccountCard } from '../components/DeleteAccountCard';
 import { RateAlertCard, ReferralCard } from '../components/ReferralCard';
@@ -527,6 +528,8 @@ export default function SettingsPage() {
         </div>
       </div>
       <div className="mt-6">
+        <OwnerContact />
+        <InfoLinks className="py-2" />
         <DeleteAccountCard />
       </div>
     </div>

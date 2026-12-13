@@ -1,3 +1,4 @@
+import { InfoLinks, OwnerContact } from '../../pages/InfoPages';
 import type { ReactNode } from 'react';
 import { BarChart3, FileSpreadsheet, ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
@@ -69,6 +70,8 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
             {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
             <div className="mt-7">{children}</div>
           </div>
+          <OwnerContact className="mt-5" />
+          <InfoLinks className="mt-4" />
         </div>
       </div>
     </div>

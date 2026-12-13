@@ -6,6 +6,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { LockGate } from './components/AppLock';
 import { PageLoader } from './components/ui/misc';
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/auth/AuthPages';
+import { FaqPage, PrivacyPage, TermsPage } from './pages/InfoPages';
 import { WifiOff } from 'lucide-react';
 import { useI18n } from './i18n';
 import { Button } from './components/ui/Button';
@@ -115,6 +116,9 @@ export default function App() {
         <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />
         <Route path="/forgot-password" element={<PublicOnly><ForgotPasswordPage /></PublicOnly>} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/faq" element={<FaqPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route element={<Protected><PreloadPages /><LockGate><AppLayout /></LockGate></Protected>}>
           <Route index element={<Dashboard />} />
           <Route path="income" element={<KindPage key="inc" kind="INCOME" />} />
