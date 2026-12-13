@@ -925,6 +925,11 @@ model Notice {
   text      String
   createdAt DateTime  @default(now())
   readAt    DateTime?
+  // 💬 Чат бо клиент: fromUser=true — ҷавоби клиент (дар сайт ё бо «Ответить» дар Telegram)
+  fromUser     Boolean   @default(false)
+  adminReadAt  DateTime? // админ ҷавобро дид
+  tgMessageId  Int? // id-и паём дар Telegram — барои шинохтани «Ответить»
 
   @@index([userId, readAt])
+  @@index([fromUser, adminReadAt])
 }

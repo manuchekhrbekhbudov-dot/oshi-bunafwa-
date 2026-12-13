@@ -64,6 +64,20 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     expect((await U.get('/api/notices')).body.notices).toHaveLength(1);
     await U.post(`/api/notices/${n.notices[0].id}/read`).expect(200);
     expect((await U.get('/api/notices')).body.notices).toHaveLength(0);
+    // 💬 чат: корбар ҷавоб медиҳад → дар «📥» ва дар чати админ
+    await U.post('/api/notices/chat').send({ text: 'Раҳмат, саволе дорам' }).expect(201);
+    expect((await U.get('/api/notices')).body.notices).toHaveLength(0); // ҷавоби худаш тирезаи 📬 намекушояд
+    const inbox = (await O.get('/api/admin/inbox').expect(200)).body.items;
+    expect(inbox).toMatchObject([{ userId: uId, unread: 1, last: 'Раҳмат, саволе дорам', name: 'Дӯст' }]);
+    await U.get('/api/admin/inbox').expect(403);
+    const th = (await O.get(`/api/admin/users/${uId}/chat`).expect(200)).body.messages;
+    expect(th.map((m: { text: string; fromUser: boolean }) => [m.text, m.fromUser])).toEqual([['Салом аз админ', false], ['Раҳмат, саволе дорам', true]]);
+    expect((await O.get('/api/admin/inbox')).body.items).toHaveLength(0); // кушода шуд → хонда
+    await U.get(`/api/admin/users/${uId}/chat`).expect(403);
+    const mine = (await U.get('/api/notices/chat').expect(200)).body.messages;
+    expect(mine).toHaveLength(2);
+    expect((await O.get('/api/notices/chat')).body.messages).toHaveLength(0); // чати каси дигар намоён нест
+    await U.post('/api/notices/chat').send({ text: '' }).expect(400);
     expect((await O.post(`/api/admin/users/${uId}/tg-check`).expect(200)).body.status).toBe('none');
     await U.post(`/api/admin/users/${uId}/tg-check`).expect(403);
         // бастан → сессия ва воридшавӣ рад

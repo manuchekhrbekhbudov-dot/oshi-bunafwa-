@@ -73,19 +73,33 @@ adminRouter.post(
     const { text } = parse(z.object({ text: z.string().trim().min(1).max(2000) }), req.body);
     const user = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true } });
     if (!user) throw notFound('Корбар ёфт нашуд');
-    await prisma.notice.create({ data: { userId: user.id, text } });
-    const link = await prisma.telegramLink.findUnique({ where: { userId: user.id } });
-    if (!link) return res.json({ site: true, telegram: 'none' });
-    const { send } = await import('../services/telegram/transport.js');
-    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const { adminSend } = await import('../services/supportChat.js');
     try {
-      await send(link.chatId, `📢 <b>Ganj</b>\n\n${esc(text)}`);
-      res.json({ site: true, telegram: 'sent' });
+      const r = await adminSend(user.id, text);
+      res.json({ site: true, telegram: r.telegram });
     } catch (e) {
       const msg = (e as Error).message ?? '';
       console.error('[admin message]', msg);
       res.json({ site: true, telegram: /blocked by the user|user is deactivated/i.test(msg) ? 'blocked' : 'failed', detail: telegramErrorText(msg) });
     }
+  }),
+);
+
+/** 💬 Чат бо корбар: ҳамаи паёмҳо; ҷавобҳои корбар «хонда шуд» мешаванд */
+adminRouter.get(
+  '/users/:id/chat',
+  asyncHandler(async (req, res) => {
+    const { chatThread } = await import('../services/supportChat.js');
+    await prisma.notice.updateMany({ where: { userId: req.params.id, fromUser: true, adminReadAt: null }, data: { adminReadAt: new Date() } });
+    res.json({ messages: await chatThread(req.params.id) });
+  }),
+);
+/** 📥 Ҷавобҳои нохондаи клиентҳо */
+adminRouter.get(
+  '/inbox',
+  asyncHandler(async (_req, res) => {
+    const { adminInbox } = await import('../services/supportChat.js');
+    res.json({ items: await adminInbox() });
   }),
 );
 
@@ -140,7 +154,7 @@ noticeRouter.get(
   '/',
   asyncHandler(async (req, res) => {
     const [notices, link] = await Promise.all([
-      prisma.notice.findMany({ where: { userId: uid(req), readAt: null }, orderBy: { createdAt: 'asc' }, take: 20, select: { id: true, text: true, createdAt: true } }),
+      prisma.notice.findMany({ where: { userId: uid(req), readAt: null, fromUser: false }, orderBy: { createdAt: 'asc' }, take: 20, select: { id: true, text: true, createdAt: true } }),
       prisma.telegramLink.findUnique({ where: { userId: uid(req) }, select: { botBlockedAt: true } }),
     ]);
     res.json({ notices, botBlocked: !!link?.botBlockedAt });
@@ -151,6 +165,26 @@ noticeRouter.post(
   asyncHandler(async (req, res) => {
     await prisma.notice.updateMany({ where: { id: req.params.id, userId: uid(req), readAt: null }, data: { readAt: new Date() } });
     res.json({ ok: true });
+  }),
+);
+
+/** 💬 Чат бо дастгирии Ganj (тарафи корбар) */
+noticeRouter.get(
+  '/chat',
+  asyncHandler(async (req, res) => {
+    const { chatThread } = await import('../services/supportChat.js');
+    await prisma.notice.updateMany({ where: { userId: uid(req), fromUser: false, readAt: null }, data: { readAt: new Date() } });
+    res.json({ messages: await chatThread(uid(req)) });
+  }),
+);
+noticeRouter.post(
+  '/chat',
+  asyncHandler(async (req, res) => {
+    const { text } = parse(z.object({ text: z.string().trim().min(1).max(2000) }), req.body);
+    const { userReply } = await import('../services/supportChat.js');
+    const r = await userReply(uid(req), text, 'site');
+    if (r && 'limited' in r) throw new HttpError(429, 'TOO_MANY', 'Паёмҳо зиёд — каме баъдтар нависед');
+    res.status(201).json({ ok: true });
   }),
 );
 

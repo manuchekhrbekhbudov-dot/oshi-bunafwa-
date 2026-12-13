@@ -334,6 +334,29 @@ describe.skipIf(!hasDb)('Telegram-бот (integration)', () => {
     process.env.ACTIVITY_FEED = 'off';
   });
 
+  it('💬 «Ответить» ба паёми Ganj → ҷавоб ба чати дастгирӣ', async () => {
+    const userId = (await A.get('/api/auth/me')).body.user.id;
+    bot.setTelegramSender(async (method, body) => {
+      sent.push({ method, body });
+      if (method === 'getMe') return { username: 'hisob_test_bot' };
+      return method === 'sendMessage' ? { message_id: 4242 } : true;
+    });
+    const { adminSend } = await import('../src/services/supportChat.js');
+    expect((await adminSend(userId, 'Чӣ хел аст барнома?')).telegram).toBe('sent');
+    expect(lastMsg()).toContain('Чӣ хел аст барнома?');
+    expect(lastMsg()).toContain('Ответить');
+    // ҷавоб ба паёми дигар → ҳамчун хароҷот/фармон (на чат)
+    await hook({ message: { text: 'Хеле хуб, раҳмат!', reply_to_message: { message_id: 4242 }, chat: { id: CHAT, type: 'private' }, from: { id: CHAT } } });
+    expect(lastMsg()).toContain('Паёми шумо ба Ganj рафт');
+    const thread = (await A.get('/api/notices/chat')).body.messages;
+    expect(thread.at(-1)).toMatchObject({ text: 'Хеле хуб, раҳмат!', fromUser: true });
+    bot.setTelegramSender(async (method, body) => {
+      sent.push({ method, body });
+      if (method === 'getMe') return { username: 'hisob_test_bot' };
+      return true;
+    });
+  });
+
   it('/daily хомӯш мекунад; /stop ҷудо мекунад', async () => {
     await text('/daily');
     expect(lastMsg()).toContain('хомӯш');

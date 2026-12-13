@@ -1111,6 +1111,7 @@ interface TgUpdate {
     voice?: { file_id: string; duration?: number; file_size?: number; mime_type?: string };
     audio?: { file_id: string; duration?: number; file_size?: number; mime_type?: string; file_name?: string };
     contact?: { phone_number: string; user_id?: number; first_name?: string; last_name?: string };
+    reply_to_message?: { message_id: number };
     chat: { id: number; type: string };
     from?: { id?: number; username?: string; first_name?: string };
   };
@@ -1711,6 +1712,16 @@ export async function handleUpdate(update: TgUpdate) {
   if (!link) return send(chatId, T.tg.notLinked);
   const lang = await userLang(link.userId);
   const t = T[lang];
+
+  // 💬 «Ответить» ба паёми Ganj (аз админ) → ҷавоб ба чати дастгирӣ
+  if (msg.reply_to_message?.message_id && msg.text?.trim()) {
+    const { replyFromTelegram } = await import('../supportChat.js');
+    const r = await replyFromTelegram(link.userId, msg.reply_to_message.message_id, msg.text);
+    if (r) {
+      if ('limited' in r) return send(chatId, lang === 'ru' ? '⏳ Слишком много сообщений — напишите чуть позже.' : '⏳ Паёмҳо зиёд — каме баъдтар нависед.');
+      return send(chatId, lang === 'ru' ? '✅ Сообщение отправлено в Ganj. Ответ придёт сюда.' : '✅ Паёми шумо ба Ganj рафт. Ҷавоб ба ҳамин ҷо меояд.');
+    }
+  }
 
   // 🏁 /oila — мусобиқаи оила (ҳамин ҳафта)
   if (link.step === 'done' && ['oila', 'family'].includes(cmd)) return send(chatId, familyBoardText(await familyBoard(link.userId, 'this'), lang, 'now'));

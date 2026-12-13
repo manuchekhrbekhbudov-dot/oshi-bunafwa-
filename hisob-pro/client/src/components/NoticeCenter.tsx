@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useI18n } from '../i18n';
+import { useNavigate } from 'react-router-dom';
 
 interface Res { notices: { id: string; text: string; createdAt: string }[]; botBlocked: boolean }
 
@@ -11,6 +12,7 @@ export function NoticeCenter() {
   const { lang } = useI18n();
   const ru = lang === 'ru';
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const q = useQuery({ queryKey: ['notices'], queryFn: () => api.get<Res>('/notices'), refetchInterval: 60_000, refetchOnWindowFocus: true });
   const bot = useQuery({ queryKey: ['tg-bot'], queryFn: () => api.get<{ botUsername: string | null }>('/telegram/settings'), staleTime: 3600_000, enabled: !!q.data?.botBlocked });
   const [hideBanner, setHideBanner] = useState(() => {
@@ -47,7 +49,10 @@ export function NoticeCenter() {
               <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-white/50">Ganj</p>
               <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed text-white">{notice.text}</p>
               <p className="mt-3 text-[11px] text-white/40">{new Date(notice.createdAt).toLocaleString('ru-RU', { timeZone: 'Asia/Dushanbe' })}</p>
-              <button onClick={() => void read(notice.id)} className="mt-5 w-full rounded-2xl bg-white px-4 py-3 text-sm font-bold text-slate-900" data-testid="notice-ok">{ru ? 'Понятно' : 'Фаҳмидам'}</button>
+              <div className="mt-5 grid grid-cols-2 gap-2">
+                <button onClick={() => { void read(notice.id); navigate('/support'); }} className="rounded-2xl bg-white/15 px-4 py-3 text-sm font-bold text-white" data-testid="notice-reply">💬 {ru ? 'Ответить' : 'Ҷавоб'}</button>
+                <button onClick={() => void read(notice.id)} className="rounded-2xl bg-white px-4 py-3 text-sm font-bold text-slate-900" data-testid="notice-ok">{ru ? 'Понятно' : 'Фаҳмидам'}</button>
+              </div>
             </div>
           </div>,
           document.body,

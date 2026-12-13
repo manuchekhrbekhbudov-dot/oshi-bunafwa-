@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, ChevronRight, MessageSquare, Search, Send, ShieldCheck, Trash2, Unlock, X } from 'lucide-react';
+import { Ban, ChevronRight, Search, Send, ShieldCheck, Trash2, Unlock, X } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useI18n } from '../i18n';
 import { Card, PageHeader } from '../components/ui/misc';
+import { ChatThread } from '../components/ChatThread';
 import { useToast } from '../components/ui/Toast';
 
 interface Stats { total: number; newWeek: number; active7d: number; blocked: number; transactions: number; deleted?: number }
@@ -31,6 +32,7 @@ export default function AdminPage() {
   const stats = useQuery({ queryKey: ['admin-stats'], queryFn: () => api.get<Stats>('/admin/stats') });
   const users = useQuery({ queryKey: ['admin-users', q], queryFn: () => api.get<{ users: U[] }>('/admin/users', { q }) });
   const deleted = useQuery({ queryKey: ['admin-deleted'], queryFn: () => api.get<{ users: Del[] }>('/admin/deleted') });
+  const inbox = useQuery({ queryKey: ['admin-inbox'], queryFn: () => api.get<{ items: { userId: string; name: string; phone: string | null; unread: number; last: string; at: string }[] }>('/admin/inbox'), refetchInterval: 20_000 });
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     try {
       await fn();
@@ -47,6 +49,23 @@ export default function AdminPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <PageHeader title={ru ? '👑 Админ' : '👑 Админ'} subtitle={ru ? 'Пользователи платформы' : 'Корбарони платформа'} />
+      {(inbox.data?.items.length ?? 0) > 0 && (
+        <div data-testid="admin-inbox"><Card className="border border-sky-500/30 p-4">
+          <p className="mb-2 text-sm font-black">📥 {ru ? 'Новые сообщения от клиентов' : 'Паёмҳои нав аз клиентҳо'} ({inbox.data!.items.length})</p>
+          <div className="space-y-2">
+            {inbox.data!.items.map((m) => (
+              <button key={m.userId} onClick={() => setOpen(m.userId)} className="flex w-full items-center gap-3 rounded-xl bg-sky-500/10 p-3 text-left hover:bg-sky-500/20">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-500 text-sm font-black text-white">{m.unread}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold">{m.name}{m.phone ? ` · ${m.phone}` : ''}</span>
+                  <span className="block truncate text-xs text-slate-500">{m.last}</span>
+                </span>
+                <span className="shrink-0 text-[11px] text-slate-500">{ago(m.at, ru)}</span>
+              </button>
+            ))}
+          </div>
+        </Card></div>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5" data-testid="admin-stats">
         {[
           [ru ? 'Всего' : 'Ҳамагӣ', s?.total, 'gem-violet'],
@@ -139,7 +158,6 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-user', id], queryFn: () => api.get<Detail>(`/admin/users/${id}`) });
-  const [msg, setMsg] = useState('');
   const [checking, setChecking] = useState(false);
   const botQ = useQuery({ queryKey: ['tg-bot'], queryFn: () => api.get<{ botUsername: string | null }>('/telegram/settings'), staleTime: 3600_000 });
   const d = q.data;
@@ -242,24 +260,10 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
             {d.telegram?.blocked && (
               <p className="rounded-2xl bg-rose-500/15 p-3 text-sm font-semibold text-rose-300">🚫 {ru ? 'Пользователь заблокировал бота — сообщения не доходят. Когда он снова откроет бота и нажмёт Start, отметка снимется сама.' : 'Корбар ботро баста — паём намерасад. Вақте ӯ ботро боз кушояд ва Start-ро пахш кунад, ин худ аз худ пок мешавад.'}</p>
             )}
-            {(
-              <div className="flex gap-2">
-                <input className="input min-w-0 flex-1" placeholder={ru ? 'Сообщение (сайт + Telegram)…' : 'Паём (сайт + Telegram)…'} value={msg} onChange={(e) => setMsg(e.target.value)} data-testid="admin-msg" />
-                <button className="seg-on grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white disabled:opacity-40" disabled={!msg.trim()} aria-label="send"
-                  onClick={async () => {
-                    try {
-                      const r = await api.post<{ telegram: 'sent' | 'blocked' | 'failed' | 'none'; detail?: string }>(`/admin/users/${d.id}/message`, { text: msg });
-                      setMsg('');
-                      toast(r.telegram === 'sent' ? (ru ? '✅ Отправлено: сайт + Telegram' : '✅ Фиристода шуд: сайт + Telegram') : ru ? '📬 Дойдёт на сайте (Telegram недоступен)' : '📬 Дар сайт мерасад (Telegram дастрас нест)');
-                      void qc.invalidateQueries({ queryKey: ['admin-user', id] });
-                    } catch (e) {
-                      toast(e instanceof ApiError ? e.message : String(e), 'error');
-                    }
-                  }}>
-                  <MessageSquare className="h-4 w-4" />
-                </button>
-              </div>
-            )}
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/50">💬 {ru ? 'Чат с клиентом' : 'Чат бо клиент'}</p>
+              <ChatThread mode="admin" userId={d.id} />
+            </div>
             <div className="grid grid-cols-2 gap-2 pb-2">
               <button className="rounded-2xl bg-amber-500/15 py-3 text-sm font-bold text-amber-300"
                 onClick={() => void act(() => api.post(`/admin/users/${d.id}/block`, { blocked: !d.blocked }), d.blocked ? (ru ? 'Разблокирован' : 'Кушода шуд') : ru ? 'Заблокирован' : 'Баста шуд')}>

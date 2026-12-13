@@ -22,7 +22,7 @@ import {
   Smartphone,
   Sun,
   Wallet,
-  X, Target, Pill, Trophy, CalendarDays, Salad, Bot, Baby, Home, Crown, RotateCw } from 'lucide-react';
+  X, Target, Pill, Trophy, CalendarDays, Salad, Bot, Baby, Home, Crown, RotateCw, MessageCircle } from 'lucide-react';
 import { useInstall } from '../../lib/pwa';
 import { Logo } from './Logo';
 import { useI18n } from '../../i18n';
@@ -56,6 +56,7 @@ const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof L
       { to: '/calendar', key: 'nav_calendar', icon: CalendarDays },
       { to: '/reports', key: 'nav_reports', icon: BarChart3 },
       { to: '/settings', key: 'nav_settings', icon: Settings },
+      { to: '/support', key: 'nav_support', icon: MessageCircle },
     ],
   },
 ];

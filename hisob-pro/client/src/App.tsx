@@ -57,6 +57,7 @@ const PAGES = {
   Debts: () => import('./pages/Debts'),
   Reports: () => import('./pages/Reports'),
   Settings: () => import('./pages/Settings'),
+  Support: () => import('./pages/Support'),
   NotFound: () => import('./pages/NotFound'),
 };
 
@@ -89,6 +90,7 @@ const YearReview = lazy(PAGES.YearReview);
 const Debts = lazy(PAGES.Debts);
 const Reports = lazy(PAGES.Reports);
 const Settings = lazy(PAGES.Settings);
+const Support = lazy(PAGES.Support);
 const NotFound = lazy(PAGES.NotFound);
 
 function Protected({ children }: { children: ReactNode }) {
@@ -139,6 +141,7 @@ export default function App() {
           <Route path="year" element={<YearReview />} />
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="support" element={<Support />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
