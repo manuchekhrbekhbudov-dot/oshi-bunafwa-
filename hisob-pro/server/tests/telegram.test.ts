@@ -280,10 +280,13 @@ describe.skipIf(!hasDb)('Telegram-бот (integration)', () => {
     });
     process.env.OLD_TELEGRAM_BOT_TOKEN = 'old-token:999';
     try {
+      // калиди «аллакай фиристода шуд»-ро аз давраҳои пешин тоза мекунем
+      await prisma.appSetting.deleteMany({ where: { key: { startsWith: 'oldbot:moved:' } } });
       const r1 = await old.broadcastMove(0);
-      expect(r1).toMatchObject({ sent: 1, skipped: false });
-      const m = oldSent.find((x) => x.method === 'sendMessage')!;
-      expect(m.body.chat_id).toBe(String(CHAT));
+      // тестҳои дигар ҳамзамон чатҳои худро доранд — танҳо чати худамонро месанҷем
+      expect(r1).toMatchObject({ skipped: false });
+      expect(r1.sent).toBeGreaterThanOrEqual(1);
+      const m = oldSent.find((x) => x.method === 'sendMessage' && x.body.chat_id === String(CHAT))!;
       expect(String(m.body.text)).toContain('@hisob_test_bot');
       expect(JSON.stringify(m.body.reply_markup)).toContain('https://t.me/hisob_test_bot?start=moved');
       // такрор намешавад
