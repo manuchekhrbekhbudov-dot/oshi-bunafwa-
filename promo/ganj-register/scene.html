@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tg">
+<head>
+<meta charset="utf-8">
+<title>GANJ — сабти ном (дастур, 9:16)</title>
+<!-- Ҳар кадр: window.renderAt(сония). Вақтҳо ва матнҳо — scene.js. Пешнамоиш: scene.html?play -->
+<style>
+  @font-face { font-family: 'GInter'; src: url('fonts/Inter-Medium.otf'); font-weight: 500; }
+  @font-face { font-family: 'GInter'; src: url('fonts/Inter-SemiBold.otf'); font-weight: 600; }
+  @font-face { font-family: 'GInter'; src: url('fonts/Inter-Bold.otf'); font-weight: 700; }
+  @font-face { font-family: 'GInter'; src: url('fonts/Inter-Black.otf'); font-weight: 900; }
+  :root { --night: #09091A; --violet: #8B5CF6; --blue: #3B82F6; --gold: #FBBF24; --tg: #2AABEE; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--night); font-family: 'GInter', sans-serif; font-weight: 700; color: #fff; }
+  .abs { position: absolute; }
+  .glow { position: absolute; border-radius: 50%; filter: blur(60px); }
+  .gold { color: var(--gold); }
+
+  /* сарлавҳаи қадам */
+  #cap { position: absolute; left: 70px; top: 80px; width: 850px; z-index: 30; }
+  #capStep { display: inline-flex; align-items: center; gap: 14px; padding: 10px 22px 10px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.12); font-size: 34px; }
+  #capStep b { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, var(--violet), var(--blue)); font-size: 32px; }
+  #capText { margin-top: 20px; font-size: 60px; line-height: 1.08; letter-spacing: -0.015em; }
+
+  /* телефон */
+  #phone { position: absolute; left: 280px; top: 350px; width: 520px; height: 1093px; border-radius: 80px; padding: 14px;
+           background: linear-gradient(150deg, #2B2747, #121024 60%, #1E1A36); box-shadow: 0 0 0 3px rgba(255,255,255,.08), 0 60px 120px rgba(0,0,0,.6), 0 0 120px rgba(139,92,246,.28); }
+  #screen { position: relative; width: 492px; height: 1065px; border-radius: 66px; overflow: hidden; background: #000; }
+  .shot { position: absolute; left: 0; top: 0; width: 492px; height: 1065px; }
+  .notch { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 150px; height: 40px; border-radius: 22px; background: #000; z-index: 9; }
+
+  /* Telegram */
+  #tg { position: absolute; left: 0; top: 0; width: 552px; height: 1195px; background: #0E1621; transform-origin: 0 0; }
+  #tg .dots { position: absolute; inset: 0; opacity: .5; background-image: radial-gradient(rgba(255,255,255,.05) 2px, transparent 2px); background-size: 32px 32px; }
+  .tgHead { position: absolute; left: 0; right: 0; top: 0; height: 150px; padding: 62px 26px 0; display: flex; align-items: center; gap: 18px; background: #17212B; }
+  .tgHead .back { width: 26px; height: 26px; border-left: 4px solid #6AB2F2; border-bottom: 4px solid #6AB2F2; transform: rotate(45deg); }
+  .tgHead img { width: 70px; height: 70px; border-radius: 50%; }
+  .tgHead .n { font-size: 32px; }
+  .tgHead .u { font-size: 24px; font-weight: 500; color: #6AB2F2; margin-top: 2px; }
+  .info { position: absolute; left: 60px; right: 60px; top: 330px; padding: 30px; border-radius: 28px; background: rgba(24,37,51,.92); text-align: center; }
+  .info .t { font-size: 28px; color: #8FA3B8; font-weight: 600; }
+  .info .d { font-size: 30px; margin-top: 14px; line-height: 1.3; font-weight: 500; }
+  .bub { position: absolute; border-radius: 26px; padding: 18px 22px; font-size: 27px; line-height: 1.32; font-weight: 500; }
+  .me { right: 18px; background: #2B5278; border-bottom-right-radius: 8px; }
+  .bot { left: 18px; width: 430px; background: #182533; border-bottom-left-radius: 8px; }
+  .bot b { font-weight: 700; }
+  #startBar { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; display: grid; place-items: center; background: #17212B; color: #6AB2F2; font-size: 34px; letter-spacing: .08em; }
+  #kbd { position: absolute; left: 0; right: 0; bottom: 0; height: 250px; background: #17212B; }
+  #kbd .inp { margin: 16px 18px; height: 70px; border-radius: 36px; background: #242F3D; color: #6C7883; font-size: 28px; font-weight: 500; display: flex; align-items: center; padding: 0 28px; }
+  #kbdBtn { margin: 6px 18px; height: 110px; border-radius: 18px; background: #2B5278; display: grid; place-items: center; font-size: 32px; }
+  #dim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  #dialog { position: absolute; left: 50px; right: 50px; top: 420px; padding: 34px 34px 18px; border-radius: 26px; background: #1E2C3A; }
+  #dialog .t { font-size: 32px; }
+  #dialog .d { font-size: 26px; color: #A9B8C7; font-weight: 500; margin-top: 14px; line-height: 1.35; }
+  #dialog .btns { display: flex; justify-content: flex-end; gap: 40px; margin-top: 26px; font-size: 28px; color: #6AB2F2; }
+  #dialog .btns span { padding: 12px 8px; }
+
+  /* ангушт */
+  #finger { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; background: rgba(255,255,255,.35); border: 5px solid #fff; box-shadow: 0 10px 30px rgba(0,0,0,.5); z-index: 20; }
+  #ripple { position: absolute; border-radius: 50%; border: 6px solid #fff; z-index: 19; }
+
+  .pill { position: absolute; display: inline-flex; align-items: center; gap: 14px; padding: 16px 28px; border-radius: 999px; font-size: 36px; }
+  .center { position: absolute; left: 0; width: 1080px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="g1" class="glow" style="width:900px;height:900px;background:radial-gradient(circle,rgba(139,92,246,.5),transparent 65%)"></div>
+  <div id="g2" class="glow" style="width:800px;height:800px;background:radial-gradient(circle,rgba(59,130,246,.42),transparent 65%)"></div>
+
+  <!-- муқаддима -->
+  <div id="intro" class="abs" style="inset:0">
+    <img id="iLogo" src="assets/GANJ.svg" class="abs" style="left:400px;top:520px;width:280px;height:280px;border-radius:70px">
+    <div id="iT1" class="center" style="top:900px;font-size:92px;line-height:1.05">Сабти ном<br>дар <span class="gold">GANJ</span></div>
+    <div id="iT2" class="center" style="top:1150px;font-size:46px;color:#CBD5E1;font-weight:600">1 дақиқа · бе парол · ройгон</div>
+  </div>
+
+  <!-- сарлавҳаи қадам -->
+  <div id="cap"><div id="capStep"><b id="capNum">1</b><span id="capOf">аз 4</span></div><div id="capText"></div></div>
+
+  <!-- телефон -->
+  <div id="phone">
+    <div id="screen">
+      <img id="shReg" class="shot" src="assets/site-register.png">
+      <div id="regMark" class="abs" style="left:246px;top:347px;width:2px;height:2px"></div>
+      <img id="shWait" class="shot" src="assets/site-wait.png">
+      <img id="shWel" class="shot" src="assets/site-welcome.png">
+      <img id="shDash" class="shot" src="assets/site-dashboard.png">
+      <div id="tg">
+        <div class="dots"></div>
+        <div class="tgHead"><div class="back"></div><img src="assets/GANJ.svg"><div><div class="n">GANJ</div><div class="u">@Ganj_tj_bot</div></div></div>
+        <div class="info" id="info"><div class="t">Ин бот чӣ кор карда метавонад?</div><div class="d">💰 Ganj — пул, саломатӣ ва оила дар як ҷо. Ройгон.</div></div>
+        <div class="bub me" id="mStart">/start</div>
+        <div class="bub bot" id="mAsk">📱 <b>Тасдиқи рақам</b><br><br>Барои ба охир расондани сабти ном дар Ganj тугмаи поёнро пахш кунед — Telegram рақами шуморо худаш мефиристад.</div>
+        <div class="bub me" id="mContact" style="display:flex;align-items:center;gap:16px;padding:16px 22px">
+          <span style="width:66px;height:66px;border-radius:50%;background:#F59E0B;display:grid;place-items:center;font-size:32px">Ф</span>
+          <span><span style="display:block;font-size:28px;font-weight:700">Фарход</span><span style="font-size:25px;color:#B8CBE0">+992 •• ••• •• ••</span></span>
+        </div>
+        <div class="bub bot" id="mDone">✅ <b>Сабти ном тамом шуд, Фарход!</b><br><br>Ба сайт баргардед — шумо худкор ворид мешавед.<br>Минбаъд: дар сайт <b>«📱 Бо Telegram»</b>-ро пахш кунед — парол лозим нест.</div>
+        <div id="startBar">START</div>
+        <div id="kbd"><div class="inp">Паём</div><div id="kbdBtn">📱 Фиристодани рақам</div></div>
+        <div id="dim"></div>
+        <div id="dialog">
+          <div class="t">Рақамро фиристам?</div>
+          <div class="d">Бот рақами телефони шуморо мегирад:<br>+992 •• ••• •• ••</div>
+          <div class="btns"><span>БЕКОР</span><span id="okBtn">OK</span></div>
+        </div>
+      </div>
+      <div class="notch"></div>
+    </div>
+  </div>
+
+  <div id="badge" class="pill" style="left:322px;top:1300px;background:rgba(34,197,94,.16);border:2px solid rgba(74,222,128,.35);color:#86EFAC">✅ Парол лозим нест</div>
+
+  <div id="finger"></div>
+  <div id="ripple"></div>
+
+  <!-- охир -->
+  <div id="outro" class="abs" style="inset:0">
+    <img id="oLogo" src="assets/GANJ.svg" class="abs" style="left:420px;top:470px;width:240px;height:240px;border-radius:60px">
+    <div id="oT1" class="center" style="top:780px;font-size:84px">Ҳамин! 🎉</div>
+    <div id="oT2" class="center" style="top:900px;font-size:56px;color:#CBD5E1;font-weight:600">Ройгон оғоз кунед</div>
+    <div id="oBot" class="abs" style="left:175px;top:1060px;width:730px;height:140px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:24px;background:linear-gradient(135deg,#2AABEE,#1D8FD6);font-size:62px;box-shadow:0 24px 70px rgba(42,171,238,.45)">
+      <span style="width:90px;height:90px;border-radius:50%;background:#fff;display:grid;place-items:center"><svg width="50" height="50" viewBox="0 0 24 24" fill="#229ED9"><path d="M21.9 4.6 18.7 19.7c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.3 13.4l-4.8-1.5c-1-.3-1.1-1 .2-1.5L20.5 3.2c.9-.3 1.7.2 1.4 1.4z"/></svg></span>@Ganj_tj_bot
+    </div>
+    <div id="oSite" class="center" style="top:1280px;font-size:54px;font-weight:600;color:#FDE68A">hisob-pro.onrender.com</div>
+  </div>
+</div>
+<script src="scene.js"></script>
+</body>
+</html>
