@@ -11,3 +11,4 @@ out/frames/t-*.png
 !out/frames/t-21.20.png
 !out/frames/t-25.00.png
 node_modules/
+!out/ganj-reel-end-of-track.mp4
