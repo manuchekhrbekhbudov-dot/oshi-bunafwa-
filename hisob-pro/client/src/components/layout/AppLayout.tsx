@@ -22,7 +22,7 @@ import {
   Smartphone,
   Sun,
   Wallet,
-  X, Target, Pill, Trophy, CalendarDays, Salad, Bot, Baby, Home, Crown } from 'lucide-react';
+  X, Target, Pill, Trophy, CalendarDays, Salad, Bot, Baby, Home, Crown, RotateCw } from 'lucide-react';
 import { useInstall } from '../../lib/pwa';
 import { Logo } from './Logo';
 import { useI18n } from '../../i18n';
@@ -195,6 +195,35 @@ function QuickAddButton() {
   );
 }
 
+/** 🔄 Навсозии сайт: версияи навро аз сервер мегирад ва саҳифаро аз нав бор мекунад
+ *  (дар барномаи телефон (PWA) «кашидан барои навсозӣ» нест — бинобар ин ин тугма) */
+function RefreshButton() {
+  const { lang } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      // агар версияи нави сайт бошад — service worker онро мегирад (то 2 с интизор)
+      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+      await Promise.race([reg?.update(), new Promise((r) => setTimeout(r, 2000))]).catch(() => undefined);
+    } finally {
+      window.location.reload();
+    }
+  };
+  return (
+    <button
+      onClick={() => void refresh()}
+      className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-500 transition hover:text-brand-500 active:scale-95 dark:border-white/10 dark:text-slate-300"
+      aria-label={lang === 'ru' ? 'Обновить' : 'Навсозӣ'}
+      title={lang === 'ru' ? 'Обновить' : 'Навсозӣ'}
+      data-testid="refresh"
+    >
+      <RotateCw className={clsx('h-4 w-4', busy && 'animate-spin')} />
+    </button>
+  );
+}
+
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const { lang, t } = useI18n();
   const { changeLanguage: setLang } = useAuth();
@@ -214,6 +243,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           {current ? t(current.key) : ''}
         </p>
         <div className="ml-auto flex items-center gap-2">
+          <RefreshButton />
           <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold dark:bg-white/[0.05]">
             {(['tg', 'ru'] as const).map((l) => (
               <button
