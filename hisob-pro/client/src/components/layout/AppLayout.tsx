@@ -6,7 +6,7 @@ import { NoticeCenter } from '../NoticeCenter';
 import { ProGate } from '../ProGate';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import {
   ArrowDownLeft,
@@ -296,16 +296,71 @@ function BottomNav() {
     { to: '/reports', key: 'navs_reports' as const, icon: BarChart3 },
   ];
   const active = items.findIndex((i) => (i.to === '/' ? pathname === '/' : pathname.startsWith(i.to)));
+  // 👆 Мисли Instagram: ангуштро кашед — «ҳаб» аз паи ангушт меравад; раҳо кунед — ба тугмаи наздик меафтад
+  const navigate = useNavigate();
+  const ref = useRef<HTMLElement>(null);
+  const [drag, setDrag] = useState<{ x: number; startX: number; moved: boolean } | null>(null);
+  const lastIdx = useRef(-1);
+  const geom = () => {
+    const el = ref.current!;
+    const r = el.getBoundingClientRect();
+    const w = (r.width - 12) / items.length;
+    return { r, w };
+  };
+  const idxAt = (clientX: number) => {
+    const { r, w } = geom();
+    return Math.max(0, Math.min(items.length - 1, Math.floor((clientX - r.left - 6) / w)));
+  };
+  const onDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const x = e.clientX - geom().r.left;
+    lastIdx.current = idxAt(e.clientX);
+    setDrag({ x, startX: x, moved: false });
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (!drag) return;
+    const x = e.clientX - geom().r.left;
+    const moved = drag.moved || Math.abs(x - drag.startX) > 8;
+    if (moved && !drag.moved) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const idx = idxAt(e.clientX);
+    if (moved && idx !== lastIdx.current) {
+      lastIdx.current = idx;
+      navigator.vibrate?.(6);
+    }
+    setDrag({ ...drag, x, moved });
+  };
+  const onUp = (e: React.PointerEvent) => {
+    if (!drag) return;
+    const moved = drag.moved;
+    setDrag(null);
+    // танҳо пахш — NavLink худаш мегузарад; кашидан — ба тугмаи зери ангушт
+    if (moved) navigate(items[idxAt(e.clientX)].to);
+  };
+  let pillStyle: React.CSSProperties;
+  if (drag) {
+    const { r, w } = geom();
+    const left = Math.max(6, Math.min(r.width - 6 - w, drag.x - w / 2));
+    pillStyle = { transform: `translateX(${left - 6}px) scale(1.1, 1.22)`, transition: 'transform .12s ease-out', opacity: 1 };
+  } else {
+    pillStyle = { transform: `translateX(${Math.max(active, 0) * 100}%)`, opacity: active < 0 ? 0 : 1 };
+  }
   return (
-    // Шиша бо «ҳаби» лағжанда; нишона + номи кӯтоҳ (дар ранги равшан — шишаи сафед)
-    <nav className="dock dock-ig fixed inset-x-3 z-30 grid grid-cols-5 lg:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }} aria-label="Menu">
-      <span
-        className="dock-ig-pill"
-        aria-hidden
-        style={{ transform: `translateX(${Math.max(active, 0) * 100}%)`, opacity: active < 0 ? 0 : 1 }}
-      />
+    // Шишаи торик (мисли Instagram) бо «ҳаби» лағжанда, ки аз паи ангушт меравад
+    <nav
+      ref={ref}
+      className={clsx('dock dock-ig fixed inset-x-3 z-30 grid grid-cols-5 lg:hidden', drag && 'is-pressed')}
+      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 10px)' }}
+      aria-label="Menu"
+      data-testid="dock"
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={() => setDrag(null)}
+      onClickCapture={(e) => { if (drag?.moved) e.preventDefault(); }}
+    >
+      <span className="dock-ig-pill" aria-hidden style={pillStyle} />
       {items.map((i, n) => (
-        <NavLink key={i.to} to={i.to} end={i.to === '/'} className={clsx('dock-item dock-ig-item', n === active && 'is-active')} aria-label={t(i.key)} title={t(i.key)}>
+        <NavLink key={i.to} to={i.to} end={i.to === '/'} draggable={false} className={clsx('dock-item dock-ig-item', n === active && !drag && 'is-active')} aria-label={t(i.key)} title={t(i.key)}>
           <i.icon className="dock-ig-icon" strokeWidth={n === active ? 2.6 : 2} />
           <span className="dock-ig-label">{t(i.key)}</span>
         </NavLink>
