@@ -1356,6 +1356,13 @@ export async function handleUpdate(update: TgUpdate) {
     const chat = cq.message?.chat;
     if (!chat || chat.type !== 'private') return;
     const chatId = String(chat.id);
+    // 💳 Соҳиб чекро тасдиқ/рад мекунад
+    const pay = cq.data?.match(/^pay:([myn]):(\w{10,40})$/);
+    if (pay) {
+      const { decideReceipt } = await import('../billing.js');
+      await decideReceipt(String(chat.id), cq.message?.message_id, pay[1] as 'm' | 'y' | 'n', pay[2]);
+      return;
+    }
     // ☰ «Боз» → ҳамон фармон, мисли навиштани /cmd
     const mm = cq.data?.match(/^menu:(\w{2,12})$/);
     if (mm && (MORE_CMDS as readonly string[]).includes(mm[1])) {

@@ -120,3 +120,77 @@ export async function sendProReminders(now = new Date()) {
   }
   return { sent };
 }
+
+/* ───────────── 💳 Чеки пардохт: клиент → соҳиб (Telegram) → «✅ гузашт» → Pro худкор ───────────── */
+
+const recentReceipts = new Map<string, number[]>();
+
+/** Клиент акси чекро мефиристад → ба Telegram-и соҳиб бо тугмаҳо */
+export async function submitReceipt(userId: string, plan: 'month' | 'year', image: Buffer, mime: string) {
+  const cfg = await billingConfig();
+  if (!cfg.enabled) return { status: 'disabled' as const };
+  const { send, tgUpload, telegramEnabled } = await import('./telegram/transport.js');
+  const owner = await ownerId();
+  const ol = owner ? await prisma.telegramLink.findUnique({ where: { userId: owner }, select: { chatId: true } }) : null;
+  if (!ol || !telegramEnabled()) return { status: 'no_owner' as const };
+  // ҳимоя аз спам: то 5 чек дар 1 соат
+  const now = Date.now();
+  const list = (recentReceipts.get(userId) ?? []).filter((t) => now - t < 3_600_000);
+  if (list.length >= 5) return { status: 'limited' as const };
+  recentReceipts.set(userId, [...list, now]);
+
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phone: true, email: true, proUntil: true } });
+  const price = plan === 'year' ? PRICES.year : PRICES.month;
+  const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]!);
+  const caption =
+    `💳 <b>Чеки пардохт</b>\n👤 ${esc(u.name)}${u.phone ? ` · ${esc(u.phone)}` : u.email ? ` · ${esc(u.email)}` : ''}\n` +
+    `📦 Тариф: <b>${plan === 'year' ? '1 сол' : '1 моҳ'} — ${price} смн</b>\n\nМаблағ ба корти шумо омад? Тасдиқ кунед — Pro худаш фаъол мешавад.`;
+  const kb = {
+    inline_keyboard: [
+      [
+        { text: '✅ Гузашт — 1 моҳ', callback_data: `pay:m:${userId}` },
+        { text: '✅ Гузашт — 1 сол', callback_data: `pay:y:${userId}` },
+      ],
+      [{ text: '❌ Маблағ наомад', callback_data: `pay:n:${userId}` }],
+    ],
+  };
+  const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+  try {
+    await tgUpload('sendPhoto', { chat_id: ol.chatId, caption, parse_mode: 'HTML', reply_markup: JSON.stringify(kb) }, [
+      { field: 'photo', filename: `check.${ext}`, mime, data: image },
+    ]);
+  } catch {
+    // агар сурат нарафт — ҳадди ақал матн бо тугмаҳо
+    await send(ol.chatId, caption + '\n\n⚠️ Акс фиристода нашуд — дар дастгирӣ пурсед.', { reply_markup: kb });
+  }
+  // дар чати дастгирӣ ҳам нишон медиҳем
+  await prisma.notice.create({ data: { userId, text: `💳 Чек фиристода шуд: ${plan === 'year' ? '1 сол' : '1 моҳ'} (${price} смн)`, fromUser: true, readAt: new Date() } });
+  return { status: 'sent' as const };
+}
+
+/** Соҳиб дар Telegram тугмаи «✅ / ❌»-ро пахш кард */
+export async function decideReceipt(chatId: string, messageId: number | undefined, action: 'm' | 'y' | 'n', userId: string) {
+  const owner = await ownerId();
+  const ol = owner ? await prisma.telegramLink.findUnique({ where: { userId: owner }, select: { chatId: true } }) : null;
+  if (!ol || ol.chatId !== chatId) return null; // танҳо соҳиб метавонад
+  const { send, tgCall } = await import('./telegram/transport.js');
+  // як чек — як қарор (пахши дубора Pro-ро ду бор илова намекунад)
+  if (messageId) {
+    const key = `pay:done:${messageId}`;
+    if (await getSetting(key)) return send(chatId, 'ℹ️ Ин чек аллакай тасдиқ шудааст.');
+    await setSetting(key, action);
+    await tgCall('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } }).catch(() => undefined);
+  }
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, language: true } });
+  if (!u) return send(chatId, '⚠️ Корбар ёфт нашуд.');
+  const ru = u.language === 'ru';
+  const { adminSend } = await import('./supportChat.js');
+  if (action === 'n') {
+    await adminSend(userId, ru ? '❌ Оплата пока не поступила. Проверьте перевод или напишите нам в «Поддержку».' : '❌ Пардохт ҳоло наомадааст. Гузаронишро санҷед ё ба «Дастгирӣ» нависед.').catch(() => undefined);
+    return send(chatId, `❌ Рад шуд: ${u.name}. Ба ӯ хабар рафт.`);
+  }
+  const until = await grantPro(userId, action === 'y' ? 12 : 1);
+  const d = until!.toLocaleDateString('ru-RU', { timeZone: 'Asia/Dushanbe' });
+  await adminSend(userId, ru ? `✅ Оплата получена! 👑 Ganj Pro включён до ${d}. Спасибо!` : `✅ Маблағ гирифта шуд! 👑 Ganj Pro то ${d} фаъол шуд. Ташаккур!`).catch(() => undefined);
+  return send(chatId, `✅ ${u.name}: Pro то <b>${d}</b> фаъол шуд. Ба ӯ хабар рафт.`);
+}
