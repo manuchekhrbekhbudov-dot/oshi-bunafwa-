@@ -4,8 +4,7 @@ import { OfflineSync } from '../OfflineSync';
 import { Onboarding } from '../Onboarding';
 import { NoticeCenter } from '../NoticeCenter';
 import { ProGate } from '../ProGate';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { useBilling } from '../ProLock';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import {
@@ -64,11 +63,15 @@ const NAV: { section: DictKey; items: { to: string; key: DictKey; icon: typeof L
   },
 ];
 
+const PRO_PATHS = new Set(['/ai', '/kids', '/food', '/rozgor']);
+
 function SidebarContent({ onNavigate, mobile }: { onNavigate?: () => void; mobile?: boolean }) {
   const { t } = useI18n();
   const { user, logout } = useAuth();
   // 👑 «Тарифҳо» дар меню — танҳо вақте ки соҳиб тарифҳоро фаъол кардааст
-  const billingOn = !!useQuery({ queryKey: ['billing'], queryFn: () => api.get<{ enabled: boolean }>('/billing'), staleTime: 300_000 }).data?.enabled;
+  const billing = useBilling();
+  const billingOn = !!billing?.enabled;
+  const locked = billingOn && !billing?.pro; // 👑 нишон дар қисмҳои Pro
   return (
     // Дар телефон тамоми меню як scroll-и ҳамвор дорад (на scroll дар дохили scroll)
     <div
@@ -107,6 +110,7 @@ function SidebarContent({ onNavigate, mobile }: { onNavigate?: () => void; mobil
                 >
                   <i.icon className="h-[18px] w-[18px] shrink-0" />
                   {t(i.key)}
+                  {locked && PRO_PATHS.has(i.to) && <span className="ml-auto text-xs" title="Ganj Pro">👑</span>}
                 </NavLink>
               ))}
             </div>

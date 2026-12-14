@@ -1,4 +1,5 @@
 /** 🏠 Рӯзгор: 🎁 Орзуҳо · 💍 Тӯйҳо · 🧾 Коммуналӣ · 🚗 Мошин */
+import { ProLock } from '../components/ProLock';
 import { useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -60,9 +61,9 @@ export default function HouseholdPage() {
         ]}
       />
       {tab === 'wish' && <Wishes />}
-      {tab === 'gift' && <Gifts />}
-      {tab === 'util' && <Utilities />}
-      {tab === 'car' && <Cars />}
+      {tab === 'gift' && <ProLock><Gifts /></ProLock>}
+      {tab === 'util' && <ProLock><Utilities /></ProLock>}
+      {tab === 'car' && <ProLock><Cars /></ProLock>}
     </div>
   );
 }

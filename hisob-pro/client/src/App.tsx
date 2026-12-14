@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { ProLock } from './components/ProLock';
 import { Splash } from './components/ui/Cinema';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
@@ -132,9 +133,9 @@ export default function App() {
           <Route path="debts" element={<Debts />} />
           <Route path="plans" element={<Plans />} />
           <Route path="meds" element={<Meds />} />
-          <Route path="food" element={<FoodAI />} />
-          <Route path="ai" element={<AiChat />} />
-          <Route path="kids" element={<Kids />} />
+          <Route path="food" element={<ProLock><FoodAI /></ProLock>} />
+          <Route path="ai" element={<ProLock><AiChat /></ProLock>} />
+          <Route path="kids" element={<ProLock><Kids /></ProLock>} />
           <Route path="rozgor" element={<Household />} />
           <Route path="admin" element={<Admin />} />
           <Route path="today" element={<Today />} />
