@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { BlockedScreen } from './components/BlockedScreen';
 import { ProLock } from './components/ProLock';
 import { Splash } from './components/ui/Cinema';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -116,6 +117,7 @@ export default function App() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Splash />
+      <BlockedScreen />
       <Routes>
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
         <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />

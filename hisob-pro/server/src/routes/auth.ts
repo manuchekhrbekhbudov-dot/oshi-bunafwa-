@@ -4,7 +4,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { asyncHandler, parse, uid } from '../lib/http.js';
-import { badRequest, conflict, HttpError, unauthorized } from '../lib/errors.js';
+import { badRequest, conflict, HttpError, unauthorized, accountBlocked } from '../lib/errors.js';
 import { requireAuth } from '../middleware/auth.js';
 import { config, registrationMode } from '../config.js';
 import {
@@ -226,7 +226,7 @@ router.post(
       if (left > 0 && !user.deletedByAdmin) throw new HttpError(409, 'ACCOUNT_DELETED', 'Ҳисоби шумо нест шудааст. Барқарор кунем?', { daysLeft: left });
       throw unauthorized('Рақам/email ё парол нодуруст аст');
     }
-    if (user.blockedAt) throw unauthorized('Ҳисоби шумо баста шудааст');
+    if (user.blockedAt) throw accountBlocked();
     if (needsRehash(user.passwordHash)) {
       await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(body.password) } }).catch(() => undefined);
     }
@@ -252,7 +252,7 @@ router.post(
     if (!user || !ok) throw unauthorized('Рақам/email ё парол нодуруст аст');
     const { daysLeft, restoreUser } = await import('../services/accountDelete.js');
     if (!user.deletedAt || user.deletedByAdmin || daysLeft(user.deletedAt) <= 0) throw unauthorized('Рақам/email ё парол нодуруст аст');
-    if (user.blockedAt) throw unauthorized('Ҳисоби шумо баста шудааст');
+    if (user.blockedAt) throw accountBlocked();
     const r = await restoreUser(user.id);
     await prisma.user.update({ where: { id: user.id }, data: { deleteReason: null, deleteRequestAt: null } });
     if (r.restored && r.chatId) {

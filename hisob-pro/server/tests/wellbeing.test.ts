@@ -214,6 +214,9 @@ describe.skipIf(!hasDb)('одатҳо, харид ва ҳисоботи сало
     const r = await bot.sendBodyReminders(sunday);
     expect(r.sent).toBeGreaterThanOrEqual(1);
     expect(sent.some((m) => m.text.includes('вазнатон чанд'))).toBe(true);
+    // ҷавоб дар ҳамон рӯз меояд (тест дар рӯзи дигар ҳам кор кунад — «савол имрӯз дода шуд»)
+    const { todayKey: tk } = await import('../src/lib/dates.js');
+    await db.healthSettings.updateMany({ where: { userId }, data: { weightAwaitDay: tk() } });
     await say('75,9');
     expect(last()).toContain('75.9 кг');
     expect(last()).toContain('То ҳадаф: 5.9 кг');

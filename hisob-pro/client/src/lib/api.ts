@@ -42,6 +42,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   if (!res.ok) {
     if (res.status === 401 && !url.startsWith('/auth/login') && !url.startsWith('/auth/me')) onUnauthorized?.();
     if (res.status === 402) window.dispatchEvent(new Event('ganj:pro-required')); // 👑 тирезаи Pro
+    if (res.status === 403 && data?.error?.code === 'ACCOUNT_BLOCKED') window.dispatchEvent(new Event('ganj:blocked')); // ⛔ ҳисоб баста
     const e = data?.error ?? {};
     throw new ApiError(res.status, e.code ?? 'ERROR', e.message ?? `HTTP ${res.status}`, e.details?.fields ?? {}, e.details ?? {});
   }

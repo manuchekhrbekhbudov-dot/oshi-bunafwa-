@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { config } from '../config.js';
 import { clearSessionCookie, hashToken } from '../services/auth.js';
-import { unauthorized } from '../lib/errors.js';
+import { accountBlocked, unauthorized } from '../lib/errors.js';
 
 /** Ҳимояи API: танҳо бо сессияи дуруст. userId ҳамеша аз сессия гирифта мешавад, на аз клиент. */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
@@ -13,7 +13,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     if (session?.user.blockedAt) {
       await prisma.session.deleteMany({ where: { userId: session.userId } });
       clearSessionCookie(res);
-      throw unauthorized('Ҳисоби шумо баста шудааст');
+      throw accountBlocked();
     }
     if (!session || session.expiresAt < new Date()) {
       if (session) await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);

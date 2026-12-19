@@ -82,8 +82,11 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     await U.post(`/api/admin/users/${uId}/tg-check`).expect(403);
         // бастан → сессия ва воридшавӣ рад
     await O.post(`/api/admin/users/${uId}/block`).send({ blocked: true }).expect(200);
-    await U.get('/api/accounts').expect(401);
-    await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(401);
+    expect((await U.get('/api/accounts').expect(403)).body.error.code).toBe('ACCOUNT_BLOCKED');
+    await U.get('/api/accounts').expect(401); // сессия тоза шуд
+    expect((await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(403)).body.error.code).toBe('ACCOUNT_BLOCKED');
+    // пароли нодуруст — ҳамон хатои оддӣ (маълум намешавад, ки ҳисоб баста аст)
+    await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'xato12345' }).expect(401);
     await O.post(`/api/admin/users/${uId}/block`).send({ blocked: false }).expect(200);
     await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(200);
     // худашро не

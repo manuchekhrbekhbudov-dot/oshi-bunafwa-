@@ -1349,6 +1349,15 @@ export async function handleUpdate(update: TgUpdate) {
   // Ҳар паём ё тугма аз корбар = бот кушода аст
   const fromChat = update.message?.chat?.id ?? update.callback_query?.message?.chat?.id;
   if (fromChat !== undefined) await markBotBlocked(String(fromChat), false);
+  // ⛔ Корбари басташуда ботро истифода бурда наметавонад
+  if (fromChat !== undefined) {
+    const bl = await prisma.telegramLink.findUnique({ where: { chatId: String(fromChat) }, select: { user: { select: { blockedAt: true, language: true } } } });
+    if (bl?.user.blockedAt) {
+      if (update.callback_query) await tgCall('answerCallbackQuery', { callback_query_id: update.callback_query.id }).catch(() => undefined);
+      const ru = bl.user.language === 'ru';
+      return void (await send(String(fromChat), ru ? '⛔ Ваш аккаунт в Ganj заблокирован администратором. Если это ошибка — напишите: +992 50 444 01 01' : '⛔ Ҳисоби шумо дар Ganj аз ҷониби администратор баста шудааст. Агар хато бошад — тамос гиред: +992 50 444 01 01', { reply_markup: { remove_keyboard: true } }));
+    }
+  }
   // Callback (тугмаҳо)
   if (update.callback_query) {
     const cq = update.callback_query;

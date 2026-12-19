@@ -169,7 +169,17 @@ adminRouter.post(
     if (req.params.id === uid(req)) throw badRequest('SELF', 'Худатонро баста наметавонед');
     const r = await prisma.user.updateMany({ where: { id: req.params.id }, data: { blockedAt: blocked ? new Date() : null } });
     if (!r.count) throw notFound('Корбар ёфт нашуд');
-    if (blocked) await prisma.session.deleteMany({ where: { userId: req.params.id } });
+    // Сессияҳоро нест намекунем: дархости навбатии корбар 403 ACCOUNT_BLOCKED мегирад
+    // ва сайт ба ӯ экрани «Ҳисоби шумо баста шуд»-ро нишон медиҳад (middleware сессияро худаш тоза мекунад)
+    const u = await prisma.user.findUnique({ where: { id: req.params.id }, select: { language: true, telegram: { select: { chatId: true } } } });
+    if (u?.telegram) {
+      const ru = u.language === 'ru';
+      const text = blocked
+        ? ru ? '⛔ Ваш аккаунт в Ganj заблокирован администратором.' : '⛔ Ҳисоби шумо дар Ganj аз ҷониби администратор баста шуд.'
+        : ru ? '✅ Ваш аккаунт в Ganj снова открыт. Добро пожаловать!' : '✅ Ҳисоби шумо дар Ganj боз кушода шуд. Хуш омадед!';
+      const { send } = await import('../services/telegram/transport.js');
+      await send(u.telegram.chatId, text).catch(() => undefined);
+    }
     res.json({ ok: true });
   }),
 );

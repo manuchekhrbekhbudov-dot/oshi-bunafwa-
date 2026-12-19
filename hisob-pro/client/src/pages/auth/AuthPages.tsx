@@ -86,6 +86,7 @@ export function LoginPage() {
     } catch (e) {
       setLoading(false);
       if (e instanceof ApiError && e.code === 'ACCOUNT_DELETED') return setDeletedDays(Number(e.details.daysLeft) || 0);
+      if (e instanceof ApiError && e.code === 'ACCOUNT_BLOCKED') return; // ⛔ экрани алоҳида нишон дода мешавад
       setErr(e instanceof ApiError ? e.message : String(e));
       // пароли нодуруст: майдон «мешиканад», нуқтаҳо меафтанд
       if (e instanceof ApiError && e.status === 401 && password) setFx('break');

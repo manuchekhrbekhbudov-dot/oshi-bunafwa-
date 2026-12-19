@@ -140,6 +140,17 @@ describe.skipIf(!hasDb)('🎁💍🧾🚗✅ (integration)', () => {
     const r2 = await rates.sendRateAlerts({ source: 'nbt', date: '2026-12-11', tjsPer: { TJS: '1', USD: '10.951000', RUB: '0.130000' } });
     expect(r2.sent).toBe(0); // тағйироти хурд
   });
+  it('⛔ корбари басташуда: бот кор намекунад, хабари «баста шуд»', async () => {
+    await prisma.user.update({ where: { id: userId }, data: { blockedAt: new Date() } });
+    await say('/balance');
+    expect(last()).toContain('баста шудааст');
+    await say('50 нон');
+    expect(last()).toContain('баста шудааст');
+    expect(await prisma.transaction.count({ where: { userId, note: 'Telegram', amount: 50 } })).toBe(0);
+    await prisma.user.update({ where: { id: userId }, data: { blockedAt: null } });
+    await say('/balance');
+    expect(last()).not.toContain('баста');
+  });
 });
 
 describe.skipIf(!hasDb)('🎙 овоз дар сайт (integration)', () => {
