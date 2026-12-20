@@ -89,6 +89,13 @@ describe.skipIf(!hasDb)('👑 админ ва 🎁 даъват (integration)', 
     await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'xato12345' }).expect(401);
     await O.post(`/api/admin/users/${uId}/block`).send({ blocked: false }).expect(200);
     await request(app).post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(200);
+    // 😀 смайлик: аз рӯйхат — сабт; дигар — рад; админ мебинад
+    await U.post('/api/auth/login').send({ login: 'friend@test.tj', password: 'parol1234' }).expect(200);
+    const meU = await U.patch('/api/auth/profile').send({ avatar: '🦁' }).expect(200);
+    expect(meU.body.user.avatar).toBe('🦁');
+    await U.patch('/api/auth/profile').send({ avatar: '<b>x</b>' }).expect(400);
+    expect((await O.get(`/api/admin/users/${uId}`)).body.avatar).toBe('🦁');
+    expect((await O.get('/api/admin/users')).body.users.find((x: { id: string }) => x.id === uId).avatar).toBe('🦁');
     // худашро не
     const me = (await O.get('/api/auth/me')).body.user.id;
     await O.post(`/api/admin/users/${me}/block`).send({ blocked: true }).expect(400);

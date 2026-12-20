@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isAvatar } from '../lib/avatars.js';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -61,6 +62,7 @@ const publicUser = {
   email: true,
   phone: true,
   name: true,
+  avatar: true,
   language: true,
   baseCurrency: true,
   createdAt: true,
@@ -429,6 +431,7 @@ router.patch(
         name: z.string().trim().min(2).max(100).optional(),
         language: z.enum(['tg', 'ru']).optional(),
         baseCurrency: currencySchema.optional(),
+        avatar: z.string().refine(isAvatar, 'Ин смайлик нест').nullable().optional(),
       }),
       req.body,
     );

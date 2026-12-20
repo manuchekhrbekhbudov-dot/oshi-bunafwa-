@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { avatarOf } from '../../lib/avatars';
 import { VoiceButton } from '../Voice';
 import { OfflineSync } from '../OfflineSync';
 import { Onboarding } from '../Onboarding';
@@ -120,9 +121,9 @@ function SidebarContent({ onNavigate, mobile }: { onNavigate?: () => void; mobil
       <InstallNavLink onNavigate={onNavigate} />
       <div className="border-t border-slate-200/70 p-3 dark:border-white/[0.06]">
         <div className="flex items-center gap-3 rounded-xl p-2">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-blue-500 text-sm font-bold text-white">
-            {user?.name.slice(0, 1).toUpperCase()}
-          </div>
+          <NavLink to="/settings#profile" onClick={onNavigate} className="avatar-emoji grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl" title={t('profile')} data-testid="me-avatar">
+            {avatarOf(user)}
+          </NavLink>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{user?.name}</p>
             <p className="truncate text-[11px] text-slate-500">{user?.email ?? user?.phone}</p>

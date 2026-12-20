@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { avatarOf } from '../lib/avatars';
 import clsx from 'clsx';
 import { Delete, Fingerprint, Lock, LockKeyhole, LockKeyholeOpen, ScanFace, ShieldCheck, Trash2 } from 'lucide-react';
 import { dayKey, formatDay } from '../lib/dates';
@@ -183,7 +184,7 @@ function LockScreen({ state, onUnlock }: { state: LockState; onUnlock: () => voi
   const now = useClock();
   const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   const date = formatDay(dayKey(now), lang === 'ru' ? 'ru' : 'tg', true);
-  const initial = (user?.name ?? '?').trim().charAt(0).toUpperCase();
+  const initial = avatarOf(user);
   const rootRef = useRef<HTMLDivElement>(null);
   // Параллакс: заминаи қулф ба ангушт/муш ва ба хам шудани телефон ҷавоб медиҳад
   useEffect(() => {

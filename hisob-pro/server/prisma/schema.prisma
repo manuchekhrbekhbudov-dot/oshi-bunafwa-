@@ -64,6 +64,7 @@ model User {
   phone          String?  @unique // рақами тасдиқшуда аз Telegram (+992...) — як ҳисоб барои як рақам
   telegramUserId String?  @unique // id-и корбар дар Telegram — як ҳисоб барои як Telegram
   name           String
+  avatar         String? // 😀 смайлики корбар (холӣ → аз id худкор)
   passwordHash   String
   language       Language @default(tg)
   baseCurrency   Currency @default(TJS)

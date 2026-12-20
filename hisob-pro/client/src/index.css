@@ -850,3 +850,6 @@ html:not(.dark) .dock-ig-item.is-active { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .mp-break, .mp-break .mp-dot, .mp-success .mp-dot, .mp-check, .mp-check path, .mp-ring, .mp-spark, .mp-crack path, .auth-card.auth-leave { animation-duration: 1ms !important; animation-delay: 0s !important; }
 }
+
+/* 😀 смайлики корбар */
+.avatar-emoji { background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .35), transparent 60%), linear-gradient(135deg, #8b5cf6, #3b82f6); box-shadow: 0 6px 16px -6px rgba(99, 102, 241, .7); line-height: 1; }

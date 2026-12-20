@@ -1,4 +1,6 @@
 import { InfoLinks, OwnerContact } from './InfoPages';
+import clsx from 'clsx';
+import { AVATARS, avatarOf } from '../lib/avatars';
 import { FamilyCard } from '../components/FamilyCard';
 import { DeleteAccountCard } from '../components/DeleteAccountCard';
 import { RateAlertCard, ReferralCard } from '../components/ReferralCard';
@@ -51,6 +53,7 @@ function ProfileCard() {
   return (
     <Card>
       <CardHeader title={t('profile')} icon={<UserIcon className="h-4 w-4" />} subtitle={user ? `${t('memberSince')} ${formatDate(user.createdAt)}` : undefined} />
+      <AvatarPicker />
       <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2">
         <Field label={t('name')}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label={user?.email ? t('email') : t('phone')}><Input value={user?.email ?? user?.phone ?? ''} disabled /></Field>
@@ -70,6 +73,53 @@ function ProfileCard() {
         <div className="sm:col-span-2"><Button type="submit" loading={loading}>{t('save')}</Button></div>
       </form>
     </Card>
+  );
+}
+
+/** 😀 Интихоби смайлик — бо як ламс сабт мешавад */
+function AvatarPicker() {
+  const { user, setUser } = useAuth();
+  const { lang } = useI18n();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const cur = avatarOf(user);
+  const pick = async (a: string) => {
+    if (busy || a === user?.avatar) return;
+    setBusy(a);
+    try {
+      const r = await api.patch<{ user: User }>('/auth/profile', { avatar: a });
+      setUser({ ...user!, ...r.user });
+      toast(lang === 'ru' ? 'Смайлик сохранён' : 'Смайлик сабт шуд');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="border-b border-slate-200/70 px-5 pb-5 pt-1 dark:border-white/[0.06]" id="profile" data-testid="avatar-picker">
+      <div className="flex items-center gap-4">
+        <span className="avatar-emoji grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-4xl" data-testid="avatar-current">{cur}</span>
+        <div>
+          <p className="font-bold">{lang === 'ru' ? 'Ваш смайлик' : 'Смайлики шумо'}</p>
+          <p className="text-xs text-slate-500">{lang === 'ru' ? 'Нажмите, чтобы выбрать другой' : 'Барои иваз кардан яке аз инҳоро пахш кунед'}</p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-8 gap-1.5">
+        {AVATARS.map((a) => (
+          <button
+            key={a}
+            type="button"
+            onClick={() => void pick(a)}
+            className={clsx('grid aspect-square place-items-center rounded-xl text-2xl transition hover:scale-110', a === cur ? 'bg-brand-500/20 ring-2 ring-brand-500' : 'bg-slate-500/10', busy === a && 'animate-pulse')}
+            aria-label={a}
+            data-testid="avatar-opt"
+          >
+            {a}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

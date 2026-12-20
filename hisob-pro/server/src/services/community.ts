@@ -79,7 +79,7 @@ export async function adminUsers(q: string | undefined, take = 100) {
     where,
     orderBy: { createdAt: 'desc' },
     take,
-    select: { id: true, name: true, phone: true, email: true, createdAt: true, blockedAt: true, referredById: true },
+    select: { id: true, name: true, avatar: true, phone: true, email: true, createdAt: true, blockedAt: true, referredById: true },
   });
   // Шумораи амалиётҳо танҳо барои ҳамин 100 нафар (_count-и Prisma тамоми ҷадвалро мешуморад — бо 10 млн сатр суст)
   const counts = await prisma.transaction.groupBy({ by: ['userId'], where: { userId: { in: users.map((u) => u.id) } }, _count: { _all: true } });
@@ -92,6 +92,7 @@ export async function adminUsers(q: string | undefined, take = 100) {
   return users.map((u) => ({
     id: u.id,
     name: u.name,
+    avatar: u.avatar,
     phone: u.phone,
     email: u.email,
     createdAt: u.createdAt,
@@ -109,7 +110,7 @@ export async function adminUserDetail(id: string) {
   const u = await prisma.user.findUnique({
     where: { id },
     select: {
-      id: true, name: true, phone: true, email: true, language: true, baseCurrency: true, createdAt: true, blockedAt: true, referredById: true, refCode: true, proUntil: true, trialUsedAt: true,
+      id: true, name: true, avatar: true, phone: true, email: true, language: true, baseCurrency: true, createdAt: true, blockedAt: true, referredById: true, refCode: true, proUntil: true, trialUsedAt: true,
       telegram: { select: { username: true, linkedAt: true, botBlockedAt: true } },
     },
   });
@@ -150,7 +151,7 @@ export async function adminUserDetail(id: string) {
     return [os, br].filter(Boolean).join(' · ') || '—';
   };
   return {
-    id: u.id, name: u.name, phone: u.phone, email: u.email, language: u.language, baseCurrency: u.baseCurrency, createdAt: u.createdAt, blocked: !!u.blockedAt,
+    id: u.id, name: u.name, avatar: u.avatar, phone: u.phone, email: u.email, language: u.language, baseCurrency: u.baseCurrency, createdAt: u.createdAt, blocked: !!u.blockedAt,
     telegram: u.telegram ? { username: u.telegram.username, linkedAt: u.telegram.linkedAt, blocked: !!u.telegram.botBlockedAt } : null,
     referrer: referrer?.name ?? null, invited, achievements,
     counts,
@@ -164,7 +165,7 @@ export async function adminUserDetail(id: string) {
 /** 🗑 Ҳисобҳои нестшуда (барқароршаванда) */
 export async function adminDeleted() {
   const { RESTORE_DAYS } = await import('./accountDelete.js');
-  const list = await prisma.user.findMany({ where: { deletedAt: { not: null } }, orderBy: { deletedAt: 'desc' }, select: { id: true, name: true, phone: true, email: true, deletedAt: true, deleteReason: true, createdAt: true } });
+  const list = await prisma.user.findMany({ where: { deletedAt: { not: null } }, orderBy: { deletedAt: 'desc' }, select: { id: true, name: true, avatar: true, phone: true, email: true, deletedAt: true, deleteReason: true, createdAt: true } });
   const counts = await prisma.transaction.groupBy({ by: ['userId'], where: { userId: { in: list.map((u) => u.id) } }, _count: { _all: true } });
   const txCount = new Map(counts.map((c) => [c.userId, c._count._all]));
   return list.map((u) => ({

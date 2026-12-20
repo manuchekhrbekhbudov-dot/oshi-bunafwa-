@@ -21,6 +21,7 @@ export interface User {
   phone?: string | null;
   isOwner?: boolean;
   name: string;
+  avatar?: string | null;
   language: Lang;
   baseCurrency: Currency;
   createdAt: string;

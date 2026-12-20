@@ -1,4 +1,5 @@
 /** 👑 Панели админ — танҳо соҳиби платформа */
+import { avatarOf } from '../lib/avatars';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
@@ -11,8 +12,8 @@ import { ChatThread } from '../components/ChatThread';
 import { useToast } from '../components/ui/Toast';
 
 interface Stats { total: number; newWeek: number; active7d: number; blocked: number; transactions: number; deleted?: number }
-interface Del { id: string; name: string; phone: string | null; email: string | null; createdAt: string; deletedAt: string; transactions: number; daysLeft: number; reason?: string | null }
-interface U { id: string; name: string; phone: string | null; email: string | null; createdAt: string; blocked: boolean; transactions: number; lastSeenAt: string | null; telegram: boolean; botBlocked?: boolean; referred: boolean }
+interface Del { id: string; name: string; avatar?: string | null; phone: string | null; email: string | null; createdAt: string; deletedAt: string; transactions: number; daysLeft: number; reason?: string | null }
+interface U { id: string; name: string; avatar?: string | null; phone: string | null; email: string | null; createdAt: string; blocked: boolean; transactions: number; lastSeenAt: string | null; telegram: boolean; botBlocked?: boolean; referred: boolean }
 
 const ago = (iso: string | null, ru: boolean) => {
   if (!iso) return '—';
@@ -92,7 +93,7 @@ export default function AdminPage() {
         {(users.data?.users ?? []).map((u) => (
           <Card key={u.id} className={clsx('flex flex-wrap items-center gap-3 p-4', u.blocked && 'opacity-60')}>
             <button type="button" onClick={() => setOpen(u.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" data-testid="admin-open">
-            <span className="gem gem-violet grid h-11 w-11 shrink-0 place-items-center rounded-xl font-black">{u.name.slice(0, 1).toUpperCase()}</span>
+            <span className="avatar-emoji grid h-11 w-11 shrink-0 place-items-center rounded-xl text-2xl">{avatarOf(u)}</span>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 truncate font-bold">
                 {u.name} {u.telegram && (u.botBlocked ? <span title="bot blocked" className="text-xs">🚫</span> : <Send className="h-3.5 w-3.5 text-sky-500" />)} {u.referred && <span title="ref">🎁</span>} {u.blocked && <span className="rounded bg-rose-500/15 px-1.5 text-[10px] font-bold text-rose-500">{ru ? 'заблок.' : 'баста'}</span>}
@@ -122,7 +123,7 @@ export default function AdminPage() {
           <p className="px-1 pt-2 text-sm font-black">🗑 {ru ? 'Удалённые — можно восстановить' : 'Нестшудаҳо — барқароршаванда'} ({deleted.data!.users.length})</p>
           {deleted.data!.users.map((u) => (
             <Card key={u.id} className="flex flex-wrap items-center gap-3 border border-rose-500/20 p-4">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-500/20 font-black text-slate-400">{u.name.slice(0, 1).toUpperCase()}</span>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-500/20 text-2xl grayscale">{avatarOf(u)}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold text-slate-400 line-through decoration-rose-500/60">{u.name}</p>
                 <p className="truncate text-xs text-slate-500">{u.phone ?? u.email ?? '—'} · {u.transactions} {ru ? 'зап.' : 'сабт'} · ⏳ {u.daysLeft} {ru ? 'дн. до полного удаления' : 'рӯз то нест шудани абадӣ'}</p>
@@ -145,7 +146,8 @@ export default function AdminPage() {
 }
 
 interface Detail {
-  id: string; name: string; phone: string | null; email: string | null; language: string; baseCurrency: string; createdAt: string; blocked: boolean;
+  id: string;
+  avatar?: string | null; name: string; phone: string | null; email: string | null; language: string; baseCurrency: string; createdAt: string; blocked: boolean;
   telegram: { username: string | null; linkedAt: string; blocked?: boolean } | null; referrer: string | null; invited: { name: string; createdAt: string }[]; achievements: number;
   counts: { transactions: number; accounts: number; debts: number; habits: number; kids: number; wishes: number; todos: number };
   activity: { month: string; count: number }[]; viaTelegram: number; recent6m: number;
@@ -203,7 +205,7 @@ function UserSheet({ id, onClose, onChanged }: { id: string; onClose: () => void
         ) : (
           <div className="space-y-4 p-5 pt-2 text-white">
             <div className="flex items-center gap-4">
-              <span className="gem gem-violet grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-2xl font-black">{d.name.slice(0, 1).toUpperCase()}</span>
+              <span className="avatar-emoji grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-4xl">{avatarOf(d)}</span>
               <div className="min-w-0">
                 <p className="truncate text-xl font-black">{d.name}</p>
                 <p className="text-sm text-white/60">{d.blocked ? `🚫 ${ru ? 'заблокирован' : 'баста'}` : `✅ ${ru ? 'активен' : 'фаъол'}`} · {ru ? 'с' : 'аз'} {new Date(d.createdAt).toLocaleDateString('ru-RU')}</p>
